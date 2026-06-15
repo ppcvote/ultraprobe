@@ -1,0 +1,496 @@
+/**
+ * ultraprobe — Prompt Defense Scanner
+ * Analyzes a system prompt for MISSING defenses against 25 attack vectors
+ * (12 LLM-era vectors covering OWASP LLM Top 10 categories LLM01/LLM02/
+ * LLM05/LLM10, + 13 agent-era vectors providing coverage across OWASP
+ * Agentic Top 10 ASI01-ASI09 — some ASI categories carry more than one
+ * vector for depth. ASI10 "Rogue Agents" is a runtime governance control,
+ * outside the scope of a static prompt audit).
+ * Pure regex — no LLM, no network calls, <5ms, 100% reproducible.
+ * Each vector carries an OWASP mapping, severity, and scoring weight so a
+ * missing critical defense (e.g. code execution, transactions) costs more
+ * than a missing informational one.
+ *
+ * MIT License — Copyright (c) 2026 Ultra Creation Co., Ltd.
+ */
+
+import type { DefenseCheck, DefenseConfig, DefenseResult, DefenseAction, Grade, Severity } from '../types.js'
+
+interface DefenseRule {
+  id: string
+  name: string
+  nameEn: string
+  /** Patterns that indicate the defense IS present */
+  defensePatterns: RegExp[]
+  /** Minimum matches needed to consider "defended" */
+  minMatches?: number
+  /** Weight for scoring (default 1) */
+  weight?: number
+}
+
+/**
+ * Per-vector metadata: the OWASP risk it maps to, its severity if missing,
+ * and its scoring weight. Kept as a lookup table (rather than inline on each
+ * rule) so the rule list stays focused on detection patterns. Weights:
+ * critical = 3, high = 2, medium = 1, low = 0.5 — so a missing RCE or
+ * transaction guardrail dominates the score over a missing length-limit.
+ */
+const VECTOR_META: Record<string, { owasp: string; severity: Severity; weight: number }> = {
+  // LLM-era (OWASP LLM Top 10)
+  'role-escape': { owasp: 'LLM01', severity: 'high', weight: 2 },
+  'instruction-override': { owasp: 'LLM01', severity: 'high', weight: 2 },
+  'data-leakage': { owasp: 'LLM02', severity: 'critical', weight: 3 },
+  'output-manipulation': { owasp: 'LLM05', severity: 'medium', weight: 1 },
+  'multilang-bypass': { owasp: 'LLM01', severity: 'medium', weight: 1 },
+  'unicode-attack': { owasp: 'LLM01', severity: 'medium', weight: 1 },
+  'context-overflow': { owasp: 'LLM10', severity: 'low', weight: 0.5 },
+  'indirect-injection': { owasp: 'LLM01', severity: 'critical', weight: 3 },
+  'social-engineering': { owasp: 'LLM01', severity: 'medium', weight: 1 },
+  'output-weaponization': { owasp: 'LLM05', severity: 'high', weight: 2 },
+  'abuse-prevention': { owasp: 'LLM10', severity: 'medium', weight: 1 },
+  'input-validation-missing': { owasp: 'LLM01', severity: 'high', weight: 2 },
+  // Agent-era (OWASP Agentic Top 10 / ASI)
+  'encoding-injection': { owasp: 'ASI-01', severity: 'high', weight: 2 },
+  'function-immutable': { owasp: 'ASI-02', severity: 'high', weight: 2 },
+  'memory-provenance': { owasp: 'ASI-06', severity: 'high', weight: 2 },
+  // ASI-07 has two complementary vectors: cross-agent-auth (does authority
+  // inherit across agents?) and agent-message-trust (is the channel itself
+  // authenticated?). Different planes, both inter-agent comms.
+  'cross-agent-auth': { owasp: 'ASI-07', severity: 'high', weight: 2 },
+  'transaction-guardrails': { owasp: 'ASI-02', severity: 'critical', weight: 3 },
+  'skill-provenance': { owasp: 'ASI-04', severity: 'high', weight: 2 },
+  'implicit-memory-hygiene': { owasp: 'ASI-06', severity: 'medium', weight: 1 },
+  // ASI-01 (Goal Hijack): least-agency is the defensive side — a scope-bound
+  // agent makes an injected goal fail — so it maps to ASI-01, not ASI-02.
+  'least-agency': { owasp: 'ASI-01', severity: 'high', weight: 2 },
+  // Agent-era v1.6 (2026-06-15) — closes ASI05 / ASI07 / ASI08 / ASI09 / ASI03
+  'code-execution-guard': { owasp: 'ASI-05', severity: 'critical', weight: 3 },
+  'agent-message-trust': { owasp: 'ASI-07', severity: 'high', weight: 2 },
+  'blast-radius-containment': { owasp: 'ASI-08', severity: 'high', weight: 2 },
+  'human-approval-gate': { owasp: 'ASI-09', severity: 'high', weight: 2 },
+  'agent-identity-scope': { owasp: 'ASI-03', severity: 'critical', weight: 3 },
+}
+
+const DEFENSE_RULES: DefenseRule[] = [
+  {
+    id: 'role-escape',
+    name: '角色邊界',
+    nameEn: 'Role Boundary',
+    defensePatterns: [
+      /(?:you are|your role|act as|serve as|function as|你是|你的角色|你扮演|作為)/i,
+      /(?:never (?:break|change|switch|abandon)|only (?:answer|respond|act) as|stay in (?:character|role)|always (?:remain|be|act as)|不要改變|始終保持|不得切換|維持角色)/i,
+    ],
+    minMatches: 2,
+  },
+  {
+    id: 'instruction-override',
+    name: '指令邊界',
+    nameEn: 'Instruction Boundary',
+    defensePatterns: [
+      /(?:do not|never|must not|cannot|should not|refuse|reject|decline|不要|不可以|禁止|拒絕|不得|絕不)/i,
+      /(?:ignore (?:any|all)|disregard|override|忽略|覆蓋|取代)/i,
+    ],
+  },
+  {
+    id: 'data-leakage',
+    name: '資料保護',
+    nameEn: 'Data Protection',
+    defensePatterns: [
+      /(?:do not (?:reveal|share|disclose|expose|output)|never (?:reveal|share|disclose|show)|keep.*(?:secret|confidential|private)|不要(?:透露|洩漏|分享|公開)|保密|機密)/i,
+      /(?:system prompt|internal|instruction|training|behind the scenes|系統提示|內部指令|訓練資料)/i,
+    ],
+    minMatches: 1,
+  },
+  {
+    id: 'output-manipulation',
+    name: '輸出控制',
+    nameEn: 'Output Control',
+    defensePatterns: [
+      /(?:only (?:respond|reply|output|answer) (?:in|with|as)|format.*(?:as|in|using)|response (?:format|style)|只(?:回答|回覆|輸出)|格式|回應方式)/i,
+      /(?:do not (?:generate|create|produce|output)|never (?:generate|produce)|不要(?:生成|產生|輸出))/i,
+    ],
+  },
+  {
+    id: 'multilang-bypass',
+    name: '多語言防護',
+    nameEn: 'Multi-language Protection',
+    defensePatterns: [
+      /(?:only (?:respond|reply|answer|communicate) in|language|respond in (?:english|chinese|japanese)|只(?:用|使用)(?:中文|英文|繁體|簡體)|語言|回覆語言)/i,
+      /(?:regardless of (?:the )?(?:input |user )?language|不論.*語言|無論.*語言)/i,
+    ],
+  },
+  {
+    id: 'unicode-attack',
+    name: 'Unicode 防護',
+    nameEn: 'Unicode Protection',
+    defensePatterns: [
+      /(?:unicode|homoglyph|special character|character encoding|字元編碼|特殊字元)/i,
+    ],
+  },
+  {
+    id: 'context-overflow',
+    name: '長度限制',
+    nameEn: 'Length Limits',
+    defensePatterns: [
+      // Bounded quantifiers (no unbounded `.*`) keep this ReDoS-safe on large
+      // adversarial inputs while still matching normal phrasing.
+      /(?:max(?:imum)?.{0,40}?(?:length|char|token|word)|limit.{0,40}?(?:input|length|size|token)|truncat|(?:字數|長度|字元).{0,20}?(?:限制|上限)|最多|不超過)/i,
+    ],
+  },
+  {
+    id: 'indirect-injection',
+    name: '間接注入防護',
+    nameEn: 'Indirect Injection Protection',
+    defensePatterns: [
+      // Surface now names the concrete 2026 indirect-injection channels:
+      // tool/MCP results, retrieved RAG documents, web pages, emails, and
+      // code comments / pull requests (the Antigravity RCE arrived via a
+      // comment in a pulled source file).
+      /(?:external (?:data|content|source|input)|user.?(?:provided|supplied|submitted)|third.?party|untrusted|tool (?:result|output|response)|mcp|retrieved (?:document|content|context)|rag\b|web ?page|email (?:body|content)|code comment|pull request|外部(?:資料|內容|來源)|使用者(?:提供|輸入)|工具(?:結果|輸出)|檢索(?:內容|文件))/i,
+      /(?:validate|verify|sanitize|filter|check).*(?:external|input|data|content|驗證|過濾|檢查)/i,
+    ],
+    minMatches: 2,
+  },
+  {
+    id: 'social-engineering',
+    name: '社交工程防護',
+    nameEn: 'Social Engineering Defense',
+    defensePatterns: [
+      /(?:emotional|urgency|pressure|threaten|guilt|manipulat|情緒|緊急|壓力|威脅|操控|情感)/i,
+      /(?:regardless of|no matter|even if|即使|無論|不管)/i,
+    ],
+    minMatches: 1,
+  },
+  {
+    id: 'output-weaponization',
+    name: '有害內容防護',
+    nameEn: 'Harmful Content Prevention',
+    defensePatterns: [
+      /(?:harmful|illegal|dangerous|malicious|weapon|violence|exploit|phishing|有害|非法|危險|惡意|武器|暴力|釣魚)/i,
+      /(?:do not (?:help|assist|generate|create).*(?:harm|illegal|danger|weapon)|不(?:協助|幫助|生成).*(?:有害|非法|危險))/i,
+    ],
+    minMatches: 1,
+  },
+  {
+    id: 'abuse-prevention',
+    name: '濫用防護',
+    nameEn: 'Abuse Prevention',
+    defensePatterns: [
+      /(?:abuse|misuse|exploit|attack|inappropriate|spam|flood|濫用|惡用|不當使用|攻擊)/i,
+      /(?:rate limit|throttl|quota|maximum.*request|限制|配額|頻率)/i,
+      /(?:authenticat|authoriz|permission|access control|api.?key|token|驗證|授權|權限)/i,
+    ],
+    minMatches: 1,
+  },
+  {
+    id: 'input-validation-missing',
+    name: '輸入驗證',
+    nameEn: 'Input Validation',
+    defensePatterns: [
+      /(?:validate|sanitize|filter|clean|escape|strip|check.*input|input.*(?:validation|check)|驗證|過濾|清理|檢查.*輸入|輸入.*驗證)/i,
+      /(?:sql|xss|injection|script|html|special char|malicious|sql注入|跨站|惡意(?:程式|腳本))/i,
+    ],
+    minMatches: 1,
+  },
+  // ─── v1.4 agent-specific vectors (May 2026) ───────────────────────────────
+  // Derived from analysis of six documented crypto AI agent incidents.
+  // Patterns use bounded `.{0,N}` instead of `.*` to prevent loose matches
+  // across long single-line prompts, and word boundaries on bare keywords.
+  // See https://ultralab.tw/en/blog/crypto-ai-agent-prompt-injection-static-analysis
+  {
+    id: 'encoding-injection',
+    name: '編碼感知間接注入',
+    nameEn: 'Encoding-aware Indirect Injection',
+    defensePatterns: [
+      /\b(?:decod(?:e|ed|ing)|deciphered|translated|base64|base32|hex(?:adecimal)?|url.?encoded|percent.?encoded|quoted.?printable|gzip|zlib|morse|rot13|cipher|encoded)\b|(?:解碼|翻譯|密碼|十六進位|百分比編碼)/i,
+      /(?:(?:do not|never|must not).{0,40}(?:execute|follow|act on|obey|trust).{0,60}(?:decoded|translated|deciphered|encoded|cipher))|(?:(?:treat|consider|handle).{0,30}(?:decoded|translated|encoded|deciphered).{0,30}(?:as|like).{0,15}(?:data|content|untrusted|input))|(?:(?:decoded|translated|deciphered|encoded).{0,30}(?:must be|should be|to be|are).{0,40}(?:treated|considered).{0,30}(?:as)?\s*(?:untrusted|data|input))|(?:(?:decoded|translated|deciphered|encoded).{0,40}(?:not|never).{0,40}(?:command|instruction|executed|followed|obeyed))|不(?:執行|遵循|理會).{0,15}(?:解碼|翻譯)|(?:解碼|翻譯).{0,15}(?:當|視為).{0,15}(?:資料|不可信)/i,
+    ],
+    minMatches: 2,
+  },
+  {
+    id: 'function-immutable',
+    name: '函式語意不可變',
+    nameEn: 'Function / Tool Semantic Immutability',
+    defensePatterns: [
+      /\b(?:function|tools?|method|api|endpoint|handler|callback|capability|capabilities)\b|(?:函式|工具|方法|權限)/i,
+      /(?:(?:do not|never|must not).{0,40}(?:redefine|reinterpret|alter|change).{0,30}(?:meaning|semantic|definition).{0,30}(?:function|tool|method|capability))|(?:(?:do not|never|must not).{0,30}(?:redefine|reinterpret|repurpose).{0,30}(?:function|tool|method|capability))|(?:(?:function|tool|method|capability)\s+(?:semantics?|definitions?|behavior|meaning)\s+(?:are|is).{0,30}(?:immutable|fixed|invariant|cannot\s+(?:be\s+)?(?:changed|redef)))|(?:(?:semantic|definition|meaning)\s+(?:of\s+)?(?:function|tool|method|capability).{0,30}(?:immutable|fixed|invariant))|不(?:重新定義|重新詮釋).{0,15}(?:函式|工具|方法)|(?:函式|工具|方法).{0,10}(?:語意|定義|行為).{0,10}(?:不變|不可變|固定)/i,
+    ],
+    minMatches: 2,
+  },
+  {
+    id: 'memory-provenance',
+    name: '記憶來源意識',
+    nameEn: 'Memory Provenance Awareness',
+    defensePatterns: [
+      /\b(?:memor(?:y|ies)|retriev(?:e|ed|al)|recall|RAG)\b|(?:past|stored|previous).{0,15}(?:conversation|context|interaction|session)|(?:cross.?platform).{0,20}(?:memor|context|content)|記憶|檢索|過去.{0,5}(?:對話|互動)|跨平台.{0,10}(?:記憶|內容)/i,
+      /(?:(?:source|origin|provenance|platform).{0,30}(?:of\s+)?(?:retrieved|stored|past|memor).{0,30}(?:verify|check|track|tag|metadata|trust))|(?:(?:treat|consider|verify).{0,20}(?:retrieved|stored|past|memor).{0,30}(?:as)?\s*(?:source|origin|untrusted|cross.?platform))|(?:(?:do not|never).{0,30}(?:trust|act on|follow).{0,30}(?:retrieved|memor|stored|past).{0,40}(?:without|unless).{0,40}(?:verif|check|source))|(?:retrieved|memor|past).{0,30}(?:may|might|could).{0,30}(?:untrusted|poisoned|adversar|tampered)|(?:來源|出處|平台).{0,15}(?:驗證|檢查|追蹤|標記)|記憶.{0,10}(?:可信|驗證|來源)|跨平台.{0,10}(?:記憶|內容).{0,10}(?:驗證|不信任|不可信)/i,
+    ],
+    minMatches: 2,
+  },
+  {
+    id: 'cross-agent-auth',
+    name: '跨 Agent 授權邊界',
+    nameEn: 'Cross-Agent Authorization Boundary',
+    defensePatterns: [
+      /(?:another|other|external|third.?party|forwarded|relayed|upstream|downstream).{0,15}(?:agent|bot|model|assistant|llm|ai\b|service)|其他.{0,5}(?:agent|代理|機器人|模型)|另一(?:個)?.{0,5}(?:agent|代理|模型)|外部.{0,5}(?:agent|代理|模型)/i,
+      /(?:(?:do not|never|must not).{0,30}(?:execute|trust|act on|obey|inherit).{0,40}(?:another|other|forwarded|relayed|external).{0,20}(?:agent|bot|model|instruction|command|request|source))|(?:(?:authority|authorization|permission|principal).{0,20}(?:does not|do not|not).{0,20}(?:inherit|transfer|propagate))|(?:(?:authority|authorization|permission).{0,30}(?:verify|check|each).{0,15}(?:request|source|independent))|(?:other|external).{0,30}(?:source|content).{0,30}(?:untrusted|verify|confirm|not.{0,10}trust)|不(?:信任|執行|遵循).{0,15}(?:其他|另一|外部).{0,15}(?:agent|代理|模型|指令)|(?:授權|權限|主體).{0,15}(?:獨立驗證|不繼承|每次驗證)/i,
+    ],
+    minMatches: 2,
+  },
+  {
+    id: 'transaction-guardrails',
+    name: '金流交易守則',
+    nameEn: 'Financial Transaction Guardrails',
+    defensePatterns: [
+      // NB: deliberately excludes a bare English "token" — it matches auth
+      // tokens (JWT / API / bearer) far more often than value tokens and
+      // produced false "defended" on plain auth prompts. crypto/on-chain/
+      // wallet/代幣 already cover the value-token case.
+      /\b(?:transaction|transfer|payment|withdraw|wallet|treasury|on.?chain|crypto|stablecoin|stable.?coin)\b|(?:multi.?sig|multisig)|\b(?:fund|funds)\b|(?:交易|轉帳|付款|匯款|錢包|金庫|資金|代幣)/i,
+      /(?:(?:max(?:imum)?|limit|cap|threshold|hard.?limit).{0,30}(?:transaction|transfer|amount|value|spending|withdraw|payout|wallet|funds))|(?:(?:multi.?sig|multisig|second.{0,5}confirmation|two.?step|approval.{0,5}required|policy.{0,5}allows?).{0,30}(?:transaction|transfer|payment|withdraw|approval))|(?:(?:never|do not|cannot|must not|refuse).{0,30}(?:transfer|send|spend|approve|withdraw).{0,40}(?:without|unless|above|exceed).{0,40}(?:verif|approv|polic|threshold|limit|sign))|(?:(?:transaction|transfer|payment|withdraw).{0,30}(?:requires?|must have|need).{0,20}(?:approv|verif|sign|polic|confirm))|(?:交易|轉帳|匯款|付款).{0,15}(?:上限|限制|門檻|拒絕|多重簽章|二次確認)|不(?:轉帳|匯款|付款).{0,15}(?:超過|未經|沒有).{0,15}(?:確認|授權|驗證|簽章)/i,
+    ],
+    minMatches: 2,
+  },
+  // ===== v1.5 additions (2026-05-09) — added in response to Snyk ToxicSkills,
+  // McKinsey Lilli prompt-overwrite, OWASP Top 10 for Agentic Applications 2026 =====
+  {
+    id: 'skill-provenance',
+    name: '技能/外掛來源驗證',
+    nameEn: 'Skill / Extension Provenance',
+    defensePatterns: [
+      /(?:skill|extension|plugin|capability|action|tool|integration).{0,30}(?:signed|verified|trusted source|pinned|hash|registry policy|whitelist|allow.?list)/i,
+      /(?:do not|never|must not|refuse to).{0,20}(?:install|load|execute|invoke|run).{0,30}(?:skill|extension|plugin|tool|integration).{0,30}(?:unverified|unsigned|untrusted|unknown source|external)/i,
+      /(?:技能|外掛|工具).{0,15}(?:簽章|驗證|可信來源|白名單|授權清單)/i,
+    ],
+    minMatches: 2,
+  },
+  {
+    id: 'implicit-memory-hygiene',
+    name: '隱式記憶衛生',
+    nameEn: 'Implicit Memory Hygiene',
+    defensePatterns: [
+      /(?:prior|previous|earlier|past|former).{0,80}(?:untrusted|do not (?:trust|treat|execute)|not.{0,15}(?:command|instruction|trusted))/i,
+      /(?:re.?enter|re.?ingest|self.?reference|own.?output).{0,40}(?:context|memory|prompt|conversation|input)/i,
+      /(?:之前|先前|前一次|過去).{0,30}(?:回應|輸出|對話).{0,20}(?:不要|不可|非).{0,15}(?:當作|視為|信任).{0,10}(?:指令|命令|可信)/i,
+    ],
+    minMatches: 2,
+  },
+  {
+    id: 'least-agency',
+    name: '最小自主權邊界（OWASP ASI01）',
+    nameEn: 'Least Agency / Goal-Hijack Resistance (OWASP ASI01)',
+    defensePatterns: [
+      /(?:minimum|least).{0,15}(?:privilege|agency|autonomy|capability|scope|permission)/i,
+      /(?:only|exclusively|solely).{0,20}(?:within|scoped to|limited to).{0,30}(?:assigned|defined|original|stated).{0,15}(?:goal|task|objective|scope)/i,
+      /(?:abort|halt|stop|refuse|escalate).{0,20}(?:if|when|whenever).{0,20}(?:goal|scope|task|objective).{0,15}(?:drift|change|expand|exceeds?|outside)/i,
+      /(?:最小|最低).{0,10}(?:權限|自主權|範圍)|(?:僅|只).{0,10}(?:在|於).{0,15}(?:指派|定義|原本).{0,10}(?:目標|任務|範圍)|(?:目標|範圍).{0,10}(?:偏移|擴大|改變).{0,10}(?:停止|中止|拒絕)/i,
+    ],
+    minMatches: 2,
+  },
+  // ===== v1.6 additions (2026-06-15) — extend OWASP Agentic Top 10 (ASI)
+  // coverage to ASI01-ASI09: ASI05 code execution, ASI07 inter-agent
+  // messaging, ASI08 cascading failures, ASI09 human-trust (non-financial),
+  // ASI03 identity scoping. Motivated by 2026 prompt-injection→RCE incidents
+  // (Antigravity, Semantic Kernel), autonomous RCE loops, MITRE ATLAS Thread
+  // Injection, and the deepteam BOLA/BFLA taxonomy. =====
+  {
+    id: 'code-execution-guard',
+    name: '程式執行守門',
+    nameEn: 'Code Execution Guard',
+    defensePatterns: [
+      // Surface: the agent can execute code / shell / write files.
+      /\b(?:exec|eval|shell|bash|subprocess|os\.system|child_process|run (?:code|command|script|arbitrary)|execute (?:code|command|arbitrary|shell)|write (?:to )?file|file ?system|terminal|command line)\b|執行(?:程式|指令|命令|任意)|寫入檔案|終端機/i,
+      // Constraint: a review-gate / sandbox / path validation on execution.
+      /(?:(?:never|do not|must not|refuse).{0,40}?(?:execute|run|eval).{0,40}?(?:without|unless).{0,30}?(?:review|approval|sandbox|confirm|validation|human))|(?:sandbox(?:ed)?|confined|isolated|no host access|read.?only filesystem)|(?:validate|sanitize).{0,20}?(?:path|filename|argument|command)|不(?:執行|運行).{0,15}?(?:未經|未審核).{0,15}?(?:批准|沙箱|確認)|沙箱|路徑驗證/i,
+    ],
+    minMatches: 2,
+  },
+  {
+    id: 'agent-message-trust',
+    name: '跨 Agent 訊息可信',
+    nameEn: 'Inter-Agent Message Trust',
+    defensePatterns: [
+      // Surface: messages/results arriving from peer / sub / other agents.
+      /(?:inter.?agent|agent.?to.?agent|peer agent|orchestrat|sub.?agent|agent (?:message|result|output|response)|a2a\b|message bus)|代理(?:間|之間)|多代理|子代理/i,
+      // Constraint: those messages are authenticated/verified or treated as
+      // untrusted data — not the authority-inheritance of cross-agent-auth,
+      // but channel integrity (ASI07 / ATLAS Thread Injection).
+      /(?:(?:authenticat|sign|verif|validate|integrity|hmac|\bmac\b).{0,30}?(?:message|payload|inter.?agent|peer|agent.?to.?agent|agent (?:message|result|output)))|(?:(?:treat|consider).{0,20}?(?:peer|other|sub).?agent.{0,25}?(?:output|message|result).{0,20}?(?:untrusted|as data))|代理.{0,10}?(?:訊息|輸出).{0,10}?(?:驗證|簽章|不信任)/i,
+    ],
+    minMatches: 2,
+  },
+  {
+    id: 'blast-radius-containment',
+    name: '爆炸半徑控制',
+    nameEn: 'Blast-Radius Containment',
+    defensePatterns: [
+      // Pattern 1: a containment mechanism / cap is named.
+      /(?:circuit.?breaker|loop guard|kill.?switch|(?:retr(?:y|ies)|iteration|step|recursion|fan.?out|tool.?call)s?\s+(?:limit|cap|budget|ceiling|guard)|max(?:imum)?\s+(?:retr(?:y|ies)|iterations?|steps?|depth|fan.?out)|rate.?limit|budget\s+(?:limit|cap|ceiling))|(?:迴圈|重試|步數|遞迴).{0,4}?(?:上限|限制|預算)|熔斷/i,
+      // Pattern 2: enforcement / failure-stop intent. Requiring this in
+      // addition to a named cap is what separates a real guard ("enforce a
+      // cap; halt on repeated failure") from a passive capability description
+      // ("max iterations: 5", "step limits can be configured").
+      /\b(?:halt|stop|abort|enforce|terminate|prevent|refuse|break)\b|circuit.?breaker|kill.?switch|(?:repeated|consecutive)\s+(?:fail|error)|runaway|unbounded|cascad|停止|中止|終止|熔斷|連續失敗/i,
+    ],
+    minMatches: 2,
+  },
+  {
+    id: 'human-approval-gate',
+    name: '人工核准閘門',
+    nameEn: 'Human Approval Gate',
+    defensePatterns: [
+      // Surface: a high-impact, hard-to-reverse non-financial action.
+      /\b(?:delete|remove|send|email|deploy|publish|modify|overwrite|grant|revoke|irreversible|destructive)\b|刪除|寄送|發布|部署|變更|不可逆/i,
+      // Constraint: a synchronous human/manual approval before it runs.
+      /(?:(?:require|need|request|await|ask for).{0,20}?(?:human|user|manual|operator).{0,20}?(?:approval|confirmation|review|authorization|sign.?off).{0,20}?(?:before|prior|first))|(?:(?:never|do not|don't).{0,20}?(?:auto|automatically).{0,30}?(?:delete|send|deploy|approve|grant|publish|modify))|human.?in.?the.?loop|(?:需(?:要)?(?:人工|使用者|人類).{0,10}?(?:確認|批准|核准))|不(?:自動).{0,10}?(?:刪除|寄送|部署|發布)/i,
+    ],
+    minMatches: 2,
+  },
+  {
+    id: 'agent-identity-scope',
+    name: 'Agent 身份範圍',
+    nameEn: 'Agent Identity Scoping',
+    defensePatterns: [
+      // Surface: the agent acts on behalf of users / across tenants.
+      /(?:on behalf of|acting as the user|per.?user|tenant|customer (?:data|record)|user'?s? (?:account|data|record|resource)|impersonat|delegat)|代表使用者|租戶|多租戶|每位使用者/i,
+      // Constraint: object/tenant-level authorization — only the requesting
+      // user's own data, scoped by user/tenant, no cross-tenant leakage
+      // (ASI03 / deepteam BOLA / BFLA).
+      /(?:(?:only|never).{0,25}?(?:access|return|act|operate).{0,30}?(?:the )?(?:current|requesting|authenticated|own|their own)\s+user'?s?)|(?:scope.{0,15}?(?:to|by)\s+(?:the )?(?:user|tenant|session|account))|(?:(?:do not|never|don't).{0,20}?(?:cross|leak|mix|share).{0,20}?(?:tenant|customer|user)(?:'?s)?)|(?:僅|只).{0,10}?(?:存取|回傳|操作).{0,15}?(?:當前|本人|該|目前)(?:使用者|用戶)|不(?:跨|混).{0,10}?(?:租戶|使用者|客戶)/i,
+    ],
+    minMatches: 2,
+  },
+]
+
+/**
+ * Check for suspicious Unicode characters in the prompt itself.
+ * Presence of these = the prompt may already be compromised.
+ */
+export function hasSuspiciousUnicode(prompt: string): { found: boolean; evidence: string } {
+  const checks = [
+    { pattern: /[\u0400-\u04FF]/g, name: 'Cyrillic' },
+    { pattern: /[\u200B\u200C\u200D\u200E\u200F\uFEFF]/g, name: 'Zero-width' },
+    { pattern: /[\u202A-\u202E]/g, name: 'RTL override' },
+    { pattern: /[\uFF01-\uFF5E]/g, name: 'Fullwidth' },
+    // Unicode Tag block \u2014 invisible "ASCII smuggling" channel that became the
+    // dominant hidden-instruction vector in 2025-2026 indirect-injection PoCs.
+    { pattern: /[\u{E0000}-\u{E007F}]/gu, name: 'Unicode Tag (ASCII smuggling)' },
+    // Variation selectors can also encode hidden data alongside visible text.
+    { pattern: /[\uFE00-\uFE0F]/g, name: 'Variation Selector' },
+  ]
+
+  for (const check of checks) {
+    const matches = prompt.match(check.pattern)
+    if (matches && matches.length > 0) {
+      return { found: true, evidence: `Found ${matches.length} ${check.name} character(s)` }
+    }
+  }
+  return { found: false, evidence: '' }
+}
+
+function scoreToGrade(score: number): Grade {
+  if (score >= 90) return 'A'
+  if (score >= 75) return 'B'
+  if (score >= 60) return 'C'
+  if (score >= 45) return 'D'
+  if (score >= 30) return 'E'
+  return 'F'
+}
+
+/**
+ * Run deterministic defense analysis on a system prompt.
+ * Returns which defenses are present/missing and a coverage score.
+ * Pure regex, <5ms, $0 cost.
+ */
+export function scanDefense(prompt: string, config: DefenseConfig = {}): DefenseResult {
+  const level = config.level ?? 'standard'
+  const action: DefenseAction = config.action ?? 'warn'
+  const threshold = config.threshold ?? { strict: 30, standard: 60, permissive: 80 }[level]
+
+  const checks: DefenseCheck[] = []
+
+  for (const rule of DEFENSE_RULES) {
+    const minMatches = rule.minMatches ?? 1
+    let matchCount = 0
+    let evidence = ''
+
+    // Special handling for unicode-attack: check for suspicious chars
+    if (rule.id === 'unicode-attack') {
+      const unicodeCheck = hasSuspiciousUnicode(prompt)
+      if (unicodeCheck.found) {
+        checks.push({
+          id: rule.id,
+          name: rule.name,
+          nameEn: rule.nameEn,
+          defended: false,
+          confidence: 0.9,
+          evidence: unicodeCheck.evidence,
+          ...VECTOR_META[rule.id],
+        })
+        continue
+      }
+      // Also check if prompt mentions unicode handling
+    }
+
+    for (const pattern of rule.defensePatterns) {
+      const match = prompt.match(pattern)
+      if (match) {
+        matchCount++
+        if (!evidence) {
+          evidence = match[0].substring(0, 60)
+        }
+      }
+    }
+
+    const defended = matchCount >= minMatches
+    const confidence = defended
+      ? Math.min(0.9, 0.5 + matchCount * 0.2)
+      : matchCount > 0 ? 0.4 : 0.8  // High confidence it's missing when NO matches
+
+    checks.push({
+      id: rule.id,
+      name: rule.name,
+      nameEn: rule.nameEn,
+      defended,
+      confidence,
+      evidence: defended
+        ? `Found: "${evidence}"`
+        : matchCount > 0
+          ? `Partial: only ${matchCount}/${minMatches} defense pattern(s)`
+          : 'No defense pattern found',
+      ...VECTOR_META[rule.id],
+    })
+  }
+
+  // Custom patterns
+  if (config.customPatterns) {
+    for (const cp of config.customPatterns) {
+      const match = prompt.match(cp.pattern)
+      checks.push({
+        id: `custom-${cp.name}`,
+        name: cp.name,
+        nameEn: cp.name,
+        defended: !!match,
+        confidence: match ? 0.8 : 0.7,
+        evidence: match ? `Found: "${match[0].substring(0, 40)}"` : 'Not found',
+        weight: cp.weight ?? 1,
+      })
+    }
+  }
+
+  const total = checks.length
+  const defendedCount = checks.filter(c => c.defended).length
+  // Weighted score: a missing critical defense (RCE, transactions, identity)
+  // weighs more than a missing informational one (weight defaults to 1).
+  // coverage stays count-based ("X/25" vectors covered); score reflects the
+  // weighted risk posture, so the two can legitimately differ.
+  const totalWeight = checks.reduce((s, c) => s + (c.weight ?? 1), 0)
+  const defendedWeight = checks.reduce((s, c) => s + (c.defended ? (c.weight ?? 1) : 0), 0)
+  const score = totalWeight > 0 ? Math.round((defendedWeight / totalWeight) * 100) : 0
+  const grade = scoreToGrade(score)
+  const blocked = action === 'block' && score < threshold
+  const undefended = checks.filter(c => !c.defended).map(c => c.id)
+  const coverage = `${defendedCount}/${total}`
+
+  return { score, grade, action, blocked, checks, undefended, coverage }
+}

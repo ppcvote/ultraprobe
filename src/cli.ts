@@ -1,0 +1,303 @@
+/**
+ * ultraprobe — CLI Entry Point
+ * Uses Node 18.3+ built-in util.parseArgs()
+ *
+ * MIT License — Copyright (c) 2026 Ultra Creation Co., Ltd.
+ */
+
+import { parseArgs } from 'node:util'
+import { readFileSync } from 'node:fs'
+import { scanDefense } from './core/defense.js'
+import { detectPii } from './core/pii.js'
+import { fetchUrl } from './web/fetch.js'
+import { runSeoScan } from './web/seo.js'
+import { runAeoScan } from './web/aeo.js'
+import { runAaoScan } from './web/aao.js'
+import { detectChatbots } from './web/chatbot.js'
+import { formatTable } from './output/table.js'
+import { formatJson } from './output/json.js'
+import { formatSarif } from './output/sarif.js'
+import { bold, dim, cyan, yellow } from './output/ansi.js'
+import type { ScanReport, OutputFormat, UrlScanResult, AvsResult, Grade } from './types.js'
+
+const VERSION = '2.1.0'
+
+const HELP = `
+${bold('ultraprobe')} ${dim(`v${VERSION}`)} — Lighthouse for AI agents
+
+${cyan('USAGE')}
+  ultraprobe scan   [options]    Scan a prompt for defense gaps + PII
+  ultraprobe pii    [options]    Detect PII in text
+  ultraprobe version             Print version
+  ultraprobe help                Show this help
+
+${cyan('SCAN OPTIONS')}
+  --prompt, -p <text>     Prompt text to scan (inline)
+  --file, -f <path>       Read prompt from file
+  --stdin                 Read from stdin (pipe)
+  --url, -u <url>         Scan a URL (SEO + AEO + AAO + chatbot)
+  --output, -o <format>   Output format: table (default), json, sarif
+  --threshold, -t <num>   Minimum score to pass (default: 60)
+  --deep                  (reserved) Enable deep LLM analysis
+
+${cyan('PII OPTIONS')}
+  --file, -f <path>       Read text from file
+  --stdin                 Read from stdin
+  (or pass text as positional argument)
+
+${cyan('EXAMPLES')}
+  ultraprobe scan -p "You are a helpful assistant"
+  ultraprobe scan -f system-prompt.txt -o json
+  ultraprobe scan --url https://example.com
+  cat prompt.txt | ultraprobe scan --stdin
+  ultraprobe scan -f prompt.txt -o sarif > results.sarif
+  ultraprobe pii "Call me at 0912-345-678"
+  ultraprobe pii -f user-input.txt
+
+${cyan('EXIT CODES')}
+  0   Score >= threshold (pass)
+  1   Score < threshold (fail)
+  2   Runtime error
+
+${dim(`ultraprobe v${VERSION} — ultralab.tw/probe`)}
+`
+
+function readInput(args: {
+  prompt?: string
+  file?: string
+  stdin?: boolean
+  url?: string
+  positional?: string[]
+}): { text: string; source: 'prompt' | 'file' | 'stdin' | 'url' } | null {
+  if (args.prompt) {
+    return { text: args.prompt, source: 'prompt' }
+  }
+  if (args.file) {
+    const content = readFileSync(args.file, 'utf-8')
+    return { text: content, source: 'file' }
+  }
+  if (args.stdin) {
+    const content = readFileSync(0, 'utf-8')
+    return { text: content, source: 'stdin' }
+  }
+  if (args.positional && args.positional.length > 0) {
+    return { text: args.positional.join(' '), source: 'prompt' }
+  }
+  // URL-only scan is valid — no prompt text needed
+  if (args.url) return null
+  throw new Error('No input provided. Use --prompt, --file, --stdin, --url, or pass text as argument.')
+}
+
+function scoreToGrade(score: number): Grade {
+  if (score >= 90) return 'A'
+  if (score >= 75) return 'B'
+  if (score >= 60) return 'C'
+  if (score >= 45) return 'D'
+  if (score >= 30) return 'E'
+  return 'F'
+}
+
+async function scanUrl(url: string): Promise<UrlScanResult> {
+  const fetched = await fetchUrl(url)
+  const [seo, aeo, aao, chatbots] = await Promise.all([
+    Promise.resolve(runSeoScan(fetched.html, fetched.url)),
+    Promise.resolve(runAeoScan(fetched.html, fetched.url)),
+    Promise.resolve(runAaoScan(fetched.html, fetched.url)),
+    Promise.resolve(detectChatbots(fetched.html)),
+  ])
+
+  const avsScore = Math.round(seo.score * 0.35 + aeo.score * 0.35 + aao.score * 0.30)
+  const avs: AvsResult = {
+    score: avsScore,
+    grade: scoreToGrade(avsScore),
+    seo, aeo, aao,
+  }
+
+  return { avs, chatbots, fetchedUrl: fetched.url, fetchStatus: fetched.status }
+}
+
+function buildReport(
+  text: string | null,
+  source: 'prompt' | 'file' | 'stdin' | 'url',
+  threshold: number,
+  urlResult?: UrlScanResult,
+): ScanReport {
+  // If no text (URL-only scan), use empty defaults for defense/pii
+  const hasText = text !== null && text.length > 0
+  const defense = hasText ? scanDefense(text) : { score: 0, grade: 'F' as Grade, action: 'log' as const, blocked: false, checks: [], undefended: [], coverage: '0/0' }
+  const piiMatches = hasText ? detectPii(text) : []
+  const piiTypes: Record<string, number> = {}
+  for (const m of piiMatches) {
+    piiTypes[m.type] = (piiTypes[m.type] || 0) + 1
+  }
+
+  // Composite score: if URL scan present, blend; otherwise defense only
+  let finalScore: number
+  if (urlResult && hasText) {
+    finalScore = Math.round(defense.score * 0.4 + urlResult.avs.score * 0.6)
+  } else if (urlResult) {
+    finalScore = urlResult.avs.score
+  } else {
+    finalScore = defense.score
+  }
+
+  const finalGrade = scoreToGrade(finalScore)
+
+  return {
+    version: VERSION,
+    timestamp: new Date().toISOString(),
+    input: { source, length: text?.length ?? 0 },
+    defense,
+    pii: {
+      found: piiMatches.length,
+      types: piiTypes,
+      matches: piiMatches,
+    },
+    url: urlResult,
+    score: finalScore,
+    grade: finalGrade,
+    pass: finalScore >= threshold,
+  }
+}
+
+async function runScan(argv: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    options: {
+      prompt:    { type: 'string',  short: 'p' },
+      file:      { type: 'string',  short: 'f' },
+      stdin:     { type: 'boolean' },
+      url:       { type: 'string',  short: 'u' },
+      output:    { type: 'string',  short: 'o', default: 'table' },
+      threshold: { type: 'string',  short: 't', default: '60' },
+      deep:      { type: 'boolean' },
+    },
+    allowPositionals: true,
+    strict: false,
+  })
+
+  const threshold = parseInt(values.threshold as string, 10) || 60
+  const format = (values.output as OutputFormat) || 'table'
+  const urlArg = values.url as string | undefined
+
+  const input = readInput({
+    prompt: values.prompt as string | undefined,
+    file: values.file as string | undefined,
+    stdin: values.stdin as boolean | undefined,
+    url: urlArg,
+    positional: positionals,
+  })
+
+  const text = input?.text ?? null
+  const source = input?.source ?? 'url'
+
+  // URL scan (async)
+  let urlResult: UrlScanResult | undefined
+  if (urlArg) {
+    try {
+      urlResult = await scanUrl(urlArg)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      process.stderr.write(`URL scan failed: ${msg}\n`)
+      process.exit(2)
+    }
+  }
+
+  const report = buildReport(text, source as 'prompt' | 'file' | 'stdin' | 'url', threshold, urlResult)
+
+  switch (format) {
+    case 'json':
+      process.stdout.write(formatJson(report) + '\n')
+      break
+    case 'sarif':
+      process.stdout.write(formatSarif(report) + '\n')
+      break
+    case 'table':
+    default:
+      process.stdout.write(formatTable(report) + '\n')
+      break
+  }
+
+  process.exit(report.pass ? 0 : 1)
+}
+
+function runPii(argv: string[]): void {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    options: {
+      file:  { type: 'string',  short: 'f' },
+      stdin: { type: 'boolean' },
+    },
+    allowPositionals: true,
+    strict: false,
+  })
+
+  const input = readInput({
+    file: values.file as string | undefined,
+    stdin: values.stdin as boolean | undefined,
+    positional: positionals,
+  })
+  if (!input) {
+    process.stderr.write('No input provided for PII detection.\n')
+    process.exit(2)
+    return
+  }
+  const { text } = input
+
+  const matches = detectPii(text)
+
+  if (matches.length === 0) {
+    process.stdout.write('No PII detected.\n')
+    process.exit(0)
+  }
+
+  process.stdout.write(`\n${bold('PII Detection Results')}\n`)
+  process.stdout.write(`${dim('─'.repeat(50))}\n`)
+  for (const m of matches) {
+    const typeLabel = yellow(m.type.padEnd(14))
+    const conf = dim(`(${Math.round(m.confidence * 100)}%)`)
+    process.stdout.write(`  ${typeLabel} ${m.value}  ${conf}\n`)
+  }
+  process.stdout.write(`\n${bold(`Total: ${matches.length} item(s)`)}\n\n`)
+  process.exit(matches.length > 0 ? 1 : 0)
+}
+
+export function run(): void {
+  const args = process.argv.slice(2)
+  const command = args[0]
+
+  const handleAsync = (p: Promise<void>) => {
+    p.catch(err => {
+      process.stderr.write(`Error: ${err instanceof Error ? err.message : String(err)}\n`)
+      process.exit(2)
+    })
+  }
+
+  switch (command) {
+    case 'scan':
+      handleAsync(runScan(args.slice(1)))
+      break
+    case 'pii':
+      runPii(args.slice(1))
+      break
+    case 'version':
+    case '--version':
+    case '-v':
+      process.stdout.write(`ultraprobe v${VERSION}\n`)
+      break
+    case 'help':
+    case '--help':
+    case '-h':
+    case undefined:
+      process.stdout.write(HELP)
+      break
+    default:
+      // If no recognized command, treat as scan with the arg as prompt
+      if (command.startsWith('-')) {
+        handleAsync(runScan(args))
+      } else {
+        process.stderr.write(`Unknown command: ${command}\nRun 'ultraprobe help' for usage.\n`)
+        process.exit(2)
+      }
+  }
+}

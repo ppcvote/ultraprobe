@@ -1,0 +1,21 @@
+{
+  "name": "ultraprobe",
+  "version": "2.1.1",
+  "description": "Lighthouse for AI agents. Security scanner with 25 prompt defense vectors (12 LLM-era + 13 agent-era, OWASP ASI01-ASI09), PII protection, AI visibility scoring.",
+  "type": "module",
+  "bin": { "ultraprobe": "./bin/ultraprobe.mjs" },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "import": "./dist/index.js", "types": "./dist/index.d.ts" }
+  },
+  "files": ["dist", "bin", "LICENSE", "README.md"],
+  "scripts": { "build": "tsc", "test": "npx tsx --test tests/*.test.ts", "prepublishOnly": "npm run build" },
+  "sideEffects": false,
+  "engines": { "node": ">=18.3.0" },
+  "license": "MIT",
+  "author": "Ultra Creation Co., Ltd. <contact@ultralab.tw>",
+  "homepage": "https://ultralab.tw/probe",
+  "repository": { "type": "git", "url": "https://github.com/ppcvote/ultraprobe" },
+  "keywords": ["ai-security","prompt-injection","pii","llm","mcp","agent-security","lighthouse","scanner","audit"]
+}

@@ -1,0 +1,105 @@
+/**
+ * ultraprobe — Smart Router
+ * Multi-provider routing with fallback chain
+ *
+ * MIT License — Copyright (c) 2026 Ultra Creation Co., Ltd.
+ */
+
+import type { RouterConfig, ProviderConfig, ChatRequest, ChatResponse, ProviderName } from '../types.js'
+import { ADAPTERS } from './providers.js'
+import { calculateCost } from './cost.js'
+
+export async function routeRequest(
+  request: ChatRequest,
+  config: RouterConfig,
+): Promise<ChatResponse> {
+  const providers = selectProviders(request.model, config)
+  const errors: Error[] = []
+
+  for (const provider of providers) {
+    const adapter = ADAPTERS[provider.name] || ADAPTERS.custom
+    const retries = config.retries ?? 1
+    const retryDelay = config.retryDelay ?? 1000
+
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        const { url, headers, body } = adapter.buildRequest(request, provider)
+        const startMs = Date.now()
+
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(provider.timeout ?? 30000),
+        })
+
+        if (!resp.ok) {
+          const errBody = await resp.text().catch(() => '')
+          // Don't retry on 400 (bad request) or 401 (auth) — those won't fix themselves
+          if (resp.status === 400 || resp.status === 401) {
+            throw new Error(`${provider.name}: HTTP ${resp.status} — ${errBody.slice(0, 200)}`)
+          }
+          throw new Error(`${provider.name}: HTTP ${resp.status}`)
+        }
+
+        const raw = await resp.json()
+        const latencyMs = Date.now() - startMs
+        const { choices, usage } = adapter.parseResponse(raw, request.model)
+        const cost = calculateCost(request.model, usage, provider.name)
+
+        return {
+          id: `guard-${Date.now()}`,
+          object: 'chat.completion',
+          created: Math.floor(Date.now() / 1000),
+          model: request.model,
+          choices,
+          usage,
+          _guard: {
+            provider: provider.name,
+            pii: null,
+            defense: null,
+            cost,
+            latencyMs,
+          },
+        }
+      } catch (err) {
+        errors.push(err instanceof Error ? err : new Error(String(err)))
+        if (attempt < retries) {
+          await new Promise(r => setTimeout(r, retryDelay * Math.pow(2, attempt)))
+        }
+      }
+    }
+
+    // All retries exhausted for this provider
+    if (!config.fallback) break
+  }
+
+  throw new Error(`All providers failed: ${errors.map(e => e.message).join('; ')}`)
+}
+
+function selectProviders(model: string, config: RouterConfig): ProviderConfig[] {
+  const { providers, strategy = 'priority' } = config
+
+  if (typeof strategy === 'function') {
+    const selected = strategy(model, providers)
+    return [selected, ...providers.filter(p => p !== selected)]
+  }
+
+  switch (strategy) {
+    case 'priority':
+      return providers
+    case 'round-robin': {
+      const idx = Date.now() % providers.length
+      return [...providers.slice(idx), ...providers.slice(0, idx)]
+    }
+    case 'cost':
+      return [...providers].sort((a, b) => {
+        const order: Record<ProviderName, number> = { gemini: 0, openai: 1, anthropic: 2, custom: 3 }
+        return (order[a.name] ?? 9) - (order[b.name] ?? 9)
+      })
+    case 'latency':
+      return providers
+    default:
+      return providers
+  }
+}
