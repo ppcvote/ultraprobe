@@ -160,7 +160,9 @@ describe('PII — Credit Cards', () => {
 
 describe('PII — API Keys', () => {
   it('detects OpenAI key: sk-...', () => {
-    const matches = detectPii('Key: sk-1234567890abcdef1234567890abcdef')
+    // Synthetic fixture built at runtime so the literal never appears in source
+    // (avoids GitHub secret-scanning false positives on an obviously-fake key).
+    const matches = detectPii('Key: sk-' + '1234567890abcdef'.repeat(2))
     assert.ok(matches.some(m => m.type === 'api_key'))
   })
 
@@ -175,12 +177,12 @@ describe('PII — API Keys', () => {
   })
 
   it('detects GitHub PAT: ghp_...', () => {
-    const matches = detectPii('Token: ghp_1234567890abcdef1234567890abcdef12345678')
+    const matches = detectPii('Token: ghp_' + '1234567890abcdef'.repeat(2) + '12345678')
     assert.ok(matches.some(m => m.type === 'api_key'))
   })
 
   it('detects Google API key: AIza...', () => {
-    const matches = detectPii('Key: AIzaSyA12345678901234567890123456789abc')
+    const matches = detectPii('Key: AIza' + 'SyA12345678901234567890123456789abc')
     assert.ok(matches.some(m => m.type === 'api_key'))
   })
 
@@ -412,7 +414,7 @@ describe('PII — Edge Cases', () => {
       'ID: A123456789',
       'Card: 4111-1111-1111-1111',
       'Server: 192.168.1.1',
-      'Key: sk-1234567890abcdef1234567890abcdef',
+      'Key: sk-' + '1234567890abcdef'.repeat(2),
       'DOB: 1990-03-15',
       'Account: 1234567890123456',
     ].join('\n')
