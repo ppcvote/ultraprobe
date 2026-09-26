@@ -3,7 +3,7 @@
  * Merged from detector.ts + redactor.ts + restore.ts
  * <5ms, zero dependencies, locale-aware (TW/US/intl)
  *
- * MIT License — Copyright (c) 2026 Ultra Creation Co., Ltd.
+ * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
 import type { PiiType, PiiMatch, PiiConfig, PiiAction, PiiResult, PiiVault } from '../types.js'

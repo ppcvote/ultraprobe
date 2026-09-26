@@ -2,7 +2,7 @@
  * ultraprobe — Lighthouse for AI agents
  * Security scanner, PII protection, prompt defense audit
  *
- * MIT License — Copyright (c) 2026 Ultra Creation Co., Ltd.
+ * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
 // Core (zero deps, sync)

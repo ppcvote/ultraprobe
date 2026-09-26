@@ -3,7 +3,7 @@
  * Model pricing table + cost calculation
  * Prices in USD per 1M tokens (updated 2026-04)
  *
- * MIT License — Copyright (c) 2026 Ultra Creation Co., Ltd.
+ * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
 import type { CostEstimate, ChatUsage, ProviderName } from '../types.js'

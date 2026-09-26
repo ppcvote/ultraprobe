@@ -3,7 +3,7 @@
  * Generates valid SARIF JSON for GitHub Code Scanning
  * Each undefended check = one result
  *
- * MIT License — Copyright (c) 2026 Ultra Creation Co., Ltd.
+ * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
 import type { ScanReport } from '../types.js'

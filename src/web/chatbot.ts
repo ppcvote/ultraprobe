@@ -3,7 +3,7 @@
  * Detects 24+ chatbot/live-chat/AI widget platforms from HTML.
  * Zero dependencies — pure string matching.
  *
- * MIT License — Copyright (c) 2026 Ultra Creation Co., Ltd.
+ * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
 import type { ChatbotDetection } from '../types.js'

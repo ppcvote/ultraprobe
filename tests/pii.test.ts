@@ -2,7 +2,7 @@
  * ultraprobe — PII Detection, Redaction & Vault Tests
  * Tests all 10 PII types, all 4 redaction modes, vault round-trip, and edge cases.
  *
- * MIT License — Copyright (c) 2026 Ultra Creation Co., Ltd.
+ * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
 import { describe, it } from 'node:test'

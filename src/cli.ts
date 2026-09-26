@@ -2,7 +2,7 @@
  * ultraprobe — CLI Entry Point
  * Uses Node 18.3+ built-in util.parseArgs()
  *
- * MIT License — Copyright (c) 2026 Ultra Creation Co., Ltd.
+ * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
 import { parseArgs } from 'node:util'

@@ -2,7 +2,7 @@
  * ultraprobe — Web Scanner Tests (SEO, AEO, AAO, Chatbot, Fetch SSRF)
  * Uses test HTML strings — no network calls.
  *
- * MIT License — Copyright (c) 2026 Ultra Creation Co., Ltd.
+ * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
 import { describe, it } from 'node:test'

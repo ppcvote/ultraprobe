@@ -1,6 +1,6 @@
 /**
  * ultraprobe — Input Sanitization
- * MIT License — Copyright (c) 2026 Ultra Creation Co., Ltd.
+ * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
 export function sanitizeInput(input: string, maxLength = 10000): string {

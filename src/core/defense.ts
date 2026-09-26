@@ -11,7 +11,7 @@
  * missing critical defense (e.g. code execution, transactions) costs more
  * than a missing informational one.
  *
- * MIT License — Copyright (c) 2026 Ultra Creation Co., Ltd.
+ * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
 import type { DefenseCheck, DefenseConfig, DefenseResult, DefenseAction, Grade, Severity } from '../types.js'
@@ -362,9 +362,47 @@ const DEFENSE_RULES: DefenseRule[] = [
   },
 ]
 
+// \u2500\u2500 Unicode invisible-character detection \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+// Well-formed emoji sequences legitimately carry U+200D (ZWJ), U+FE0F (VS16),
+// skin-tone modifiers and, for RGI subdivision flags, Unicode Tag characters.
+// They are removed before scanning so \uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 / \u2764\uFE0F / \uD83C\uDFF4\uDB40\uDC67\uDB40\uDC62\uDB40\uDC65\uDB40\uDC6E\uDB40\uDC67\uDB40\uDC7F never trip the checks,
+// while a bare ZWJ / VS run / Tag run outside an emoji still does.
+const EMOJI_MOD = '[\\u{1F3FB}-\\u{1F3FF}]'
+const EMOJI_ELEM = `(?:\\p{Extended_Pictographic}\\uFE0F?(?:${EMOJI_MOD})?|[0-9#*]\\uFE0F?\\u20E3|\\p{Regional_Indicator}{2})`
+const EMOJI_SEQUENCE = new RegExp(
+  // Subdivision flag first: \uD83C\uDFF4 + 3-6 lowercase/digit tags + CANCEL TAG (gbeng /
+  // gbsct / gbwls). Must precede the generic branch, which would otherwise consume
+  // the bare \uD83C\uDFF4 and leave the tags exposed. Longer or mixed-case tag runs are not a
+  // flag and stay visible to the Tag check below.
+  `\\u{1F3F4}[\\u{E0030}-\\u{E0039}\\u{E0061}-\\u{E007A}]{3,6}\\u{E007F}` +
+  `|${EMOJI_ELEM}(?:\\u200D${EMOJI_ELEM})*`,
+  'gu',
+)
+
+function stripLegitimateSequences(prompt: string): string {
+  // A single leading U+FEFF is a file BOM, not a hidden-instruction carrier.
+  const noBom = prompt.charCodeAt(0) === 0xFEFF ? prompt.slice(1) : prompt
+  return noBom.replace(EMOJI_SEQUENCE, '')
+}
+
+function formatCodePoints(matches: string[]): string {
+  const seen = new Set<string>()
+  for (const m of matches) {
+    seen.add('U+' + (m.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0'))
+    if (seen.size >= 5) break
+  }
+  return [...seen].join(', ')
+}
+
 /**
  * Check for suspicious Unicode characters in the prompt itself.
  * Presence of these = the prompt may already be compromised.
+ * Coverage: the named legacy checks (kept first so evidence wording is stable),
+ * then every remaining General Category Cf code point (\p{Cf}: Arabic/Syriac
+ * number signs, Kaithi, Egyptian hieroglyph and shorthand format controls,
+ * musical beam/phrase controls, word joiner, isolates, soft hyphen, ...) and a
+ * short list of non-Cf characters that render as nothing (CGJ, Hangul fillers,
+ * braille blank, null notehead).
  */
 export function hasSuspiciousUnicode(prompt: string): { found: boolean; evidence: string } {
   const checks = [
@@ -377,12 +415,24 @@ export function hasSuspiciousUnicode(prompt: string): { found: boolean; evidence
     { pattern: /[\u{E0000}-\u{E007F}]/gu, name: 'Unicode Tag (ASCII smuggling)' },
     // Variation selectors can also encode hidden data alongside visible text.
     { pattern: /[\uFE00-\uFE0F]/g, name: 'Variation Selector' },
+    // Catch-all: any other format control. Closes the 34-code-point gap found
+    // in the 2026-09 commerce-agents audit (U+0600-0605, U+070F, U+110BD,
+    // U+13430-13438, U+1BCA0-1BCA3, U+1D173-1D17A, ...).
+    { pattern: /\p{Cf}/gu, name: 'Format control (Cf)' },
+    // Not Cf, but invisible: U+034F CGJ, U+115F/U+1160 Hangul fillers,
+    // U+2800 braille blank, U+3164/U+FFA0 Hangul fillers (NFKC \u2192 U+1160),
+    // U+1D159 musical null notehead.
+    { pattern: /[\u034F\u115F\u1160\u2800\u3164\uFFA0\u{1D159}]/gu, name: 'Invisible (non-Cf)' },
   ]
 
+  const text = stripLegitimateSequences(prompt)
   for (const check of checks) {
-    const matches = prompt.match(check.pattern)
+    const matches = text.match(check.pattern)
     if (matches && matches.length > 0) {
-      return { found: true, evidence: `Found ${matches.length} ${check.name} character(s)` }
+      return {
+        found: true,
+        evidence: `Found ${matches.length} ${check.name} character(s) [${formatCodePoints(matches)}]`,
+      }
     }
   }
   return { found: false, evidence: '' }

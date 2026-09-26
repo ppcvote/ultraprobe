@@ -2,7 +2,7 @@
  * ultraprobe — SEO Scanner
  * Pure HTML parsing, zero dependencies, $0 cost.
  *
- * MIT License — Copyright (c) 2026 Ultra Creation Co., Ltd.
+ * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
 import type { SeoResult, WebCheck, WebCategory, Grade } from '../types.js'

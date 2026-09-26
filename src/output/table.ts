@@ -2,7 +2,7 @@
  * ultraprobe — Security Report Table Formatter
  * Beautiful box-drawing table output for CLI
  *
- * MIT License — Copyright (c) 2026 Ultra Creation Co., Ltd.
+ * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
 import type { ScanReport } from '../types.js'

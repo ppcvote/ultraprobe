@@ -1,7 +1,7 @@
 /**
  * ultraprobe — Input Sanitization Tests
  *
- * MIT License — Copyright (c) 2026 Ultra Creation Co., Ltd.
+ * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
 import { describe, it } from 'node:test'

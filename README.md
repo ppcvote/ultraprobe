@@ -383,6 +383,6 @@ Issues and PRs welcome. This project follows a zero-dependency philosophy -- if 
 
 ## License
 
-MIT -- Copyright (c) 2026 [Ultra Creation Co., Ltd.](https://ultralab.tw)
+MIT -- Copyright (c) 2026 [Ultra Lab](https://ultralab.tw)
 
-Built by [Ultra Lab](https://ultralab.tw) -- the AI product company behind UltraProbe, MindThread, and OpenClaw.
+Built by [Ultra Lab](https://ultralab.tw) -- the AI product company behind UltraProbe, MindThread, and OpenClaw. Ultra Lab is the product brand of a Taiwan-registered sole proprietorship (business registration no. 92276454).
