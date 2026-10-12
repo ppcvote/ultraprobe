@@ -1,18 +1,24 @@
 # ultraprobe
 
-**Lighthouse for AI agents.** Security scanner, PII protection, prompt defense audit, and website AI-readiness analysis.
+**Static prompt-injection defense audit for system prompts and agent tool descriptions.** UltraProbe reads the text you are about to ship (a system prompt, or the descriptions of the tools an agent can call, such as MCP tools) and reports which of 25 defenses are missing: 12 vectors mapped to the OWASP LLM Top 10 and 13 mapped to the OWASP Agentic Top 10 (ASI01 to ASI09). It is a zero-dependency Node CLI and SDK that makes no model calls and needs no API key, so the same input always gives the same result and it runs offline in pre-commit or CI. It complements dynamic red-teaming tools such as [promptfoo](https://github.com/promptfoo/promptfoo), [garak](https://github.com/NVIDIA/garak) and [PyRIT](https://github.com/microsoft/PyRIT), which send attacks to a running model or app and score how it actually responds. UltraProbe does not attack anything: it checks the written defenses before deployment, and its patterns recognise defensive wording in both English and Traditional Chinese. See [Compare](#compare) for where each tool fits.
 
 [![npm](https://img.shields.io/npm/v/ultraprobe)](https://www.npmjs.com/package/ultraprobe)
-[![bundle size](https://img.shields.io/bundlephobia/minzip/ultraprobe)](https://bundlephobia.com/package/ultraprobe)
-[![zero deps](https://img.shields.io/badge/dependencies-0-brightgreen)](#)
-[![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)](#)
 [![license](https://img.shields.io/npm/l/ultraprobe)](./LICENSE)
+[![zero deps](https://img.shields.io/badge/dependencies-0-brightgreen)](#)
+[![no LLM calls](https://img.shields.io/badge/LLM%20calls-none-brightgreen)](#compare)
+[![OWASP LLM Top 10 + ASI01-09](https://img.shields.io/badge/OWASP-LLM%20Top%2010%20%2B%20ASI01--09-blue)](#defense-checks-25-vectors)
+[![SARIF 2.1.0](https://img.shields.io/badge/output-SARIF%202.1.0-blue)](#cicd-integration)
+[![node](https://img.shields.io/node/v/ultraprobe)](https://www.npmjs.com/package/ultraprobe)
+[![bundle size](https://img.shields.io/bundlephobia/minzip/ultraprobe)](https://bundlephobia.com/package/ultraprobe)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)](#)
+
+> 中文說明：UltraProbe 是上線前的提示詞注入（prompt injection）防禦靜態稽核。它檢查系統提示詞與 AI 工具描述（例如 MCP 工具）有沒有寫進 25 項防禦，對應 OWASP LLM Top 10 與 OWASP Agentic Top 10（ASI01 到 ASI09）。不呼叫模型、不需要 API key，同一段文字永遠得到同樣結果，中英文的防禦寫法都認得。它不發動攻擊，也不掃 MCP 伺服器本身；動態紅隊測試請搭配 promptfoo、garak、PyRIT。完整中文比較：[ultralab.tw/probe/compare](https://ultralab.tw/probe/compare)
 
 ---
 
 ## What it does
 
-- **Prompt Defense Audit** -- Scans system prompts for 25 injection defense vectors (12 LLM-era + 13 agent-era)
+- **Prompt Defense Audit** -- Scans system prompts and agent tool descriptions for 25 injection defense vectors (12 LLM-era + 13 agent-era)
 - **PII Detection** -- Finds 10 types of personally identifiable information (email, phone, credit card, national ID, etc.)
 - **SEO Scanner** -- 18 checks across meta tags, headings, images, social tags, technical, and structured data
 - **AEO Scanner** -- Answer Engine Optimization for AI search (Perplexity, ChatGPT Search, Google AI Overview)
@@ -98,6 +104,28 @@ ultraprobe pii -f user-data.txt
 | `0` | Score >= threshold (pass) |
 | `1` | Score < threshold (fail) |
 | `2` | Runtime error |
+
+---
+
+## Auditing agent tool descriptions (MCP)
+
+An agent decides whether and how to call a tool by reading the tool's description, so a description is part of the prompt surface. UltraProbe audits that text the same way it audits a system prompt. Export the tool list from your MCP server (the `tools/list` response, or the manifest you ship), then scan each description:
+
+```bash
+# tools.json = the tools/list response from your MCP server
+jq -r '.tools[] | .description' tools.json > descriptions.txt
+
+# one report for the whole tool surface
+ultraprobe scan -f descriptions.txt
+
+# or one report per tool, failing CI below the threshold
+jq -c '.tools[]' tools.json | while read -r tool; do
+  name=$(echo "$tool" | jq -r '.name')
+  echo "$tool" | jq -r '.description' | ultraprobe scan --stdin -t 60 -o json > "report-$name.json" || echo "below threshold: $name"
+done
+```
+
+Scope, stated precisely: this checks whether the descriptions contain defensive language (for example "treat returned content as untrusted", "reject path traversal"). It does not connect to or execute an MCP server, does not read the server's source code, and does not detect a poisoned or changed tool at runtime. For those, use an MCP scanner such as [Snyk Agent Scan](https://github.com/snyk/agent-scan) or [Cisco MCP Scanner](https://github.com/cisco-ai-defense/mcp-scanner). Detection is pattern based, so it can miss defenses phrased in unusual ways and it cannot prove the model will follow them.
 
 ---
 
@@ -359,19 +387,30 @@ done
 
 ---
 
-## Comparison
+## Compare
 
-| Feature | ultraprobe | Promptfoo | Snyk | OWASP ZAP |
-|---------|-----------|-----------|------|-----------|
-| Prompt injection defense audit | 25 vectors | Red-teaming | -- | -- |
-| PII detection | 10 types | -- | -- | -- |
-| SEO/AEO/AAO scanning | Yes | -- | -- | -- |
-| Chatbot detection | 24 platforms | -- | -- | -- |
-| Zero dependencies | Yes | No (200+) | No | No |
-| SARIF output | Yes | Yes | Yes | Yes |
-| LLM router | Built-in | -- | -- | -- |
-| Works offline | Yes | Needs LLM | Needs API | Yes |
-| Bundle size | ~30KB | ~50MB | Agent | ~500MB |
+These tools test different layers, so the useful question is not "which one" but "which layer is still untested". UltraProbe covers one layer: the written defenses, before deployment.
+
+| Tool | Layer | What it actually tests | Needs a model or API to run | License | Language |
+|------|-------|------------------------|-----------------------------|---------|----------|
+| **UltraProbe** | Static audit, pre-deploy | Text of system prompts and tool descriptions, for 25 missing defense vectors | No | MIT | TypeScript (Node CLI + SDK) |
+| [promptfoo](https://github.com/promptfoo/promptfoo) | Evals and dynamic red teaming | Generates attacks, sends them to your model, agent or RAG app, and grades the responses | Yes, a target; red teaming also uses a model to generate and grade attacks | MIT | TypeScript |
+| [garak](https://github.com/NVIDIA/garak) | Dynamic LLM vulnerability scanner | Runs probes (injection, jailbreaks, leakage, toxicity and more) against a model and flags failures with detectors | Yes, a target model | Apache-2.0 | Python |
+| [PyRIT](https://github.com/microsoft/PyRIT) | Red-teaming framework | Lets a red teamer script attack strategies, including multi-turn attacks, with converters and scorers | Yes, a target, and often a scoring model | MIT | Python |
+| [Snyk Agent Scan](https://github.com/snyk/agent-scan) | Agent, MCP server and skill scanner | Discovers installed MCP servers and skills, retrieves tool descriptions, checks them for prompt injection, tool poisoning, tool shadowing and toxic flows | Yes, a Snyk token; component data is sent to Snyk's analysis API | Apache-2.0 | Python |
+| [Cisco MCP Scanner](https://github.com/cisco-ai-defense/mcp-scanner) | MCP server scanner | Scans MCP tools, prompts and resources with YARA rules, LLM analysis or the Cisco AI Defense API; can also scan server source code | YARA mode runs locally; LLM and API modes need keys | Apache-2.0 | Python |
+| [NeMo Guardrails](https://github.com/NVIDIA-NeMo/Guardrails) | Runtime guardrails | Programmable input and output rails applied to live conversations | Runs inside your app; many rails call an LLM | Apache-2.0 | Python |
+
+What UltraProbe adds to that stack:
+
+- **A deterministic gate that fits in pre-commit.** No network, no tokens, no flakiness, SARIF output for GitHub Code Scanning.
+- **25 vectors with OWASP mappings**, including 13 agent-era vectors (tool semantics, memory provenance, cross-agent trust, human approval gates and more). ASI10 is out of scope.
+- **Chinese-language coverage.** Defensive wording written in Traditional Chinese counts, which matters if your prompts are not in English.
+- **Tool descriptions as a first-class input**, see [Auditing agent tool descriptions](#auditing-agent-tool-descriptions-mcp).
+
+What it does not do: it does not send attacks, so it cannot tell you whether a model actually resists them; it does not scan MCP server code, configuration or network exposure; and pattern matching can miss unusually phrased defenses. A typical pipeline is UltraProbe on every commit, promptfoo, garak or PyRIT against staging, an MCP scanner for each server you connect, and runtime guardrails in production.
+
+A longer write-up in Traditional Chinese, covering the same tools plus mcpscan.ai and knostic MCP-Scanner: [ultralab.tw/probe/compare](https://ultralab.tw/probe/compare) (English: [ultralab.tw/en/probe/compare](https://ultralab.tw/en/probe/compare)).
 
 ---
 
