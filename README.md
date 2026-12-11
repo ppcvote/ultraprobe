@@ -184,7 +184,7 @@ const chatbots = detectChatbots(html)
 // e.g. [{ name: 'Intercom', type: 'chatbot', confidence: 'HIGH', evidence: '...' }]
 ```
 
-`fetchUrl` needs Node.js. It refuses private, loopback, link-local and cloud metadata addresses, for IPv4 and IPv6. It checks addresses while connecting and on every redirect, so DNS rebinding does not bypass it. If you scan URLs supplied by strangers, restrict egress at the network level as well; see [SECURITY.md](./SECURITY.md) for the known limits. Everything else in the SDK is plain JavaScript and can be bundled for browsers and edge runtimes.
+`fetchUrl` needs Node.js. It refuses private, loopback, link-local and cloud metadata addresses, for IPv4 and IPv6. It checks addresses while connecting and on every redirect, so DNS rebinding does not bypass it. Pages larger than 32 MB are refused. If you scan URLs supplied by strangers, restrict egress at the network level as well; see [SECURITY.md](./SECURITY.md) for the known limits. Everything else in the SDK is plain JavaScript and can be bundled for browsers and edge runtimes.
 
 ### Guard (PII + Defense in one call)
 

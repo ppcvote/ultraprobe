@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 import dns from 'node:dns/promises'
 import zlib from 'node:zlib'
 import { fetchUrl } from '../src/web/fetch.js'
-import { fakeNetwork, type FakeNetwork, type Handler } from './fixtures/fake-network.js'
+import { fakeNetwork, switchProtocols, type FakeNetwork, type Handler } from './fixtures/fake-network.js'
 
 const ZONE: Record<string, string[]> = {
   'public.example': ['93.184.215.14'],
@@ -187,6 +187,12 @@ describe('Fetch — SSRF: the guard re-runs on every redirect', () => {
     assert.deepEqual(net.lookups, ['public.example', 'public6.example'])
   })
 
+  it('a redirect with raw UTF-8 in its Location → the right URL', async () => {
+    net.respond = redirectTo(Buffer.from('/關於').toString('latin1'))  // the bytes as a server sends them
+    const { url } = await fetchUrl('https://public.example/').catch(() => ({ url: net.reached[1] }))
+    assert.equal(url, 'https://public.example/' + encodeURIComponent('關於'))
+  })
+
   it('redirect to a non-HTTP scheme → blocked', async () => {
     net.respond = redirectTo('file:///etc/passwd')
     await assert.rejects(() => fetchUrl('https://public.example/'), /Blocked redirect protocol/)
@@ -241,9 +247,73 @@ describe('Fetch — HTTP client behaviour', () => {
     await assert.rejects(() => fetchUrl('https://public.example/'), /Request to public\.example failed: \S+/)
   })
 
+  it('101 Switching Protocols → an error, not a promise that never settles', { timeout: 5_000 }, async () => {
+    net.respond = switchProtocols
+    await assert.rejects(() => fetchUrl('https://public.example/'), /connection closed without a response/)
+  })
+
   it('what fetch() refused is still refused: mail and similar ports, credentials in the URL', async () => {
     await assert.rejects(() => fetchUrl('http://public.example:25/'), /Blocked port: 25/)
     await assert.rejects(() => fetchUrl('http://user:secret@public.example/'), /credentials/)
     assert.deepEqual(net.reached, [])
+  })
+})
+
+describe('Fetch — response size limits', () => {
+  const MB = 1024 * 1024
+  const TOO_LARGE = /Request to public\.example failed: response is larger than 32 MB/
+
+  const send = (encoding: string, body: Buffer): Handler => (_url, _req, res) => {
+    res.writeHead(200, { 'content-encoding': encoding }).end(body)
+  }
+
+  for (const [encoding, encode] of [
+    ['gzip', zlib.gzipSync], ['deflate', zlib.deflateSync], ['deflate', zlib.deflateRawSync],
+    ['br', (b: Buffer) => zlib.brotliCompressSync(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 1 } })],
+  ] as [string, (b: Buffer) => Buffer][]) {
+    it(`a small ${encoding} body that unpacks to 33 MB → refused`, async () => {
+      const bomb = encode(Buffer.alloc(33 * MB))
+      assert.ok(bomb.length < MB, 'the point is that little is sent')
+      net.respond = send(encoding, bomb)
+      await assert.rejects(() => fetchUrl('https://public.example/'), TOO_LARGE)
+    })
+  }
+
+  it('a nested bomb is refused at the layer that grows too large', async () => {
+    net.respond = send('gzip, gzip', zlib.gzipSync(zlib.gzipSync(Buffer.alloc(33 * MB))))
+    await assert.rejects(() => fetchUrl('https://public.example/'), TOO_LARGE)
+  })
+
+  it('31 MB is still accepted', async () => {
+    net.respond = send('gzip', zlib.gzipSync(Buffer.alloc(31 * MB, 'a')))
+    assert.equal((await fetchUrl('https://public.example/')).html.length, 31 * MB)
+  })
+
+  it('an uncompressed body is cut off at the limit instead of being read to the end', async () => {
+    const chunk = Buffer.alloc(MB, 'a')
+    let sent = 0
+    net.respond = (_url, _req, res) => {
+      const push = () => {
+        if (res.destroyed) return
+        if (sent++ === 200) return void res.end()
+        res.write(chunk, push)
+      }
+      push()
+    }
+    await assert.rejects(() => fetchUrl('https://public.example/'), TOO_LARGE)
+    assert.ok(sent < 100, `the server got to send ${sent} MB`)
+  })
+
+  const layers = (n: number) => {
+    let body = Buffer.from('hi')
+    for (let i = 0; i < n; i++) body = zlib.gzipSync(body)
+    return send(Array(n).fill('gzip').join(', '), body)
+  }
+
+  it('5 layers of compression → decoded; 6 → refused', async () => {
+    net.respond = layers(5)
+    assert.equal((await fetchUrl('https://public.example/')).html, 'hi')
+    net.respond = layers(6)
+    await assert.rejects(() => fetchUrl('https://public.example/'), /more than 5 layers of compression/)
   })
 })

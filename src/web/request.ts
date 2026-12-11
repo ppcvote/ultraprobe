@@ -46,9 +46,18 @@ const BAD_PORTS = new Set([
   5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080,
 ])
 
+/**
+ * Unpacking is synchronous, so the timeout cannot interrupt it. These limits
+ * keep a few hundred bytes from a hostile site from filling the memory.
+ */
+const MAX_BODY_MB = 32
+const MAX_BODY = MAX_BODY_MB * 1024 * 1024
+const MAX_CODINGS = 5
+
 function messageOf(err: unknown): string {
   // When every address of a host fails, Node reports an AggregateError with no message.
   const { message, code } = err as { message?: string; code?: string }
+  if (code === 'ERR_BUFFER_TOO_LARGE') return `response is larger than ${MAX_BODY_MB} MB`
   return message || code || String(err)
 }
 
@@ -101,26 +110,44 @@ export async function getPublic(url: URL, { headers, signal, blocked }: GetOptio
       // agent: false opens a new connection. A pooled one would skip `lookup`.
       const options = { headers: { ...headers, 'Accept-Encoding': 'gzip, deflate, br' }, signal, agent: false, lookup }
       const { request } = url.protocol === 'https:' ? https : http
-      request(url, options, resolve).on('error', reject).end()
+      request(url, options, resolve)
+        .on('error', reject)
+        // A 101 reply closes the connection without an 'error' or a response.
+        .on('close', () => reject(new Error('connection closed without a response')))
+        .end()
     })
     const status = res.statusCode ?? 0
     const { location, 'content-encoding': encoding = '' } = res.headers
 
     if (status >= 300 && status < 400) {
       res.destroy()
-      return { status, location, body: '' }
+      // Node reads headers as Latin-1; a Location may hold raw UTF-8.
+      return { status, location: location && Buffer.from(location, 'latin1').toString('utf8'), body: '' }
+    }
+
+    const codings = encoding.toLowerCase().split(',').map(c => c.trim()).reverse()
+    if (codings.length > MAX_CODINGS) {
+      res.destroy()
+      throw new Error(`response has more than ${MAX_CODINGS} layers of compression`)
     }
 
     const chunks: Buffer[] = []
-    for await (const chunk of res) chunks.push(chunk)
+    let received = 0
+    for await (const chunk of res) {
+      received += chunk.length
+      // Leaving the loop by throwing also closes the connection.
+      if (received > MAX_BODY) throw Object.assign(new Error(), { code: 'ERR_BUFFER_TOO_LARGE' })
+      chunks.push(chunk)
+    }
     let body: Buffer = Buffer.concat(chunks)
 
+    const limit = { maxOutputLength: MAX_BODY }
     // Z_SYNC_FLUSH: accept a stream that was cut short, as browsers do.
-    const lenient = { finishFlush: zlib.constants.Z_SYNC_FLUSH }
-    for (const coding of encoding.toLowerCase().split(',').map(c => c.trim()).reverse()) {
+    const lenient = { ...limit, finishFlush: zlib.constants.Z_SYNC_FLUSH }
+    for (const coding of codings) {
       if (body.length === 0) break
       if (coding === 'gzip' || coding === 'x-gzip') body = zlib.gunzipSync(body, lenient)
-      else if (coding === 'br') body = zlib.brotliDecompressSync(body)
+      else if (coding === 'br') body = zlib.brotliDecompressSync(body, limit)
       else if (coding === 'deflate') {
         // Some servers send raw deflate without the zlib header (low nibble 8).
         body = (body[0] & 0x0f) === 8 ? zlib.inflateSync(body, lenient) : zlib.inflateRawSync(body, lenient)

@@ -28,7 +28,7 @@ export function guard(
   return createGuard(config).scan(messages)
 }
 
-/** Content parts that hold no text of their own. They are passed on unscanned. */
+/** Content parts whose payload is not text. It is passed on unscanned; a `text` field is scanned. */
 const MEDIA_PARTS = new Set(['image_url', 'image', 'input_audio', 'file'])
 
 /**
@@ -44,8 +44,9 @@ function textsOf({ content }: ChatInputMessage, index: number): string[] {
     throw new TypeError(`${at} must be a string, an array of content parts, or null; got ${typeof content}.`)
   }
   return content.map((part: ChatContentPart | null, i) => {
-    if (part?.type === 'text' && typeof part.text === 'string') return part.text
-    if (part && MEDIA_PARTS.has(part.type)) return ''
+    const isMedia = part && MEDIA_PARTS.has(part.type)
+    if ((part?.type === 'text' || isMedia) && typeof part?.text === 'string') return part.text
+    if (isMedia) return ''
     const got = typeof part === 'object' && part ? `type ${JSON.stringify(part.type)}` : typeof part
     throw new TypeError(`${at}[${i}] must be { type: 'text', text: string } or one of ${[...MEDIA_PARTS].join(', ')}; got ${got}.`)
   })
@@ -87,7 +88,7 @@ function redactMessages<M extends ChatInputMessage>(messages: M[], config: PiiCo
       return result + text.slice(cursor)
     })
     const content = Array.isArray(msg.content)
-      ? msg.content.map((part, j) => part.type === 'text' ? { ...part, text: texts[j] } : part)
+      ? msg.content.map((part, j) => typeof part.text === 'string' ? { ...part, text: texts[j] } : part)
       : texts[0]
     return { ...msg, content }
   })

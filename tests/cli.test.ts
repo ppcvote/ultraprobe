@@ -90,6 +90,15 @@ describe('CLI — unknown options', () => {
   })
 })
 
+describe('CLI — scan --url', () => {
+  it('a site that answers 101 → error on stderr + exit 2, not a silent pass', () => {
+    const r = spawnTs('./run-cli-101.ts', [])
+    assert.equal(r.code, 2)
+    assert.match(r.err, /URL scan failed: .*connection closed without a response/)
+    assert.equal(r.out, '')
+  })
+})
+
 describe('Version — one source: package.json', () => {
   it('`ultraprobe version` prints the package.json version', () => {
     assert.equal(cli('version').out, `ultraprobe v${PKG.version}\n`)

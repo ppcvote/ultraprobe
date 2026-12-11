@@ -12,6 +12,11 @@ import https from 'node:https'
 
 export type Handler = (url: string, req: http.IncomingMessage, res: http.ServerResponse) => void
 
+/** Answers 101, which makes node:http drop the connection without an 'error' event. */
+export const switchProtocols: Handler = (_url, req) => {
+  req.socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n')
+}
+
 export interface FakeNetwork {
   /** Every name passed to DNS, in order. */
   lookups: string[]
@@ -22,6 +27,8 @@ export interface FakeNetwork {
   /** The options of every http(s).request call. */
   requests: https.RequestOptions[]
   respond: Handler
+  /** Let the process exit even though the server is still listening. */
+  unref(): void
   close(): Promise<void>
 }
 
@@ -32,6 +39,7 @@ export async function fakeNetwork(zone: Record<string, string[] | (() => string[
   const net: FakeNetwork = {
     lookups: [], reached: [], dialled: [], requests: [],
     respond: (_url, _req, res) => res.end('<html></html>'),
+    unref: () => { server.unref() },
     close: async () => {
       mock.restoreAll()
       server.closeAllConnections?.()
