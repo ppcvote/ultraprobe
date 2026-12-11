@@ -9,6 +9,11 @@ import type { RouterConfig, ProviderConfig, ChatRequest, ChatResponse, ProviderN
 import { ADAPTERS } from './providers.js'
 import { calculateCost } from './cost.js'
 
+/** 4xx responses that a retry cannot fix. 408, 409, 425 and 429 are transient. */
+function isPermanent(status: number): boolean {
+  return status >= 400 && status < 500 && ![408, 409, 425, 429].includes(status)
+}
+
 export async function routeRequest(
   request: ChatRequest,
   config: RouterConfig,
@@ -35,9 +40,11 @@ export async function routeRequest(
 
         if (!resp.ok) {
           const errBody = await resp.text().catch(() => '')
-          // Don't retry on 400 (bad request) or 401 (auth) — those won't fix themselves
-          if (resp.status === 400 || resp.status === 401) {
-            throw new Error(`${provider.name}: HTTP ${resp.status} — ${errBody.slice(0, 200)}`)
+          if (isPermanent(resp.status)) {
+            // Bad request, bad key, no access, unknown model: a retry of the same
+            // call cannot succeed. Move on to the next provider, if there is one.
+            errors.push(new Error(`${provider.name}: HTTP ${resp.status} — ${errBody.slice(0, 200)}`))
+            break
           }
           throw new Error(`${provider.name}: HTTP ${resp.status}`)
         }
@@ -70,7 +77,7 @@ export async function routeRequest(
       }
     }
 
-    // All retries exhausted for this provider
+    // Retries exhausted, or a permanent error, for this provider
     if (!config.fallback) break
   }
 

@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Security
+
+- `fetchUrl` / `scan --url`: the SSRF guard now covers IPv6 literals (`[::1]`, `[::ffff:127.0.0.1]`, `[fd00::1]`, ...), resolves hostnames and checks every address they point to, and repeats this on each redirect. Public domains starting with `fd` (for example `fda.gov`) are no longer blocked by mistake.
+
+### Fixed
+
+- `createGuard({ router }).chat()` now calls the configured providers, after PII redaction and the defense scan. It used to throw "Router not configured" every time.
+- `guard()` / `scan()`: placeholders are numbered across all messages. Two messages could both contain `[EMAIL_1]` for different addresses, and `restore()` could insert the wrong one.
+- Router: permanent 4xx errors (bad request, bad key, no access, unknown model) are no longer retried.
+- CLI: `--threshold 0` is respected instead of becoming 60. An invalid `--threshold` or `--output` value now exits with code 2.
+- The CLI version and the scanner's User-Agent are read from `package.json`.
+- README examples match the real function signatures, and the test suite runs them.
+
 ## [2.1.0] - 2026-05-08
 
 ### Added — 5 new agent-specific attack vectors

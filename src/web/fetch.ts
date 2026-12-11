@@ -4,34 +4,8 @@
  */
 
 import type { FetchResult } from '../types.js'
-
-const BLOCKED_RANGES = [
-  /^127\./,
-  /^10\./,
-  /^172\.(1[6-9]|2\d|3[01])\./,
-  /^192\.168\./,
-  /^169\.254\./,
-  /^0\./,
-  /^::1$/,
-  /^fc00:/i,
-  /^fe80:/i,
-  /^fd/i,
-]
-
-const BLOCKED_HOSTS = [
-  '169.254.169.254',   // AWS/GCP metadata
-  'metadata.google.internal',
-  'metadata.azure.com',
-  'localhost',
-]
-
-function isBlockedHost(hostname: string): boolean {
-  if (BLOCKED_HOSTS.includes(hostname)) return true
-  for (const re of BLOCKED_RANGES) {
-    if (re.test(hostname)) return true
-  }
-  return false
-}
+import { USER_AGENT } from '../version.js'
+import { assertPublicHost } from './ssrf.js'
 
 export async function fetchUrl(url: string, timeoutMs = 10_000): Promise<FetchResult> {
   let parsed: URL
@@ -45,14 +19,17 @@ export async function fetchUrl(url: string, timeoutMs = 10_000): Promise<FetchRe
     throw new Error(`Blocked protocol: ${parsed.protocol}`)
   }
 
-  if (isBlockedHost(parsed.hostname)) {
-    throw new Error(`SSRF blocked: ${parsed.hostname} is a private/metadata address`)
-  }
-
   const controller = new AbortController()
+  // DNS lookups cannot be aborted, so they race against this instead.
+  const timedOut = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener('abort', () => reject(new Error(`Timed out after ${timeoutMs}ms: ${url}`)))
+  })
+  timedOut.catch(() => {})  // the abort may fire while fetch, not DNS, is pending
   const timer = setTimeout(() => controller.abort(), timeoutMs)
 
   try {
+    await Promise.race([assertPublicHost(parsed.hostname), timedOut])
+
     // Manual redirect handling so the SSRF guard re-runs on EVERY hop. With
     // redirect:'follow', a target under adversary control could 302 to
     // 169.254.169.254 (cloud metadata) and the initial-URL check would miss it.
@@ -62,7 +39,7 @@ export async function fetchUrl(url: string, timeoutMs = 10_000): Promise<FetchRe
       const res = await fetch(current.href, {
         signal: controller.signal,
         headers: {
-          'User-Agent': 'UltraProbe/2.0 (https://ultralab.tw/probe)',
+          'User-Agent': USER_AGENT,
           'Accept': 'text/html,application/xhtml+xml,*/*',
           'Accept-Language': 'en-US,en;q=0.9',
         },
@@ -75,9 +52,7 @@ export async function fetchUrl(url: string, timeoutMs = 10_000): Promise<FetchRe
         if (!['http:', 'https:'].includes(next.protocol)) {
           throw new Error(`Blocked redirect protocol: ${next.protocol}`)
         }
-        if (isBlockedHost(next.hostname)) {
-          throw new Error(`SSRF blocked on redirect: ${next.hostname} is a private/metadata address`)
-        }
+        await Promise.race([assertPublicHost(next.hostname, 'SSRF blocked on redirect'), timedOut])
         current = next
         continue
       }

@@ -9,7 +9,7 @@ git clone https://github.com/ppcvote/ultraprobe.git
 cd ultraprobe
 npm install   # (no dependencies, but installs tsx for testing)
 npm run build # TypeScript → dist/
-npm test      # 214 tests, <1 second
+npm test      # starts the CLI repeatedly, so allow ~30 seconds
 ```
 
 ## Architecture
@@ -58,7 +58,7 @@ src/
 ## Tests
 
 ```bash
-npm test                         # Run all 214 tests
+npm test                         # Run all tests
 npx tsx --test tests/pii.test.ts # Run specific test file
 ```
 

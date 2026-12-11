@@ -19,8 +19,9 @@ import { formatJson } from './output/json.js'
 import { formatSarif } from './output/sarif.js'
 import { bold, dim, cyan, yellow } from './output/ansi.js'
 import type { ScanReport, OutputFormat, UrlScanResult, AvsResult, Grade } from './types.js'
+import { VERSION } from './version.js'
 
-const VERSION = '2.1.0'
+const OUTPUT_FORMATS: readonly OutputFormat[] = ['table', 'json', 'sarif']
 
 const HELP = `
 ${bold('ultraprobe')} ${dim(`v${VERSION}`)} — Lighthouse for AI agents
@@ -37,7 +38,7 @@ ${cyan('SCAN OPTIONS')}
   --stdin                 Read from stdin (pipe)
   --url, -u <url>         Scan a URL (SEO + AEO + AAO + chatbot)
   --output, -o <format>   Output format: table (default), json, sarif
-  --threshold, -t <num>   Minimum score to pass (default: 60)
+  --threshold, -t <num>   Minimum score to pass, 0 to 100 (default: 60)
   --deep                  (reserved) Enable deep LLM analysis
 
 ${cyan('PII OPTIONS')}
@@ -57,7 +58,7 @@ ${cyan('EXAMPLES')}
 ${cyan('EXIT CODES')}
   0   Score >= threshold (pass)
   1   Score < threshold (fail)
-  2   Runtime error
+  2   Runtime error or invalid option value
 
 ${dim(`ultraprobe v${VERSION} — ultralab.tw/probe`)}
 `
@@ -160,6 +161,28 @@ function buildReport(
   }
 }
 
+// With strict: false, parseArgs returns `true` for an option that has no value.
+type OptionValue = string | boolean | undefined
+
+const quote = (value: OptionValue) => typeof value === 'string' ? `"${value}"` : '(no value)'
+
+function parseThreshold(value: OptionValue): number {
+  // Number('') and Number(' ') are 0, which would silently pass everything.
+  const num = typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN
+  if (!(num >= 0 && num <= 100)) {
+    throw new Error(`Invalid --threshold ${quote(value)}: expected a number from 0 to 100.`)
+  }
+  return num
+}
+
+function parseFormat(value: OptionValue): OutputFormat {
+  const format = OUTPUT_FORMATS.find(f => f === value)
+  if (!format) {
+    throw new Error(`Invalid --output ${quote(value)}: expected one of ${OUTPUT_FORMATS.join(', ')}.`)
+  }
+  return format
+}
+
 async function runScan(argv: string[]): Promise<void> {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -176,8 +199,8 @@ async function runScan(argv: string[]): Promise<void> {
     strict: false,
   })
 
-  const threshold = parseInt(values.threshold as string, 10) || 60
-  const format = (values.output as OutputFormat) || 'table'
+  const threshold = parseThreshold(values.threshold)
+  const format = parseFormat(values.output)
   const urlArg = values.url as string | undefined
 
   const input = readInput({
@@ -213,7 +236,6 @@ async function runScan(argv: string[]): Promise<void> {
       process.stdout.write(formatSarif(report) + '\n')
       break
     case 'table':
-    default:
       process.stdout.write(formatTable(report) + '\n')
       break
   }
