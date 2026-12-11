@@ -1,21 +1,10 @@
 /**
- * ultraprobe — Version, read from package.json so it can never drift
+ * ultraprobe — Version
+ * `npm run build` copies the number from package.json: see scripts/write-version.mjs
+ *
  * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
-import { createRequire } from 'node:module'
-
-function readVersion(): string {
-  try {
-    // '../package.json' is right from both src/ and dist/.
-    return (createRequire(import.meta.url)('../package.json') as { version: string }).version
-  } catch {
-    // A bundler that inlines this module leaves package.json behind. Importing
-    // the SDK must not throw because of a version string.
-    return 'unknown'
-  }
-}
-
-export const VERSION = readVersion()
+export const VERSION = '2.2.0'
 
 export const USER_AGENT = `UltraProbe/${VERSION} (https://ultralab.tw/probe)`

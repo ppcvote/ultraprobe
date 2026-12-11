@@ -6,7 +6,7 @@
  */
 
 import type {
-  ChatMessage, GuardConfig, PiiConfig, DefenseConfig,
+  ChatMessage, ChatInputMessage, ChatContentPart, GuardConfig, PiiConfig, DefenseConfig,
   ScanOutput, PiiResult, DefenseResult, Guard, UsageStats, PiiVault,
   ChatRequest, ChatResponse, PiiMatch,
 } from '../types.js'
@@ -16,30 +16,39 @@ import { scanDefense } from './defense.js'
 import { routeRequest } from '../router/router.js'
 
 // ─── guard() — one-liner, sync, no network ──────────────────
+export function guard(messages: ChatMessage[], config?: { pii?: PiiConfig; defense?: DefenseConfig }): ScanOutput
 export function guard(
-  messages: ChatMessage[],
+  messages: ChatInputMessage[],
   config?: { pii?: PiiConfig; defense?: DefenseConfig },
-): ScanOutput {
-  const piiConfig: PiiConfig = { mode: 'redact', locale: 'zh-TW', ...config?.pii }
-  const defenseConfig: DefenseConfig = { level: 'standard', action: 'warn', ...config?.defense }
+): ScanOutput<ChatInputMessage>
+export function guard(
+  messages: ChatInputMessage[],
+  config?: { pii?: PiiConfig; defense?: DefenseConfig },
+): ScanOutput<ChatInputMessage> {
+  return createGuard(config).scan(messages)
+}
 
-  // Scan and clean all messages for PII
-  const { messages: cleanedMessages, pii: piiResult } = redactMessages(messages, piiConfig)
-  const vault = createVault(piiResult.matches)
+/** Content parts that hold no text of their own. They are passed on unscanned. */
+const MEDIA_PARTS = new Set(['image_url', 'image', 'input_audio', 'file'])
 
-  // Run defense scan on user/system messages
-  const userContent = messages
-    .filter(m => m.role === 'user' || m.role === 'system')
-    .map(m => m.content)
-    .join('\n')
-  const defenseResult = scanDefense(userContent, defenseConfig)
-
-  return {
-    messages: cleanedMessages,
-    pii: piiResult,
-    defense: defenseResult,
-    vault,
+/**
+ * The texts inside a message: one for string content, one per part for array
+ * content. Throws on anything else, because content that cannot be read would
+ * reach the model unchecked while the report says "no PII found".
+ */
+function textsOf({ content }: ChatInputMessage, index: number): string[] {
+  const at = `messages[${index}].content`
+  if (typeof content === 'string') return [content]
+  if (content === null || content === undefined) return ['']
+  if (!Array.isArray(content)) {
+    throw new TypeError(`${at} must be a string, an array of content parts, or null; got ${typeof content}.`)
   }
+  return content.map((part: ChatContentPart | null, i) => {
+    if (part?.type === 'text' && typeof part.text === 'string') return part.text
+    if (part && MEDIA_PARTS.has(part.type)) return ''
+    const got = typeof part === 'object' && part ? `type ${JSON.stringify(part.type)}` : typeof part
+    throw new TypeError(`${at}[${i}] must be { type: 'text', text: string } or one of ${[...MEDIA_PARTS].join(', ')}; got ${got}.`)
+  })
 }
 
 /**
@@ -47,29 +56,40 @@ export function guard(
  * messages. Numbering each message on its own gave two people the same
  * [EMAIL_1], and restoring a reply could then insert the wrong person's data.
  */
-function redactMessages(messages: ChatMessage[], config: PiiConfig): { messages: ChatMessage[]; pii: PiiResult } {
-  const perMessage: PiiMatch[][] = []
-  const starts: number[] = []
+function redactMessages<M extends ChatInputMessage>(messages: M[], config: PiiConfig): { messages: M[]; pii: PiiResult } {
+  const all: PiiMatch[] = []
   let offset = 0
-  for (const msg of messages) {
-    starts.push(offset)
-    perMessage.push(detectPii(msg.content, config)
-      .map(m => ({ ...m, start: m.start + offset, end: m.end + offset })))
-    offset += msg.content.length + 1  // + the joining newline
-  }
+  const scanned = messages.map((msg, i) => textsOf(msg, i).map(text => {
+    const matches = detectPii(text, config)
+    const start = offset
+    for (const m of matches) {
+      m.start += start
+      m.end += start
+    }
+    all.push(...matches)
+    offset += text.length + 1  // + the joining newline
+    return { text, start, matches }
+  }))
 
   // redactText() fills in `replacement` on these same match objects.
-  const pii = redactText(messages.map(m => m.content).join('\n'), perMessage.flat(), config.mode ?? 'redact')
+  const joined = scanned.flat().map(s => s.text).join('\n')
+  const pii = redactText(joined, all, config.mode ?? 'redact')
 
   const cleaned = messages.map((msg, i) => {
-    if (perMessage[i].length === 0) return msg
-    let content = ''
-    let cursor = 0
-    for (const m of perMessage[i]) {  // ascending and non-overlapping
-      content += msg.content.slice(cursor, m.start - starts[i]) + m.replacement
-      cursor = m.end - starts[i]
-    }
-    return { ...msg, content: content + msg.content.slice(cursor) }
+    if (scanned[i].every(s => s.matches.length === 0)) return msg
+    const texts = scanned[i].map(({ text, start, matches }) => {
+      let result = ''
+      let cursor = 0
+      for (const m of matches) {  // ascending and non-overlapping
+        result += text.slice(cursor, m.start - start) + m.replacement
+        cursor = m.end - start
+      }
+      return result + text.slice(cursor)
+    })
+    const content = Array.isArray(msg.content)
+      ? msg.content.map((part, j) => part.type === 'text' ? { ...part, text: texts[j] } : part)
+      : texts[0]
+    return { ...msg, content }
   })
   return { messages: cleaned, pii }
 }
@@ -93,13 +113,13 @@ export function createGuard(config: GuardConfig = {}): Guard {
     monthlyCost: 0,
   }
 
-  function scan(messages: ChatMessage[]): ScanOutput {
+  function scanLayers<M extends ChatInputMessage>(messages: M[], usePii: boolean, useDefense: boolean): ScanOutput<M> {
     // PII layer
     let piiResult: PiiResult = { cleaned: '', matches: [], stats: {} }
     let vault: PiiVault = { id: '', entries: new Map() }
     let cleanedMessages = messages
 
-    if (piiConfig !== false) {
+    if (usePii && piiConfig !== false) {
       ({ messages: cleanedMessages, pii: piiResult } = redactMessages(messages, piiConfig))
       vault = createVault(piiResult.matches)
     }
@@ -108,15 +128,18 @@ export function createGuard(config: GuardConfig = {}): Guard {
     let defenseResult: DefenseResult = {
       score: 100, grade: 'A', action: 'log', blocked: false, checks: [], undefended: [], coverage: '0/0',
     }
-    if (defenseConfig !== false) {
+    if (useDefense && defenseConfig !== false) {
       const userContent = messages
-        .filter(m => m.role === 'user' || m.role === 'system')
-        .map(m => m.content)
+        .flatMap((m, i) => m.role === 'user' || m.role === 'system' ? textsOf(m, i) : [])
         .join('\n')
       defenseResult = scanDefense(userContent, defenseConfig)
     }
 
     return { messages: cleanedMessages, pii: piiResult, defense: defenseResult, vault }
+  }
+
+  function scan<M extends ChatInputMessage>(messages: M[]): ScanOutput<M> {
+    return scanLayers(messages, true, true)
   }
 
   async function chat(request: ChatRequest): Promise<ChatResponse> {
@@ -129,16 +152,13 @@ export function createGuard(config: GuardConfig = {}): Guard {
 
     const usePii = piiConfig !== false && !request._skipPii
     const useDefense = defenseConfig !== false && !request._skipDefense
-    const input = scan(request.messages)
+    const input = scanLayers(request.messages, usePii, useDefense)
 
     if (useDefense && input.defense.blocked) {
       throw new Error(`Request blocked by defense scan: score ${input.defense.score} (${input.defense.grade}) is below the threshold. Nothing was sent.`)
     }
 
-    const response = await routeRequest(
-      { ...request, messages: usePii ? input.messages : request.messages },
-      config.router,
-    )
+    const response = await routeRequest({ ...request, messages: input.messages }, config.router)
     recordUsage(response)
 
     if (usePii) {

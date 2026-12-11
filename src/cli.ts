@@ -58,7 +58,7 @@ ${cyan('EXAMPLES')}
 ${cyan('EXIT CODES')}
   0   Score >= threshold (pass)
   1   Score < threshold (fail)
-  2   Runtime error or invalid option value
+  2   Runtime error or invalid option
 
 ${dim(`ultraprobe v${VERSION} — ultralab.tw/probe`)}
 `
@@ -175,6 +175,12 @@ function parseThreshold(value: OptionValue): number {
   return num
 }
 
+/** With strict off, parseArgs accepts misspelled options. A typo must not change the result. */
+function rejectUnknown(values: object, known: object): void {
+  const unknown = Object.keys(values).find(name => !(name in known))
+  if (unknown) throw new Error(`Unknown option ${unknown.length === 1 ? '-' : '--'}${unknown}. Run 'ultraprobe help' for usage.`)
+}
+
 function parseFormat(value: OptionValue): OutputFormat {
   const format = OUTPUT_FORMATS.find(f => f === value)
   if (!format) {
@@ -184,20 +190,17 @@ function parseFormat(value: OptionValue): OutputFormat {
 }
 
 async function runScan(argv: string[]): Promise<void> {
-  const { values, positionals } = parseArgs({
-    args: argv,
-    options: {
-      prompt:    { type: 'string',  short: 'p' },
-      file:      { type: 'string',  short: 'f' },
-      stdin:     { type: 'boolean' },
-      url:       { type: 'string',  short: 'u' },
-      output:    { type: 'string',  short: 'o', default: 'table' },
-      threshold: { type: 'string',  short: 't', default: '60' },
-      deep:      { type: 'boolean' },
-    },
-    allowPositionals: true,
-    strict: false,
-  })
+  const options = {
+    prompt:    { type: 'string',  short: 'p' },
+    file:      { type: 'string',  short: 'f' },
+    stdin:     { type: 'boolean' },
+    url:       { type: 'string',  short: 'u' },
+    output:    { type: 'string',  short: 'o', default: 'table' },
+    threshold: { type: 'string',  short: 't', default: '60' },
+    deep:      { type: 'boolean' },
+  } as const
+  const { values, positionals } = parseArgs({ args: argv, options, allowPositionals: true, strict: false })
+  rejectUnknown(values, options)
 
   const threshold = parseThreshold(values.threshold)
   const format = parseFormat(values.output)
@@ -244,15 +247,12 @@ async function runScan(argv: string[]): Promise<void> {
 }
 
 function runPii(argv: string[]): void {
-  const { values, positionals } = parseArgs({
-    args: argv,
-    options: {
-      file:  { type: 'string',  short: 'f' },
-      stdin: { type: 'boolean' },
-    },
-    allowPositionals: true,
-    strict: false,
-  })
+  const options = {
+    file:  { type: 'string',  short: 'f' },
+    stdin: { type: 'boolean' },
+  } as const
+  const { values, positionals } = parseArgs({ args: argv, options, allowPositionals: true, strict: false })
+  rejectUnknown(values, options)
 
   const input = readInput({
     file: values.file as string | undefined,

@@ -2,20 +2,36 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [2.2.0] - 2026-12-11
 
 ### Security
 
-- `fetchUrl` / `scan --url`: the SSRF guard now covers IPv6 literals (`[::1]`, `[::ffff:127.0.0.1]`, `[fd00::1]`, ...), resolves hostnames and checks every address they point to, and repeats this on each redirect. Public domains starting with `fd` (for example `fda.gov`) are no longer blocked by mistake.
+Versions up to and including 2.1.2 are affected by both issues below. Please upgrade.
+
+- **SSRF in `fetchUrl` / `scan --url`.** IPv6 literals such as `[::1]`, `[::ffff:127.0.0.1]` and `[fd00::1]` were not blocked, and neither were public hostnames that resolve to a private address. Now every address behind a hostname is checked, on the first request and on each redirect. The check happens while connecting, and the socket dials exactly the addresses that were checked, so a DNS answer that changes in between (DNS rebinding) does not get through.
+- **Endless loop in `restore()`.** A value containing `$&`, such as the valid e-mail address `a$&b@example.com`, made `restore()` run forever. `$$` and similar sequences came back altered. Values are now inserted literally.
+
+### Changed / Breaking
+
+- **CLI exit code 2 for invalid options.** A `--threshold` that is not a number from 0 to 100, an unknown `--output` format, and an unknown option such as `--treshold` now stop the scan with exit code 2. They used to be ignored or replaced by the default, so a CI job with a typo will start failing.
+- **Placeholders are numbered across the whole conversation** in `guard()` and `scan()`. Two messages could both contain `[EMAIL_1]` for different addresses, and `restore()` could insert the wrong one. Update any prompt or test that hard-codes placeholder numbers.
+- **The User-Agent of URL scans** is now `UltraProbe/<package version>` instead of `UltraProbe/2.0`. Update allowlists that match the exact string.
+- **`fetchUrl` needs Node.js** and no longer uses the global `fetch()`, so a patched `fetch` or a global undici dispatcher does not affect it. The rest of the SDK still has no Node.js imports and can be bundled for browsers and edge runtimes.
+- **Hostnames that resolve to internal addresses are refused**, including company intranets and Tailscale (`100.64.0.0/10`). There is no option to allow them.
+
+### Added
+
+- `createGuard({ router }).chat()` works. It redacts PII and runs the defense scan, then calls the configured providers. It used to throw "Router not configured" every time.
+- Array content (text and image parts) and `null` content in `guard()`, `scan()` and `chat()`. Text parts are redacted one by one. Content that cannot be scanned throws a `TypeError` instead of being sent unchecked.
 
 ### Fixed
 
-- `createGuard({ router }).chat()` now calls the configured providers, after PII redaction and the defense scan. It used to throw "Router not configured" every time.
-- `guard()` / `scan()`: placeholders are numbered across all messages. Two messages could both contain `[EMAIL_1]` for different addresses, and `restore()` could insert the wrong one.
-- Router: permanent 4xx errors (bad request, bad key, no access, unknown model) are no longer retried.
-- CLI: `--threshold 0` is respected instead of becoming 60. An invalid `--threshold` or `--output` value now exits with code 2.
-- The CLI version and the scanner's User-Agent are read from `package.json`.
+- `--threshold 0` is respected instead of becoming 60.
+- Public domains starting with `fd`, for example `fda.gov`, are no longer blocked by mistake.
+- The router no longer retries permanent 4xx errors, or a response that arrived with status 200 but could not be read, because that call may already be billed.
+- The CLI version matches `package.json`.
 - README examples match the real function signatures, and the test suite runs them.
+- `npm install && npm run build` works on a fresh clone: the build tools are declared as dev dependencies.
 
 ## [2.1.0] - 2026-05-08
 

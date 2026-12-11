@@ -143,6 +143,18 @@ describe('Router — permanent errors are not retried', () => {
     })
   }
 
+  it('HTTP 200 with an unreadable body → one attempt, because the call may already be billed', async () => {
+    respond = () => new Response('<html>not json</html>', { status: 200 })
+    await assert.rejects(() => createGuard({ router }).chat(ask('Hello')), /All providers failed: openai/)
+    assert.equal(calls.length, 1)
+  })
+
+  it('a network failure → retried', async () => {
+    respond = () => { if (calls.length < 2) throw new TypeError('fetch failed'); return completion('ok') }
+    await createGuard({ router }).chat(ask('Hello'))
+    assert.equal(calls.length, 2)
+  })
+
   it('a permanent error still falls through to the next provider', async () => {
     respond = call => call.url.includes('openai') ? new Response('bad key', { status: 401 }) : completion('from custom')
     const g = createGuard({

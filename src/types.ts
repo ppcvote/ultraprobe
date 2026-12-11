@@ -119,9 +119,21 @@ export interface ChatMessage {
   tool_call_id?: string
 }
 
+/** One element of array content, as in OpenAI's text + image messages. */
+export interface ChatContentPart {
+  type: string
+  text?: string
+  [key: string]: unknown
+}
+
+/** A message on its way to a model: content may also be parts, or null for a bare tool call. */
+export interface ChatInputMessage extends Omit<ChatMessage, 'content'> {
+  content: string | ChatContentPart[] | null
+}
+
 export interface ChatRequest {
   model: string
-  messages: ChatMessage[]
+  messages: ChatInputMessage[]
   temperature?: number
   max_tokens?: number
   stream?: boolean
@@ -218,8 +230,8 @@ export interface GuardConfig {
 }
 
 // ─── Guard Instance ──────────────────────────────────────────
-export interface ScanOutput {
-  messages: ChatMessage[]
+export interface ScanOutput<M extends ChatInputMessage = ChatMessage> {
+  messages: M[]
   pii: PiiResult
   defense: DefenseResult
   vault: PiiVault
@@ -227,6 +239,7 @@ export interface ScanOutput {
 
 export interface Guard {
   scan(messages: ChatMessage[]): ScanOutput
+  scan(messages: ChatInputMessage[]): ScanOutput<ChatInputMessage>
   chat(request: ChatRequest): Promise<ChatResponse>
   usage(): UsageStats
   resetUsage(): void

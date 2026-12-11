@@ -1,6 +1,6 @@
 {
   "name": "ultraprobe",
-  "version": "2.1.2",
+  "version": "2.2.0",
   "description": "Lighthouse for AI agents. Security scanner with 25 prompt defense vectors (12 LLM-era + 13 agent-era, OWASP ASI01-ASI09), PII protection, AI visibility scoring.",
   "type": "module",
   "bin": { "ultraprobe": "./bin/ultraprobe.mjs" },
@@ -10,7 +10,13 @@
     ".": { "import": "./dist/index.js", "types": "./dist/index.d.ts" }
   },
   "files": ["dist", "bin", "LICENSE", "README.md"],
-  "scripts": { "build": "tsc", "test": "npx tsx --test tests/*.test.ts", "prepublishOnly": "npm run build" },
+  "scripts": { "build": "node scripts/write-version.mjs && tsc", "test": "npx tsx --test tests/*.test.ts", "prepublishOnly": "npm run build" },
+  "devDependencies": {
+    "@types/node": "^18.19.0",
+    "esbuild": "^0.28.0",
+    "tsx": "^4.23.0",
+    "typescript": "^5.5.0"
+  },
   "sideEffects": false,
   "engines": { "node": ">=18.3.0" },
   "license": "MIT",

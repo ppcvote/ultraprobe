@@ -8,11 +8,11 @@
 
 import { describe, it, before, after, mock } from 'node:test'
 import assert from 'node:assert/strict'
-import dns from 'node:dns/promises'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { fakeNetwork, type FakeNetwork } from './fixtures/fake-network.js'
 
 const README = readFileSync(new URL('../README.md', import.meta.url), 'utf-8').replace(/\r\n/g, '\n')
 const INDEX = new URL('../src/index.ts', import.meta.url).href
@@ -24,6 +24,7 @@ const EXAMPLES = new Map(
 
 let dir: string
 let logged: unknown[][]
+let net: FakeNetwork
 
 /** Run one example and hand back the named top-level consts it declares. */
 async function runExample(heading: string, names: string[]): Promise<Record<string, any>> {
@@ -38,22 +39,21 @@ async function runExample(heading: string, names: string[]): Promise<Record<stri
 describe('README examples run and do what their comments say', () => {
   const savedEnv = { ...process.env }
 
-  before(() => {
+  before(async () => {
     dir = mkdtempSync(join(tmpdir(), 'ultraprobe-readme-'))
     process.env.OPENAI_API_KEY = 'test-openai'
     process.env.ANTHROPIC_API_KEY = 'test-anthropic'
     mock.method(console, 'log', (...args: unknown[]) => { logged.push(args) })
-    mock.method(dns, 'lookup', async () => [{ address: '93.184.215.14', family: 4 }])
-    mock.method(globalThis, 'fetch', async (url: string) => String(url).startsWith('https://api.openai.com/')
-      ? new Response(JSON.stringify({
-        choices: [{ index: 0, message: { role: 'assistant', content: 'Hi' }, finish_reason: 'stop' }],
-        usage: { prompt_tokens: 1000, completion_tokens: 0, total_tokens: 1000 },
-      }))
-      : new Response('<html><head><title>Example</title></head><body><h1>Hi</h1></body></html>'))
+    net = await fakeNetwork({ 'example.com': ['93.184.215.14'] })
+    net.respond = (_url, _req, res) => res.end('<html><head><title>Example</title></head><body><h1>Hi</h1></body></html>')
+    mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({
+      choices: [{ index: 0, message: { role: 'assistant', content: 'Hi' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 1000, completion_tokens: 0, total_tokens: 1000 },
+    })))
   })
 
-  after(() => {
-    mock.restoreAll()
+  after(async () => {
+    await net.close()  // also restores every mock
     process.env = savedEnv
     rmSync(dir, { recursive: true, force: true })
   })

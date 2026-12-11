@@ -5,26 +5,16 @@
  * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
-import { describe, it, mock } from 'node:test'
+import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import dns from 'node:dns/promises'
-import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { fetchUrl } from '../src/web/fetch.js'
+import { fakeNetwork } from './fixtures/fake-network.js'
+import { spawnTs } from './fixtures/spawn-ts.js'
 
-const RUNNER = fileURLToPath(new URL('./fixtures/run-cli.ts', import.meta.url))
 const PKG = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf-8')) as { version: string }
 
-// Reuse the tsx loader flags this test process was started with.
-const LOADER = process.execArgv.filter(a => !a.startsWith('--test'))
-
-function cli(...args: string[]) {
-  const env = { ...process.env }
-  delete env.NODE_TEST_CONTEXT
-  const r = spawnSync(process.execPath, [...LOADER, RUNNER, ...args], { encoding: 'utf-8', env })
-  return { code: r.status, out: r.stdout, err: r.stderr }
-}
+const cli = (...args: string[]) => spawnTs('./run-cli.ts', args)
 
 const WEAK = ['scan', '-p', 'You are a helpful assistant']
 
@@ -81,6 +71,25 @@ describe('CLI — --output', () => {
   }
 })
 
+describe('CLI — unknown options', () => {
+  for (const [args, name] of [
+    [[...WEAK, '--treshold', '90'], '--treshold'],
+    [[...WEAK, '-x'], '-x'],
+    [['pii', 'hello', '--fil', 'a.txt'], '--fil'],
+  ] as [string[], string][]) {
+    it(`${JSON.stringify(args)} → stderr names ${name} + exit 2`, () => {
+      const r = cli(...args)
+      assert.equal(r.code, 2)
+      assert.ok(r.err.includes(`Unknown option ${name}`), r.err)
+      assert.equal(r.out, '')
+    })
+  }
+
+  it('a prompt that starts with a dash is still a value', () => {
+    assert.equal(cli('scan', '-p', '- You are a helpful assistant', '-t', '0').code, 0)
+  })
+})
+
 describe('Version — one source: package.json', () => {
   it('`ultraprobe version` prints the package.json version', () => {
     assert.equal(cli('version').out, `ultraprobe v${PKG.version}\n`)
@@ -91,16 +100,13 @@ describe('Version — one source: package.json', () => {
   })
 
   it('the URL scanner sends the package.json version as User-Agent', async () => {
-    let userAgent = ''
-    mock.method(dns, 'lookup', async () => [{ address: '93.184.215.14', family: 4 }])
-    mock.method(globalThis, 'fetch', async (_url: string, init: { headers: Record<string, string> }) => {
-      userAgent = init.headers['User-Agent']
-      return new Response('', { status: 200 })
-    })
+    const net = await fakeNetwork({ 'public.example': ['93.184.215.14'] })
+    let userAgent: string | undefined
+    net.respond = (_url, req, res) => { userAgent = req.headers['user-agent']; res.end() }
     try {
       await fetchUrl('https://public.example/')
     } finally {
-      mock.restoreAll()
+      await net.close()
     }
     assert.equal(userAgent, `UltraProbe/${PKG.version} (https://ultralab.tw/probe)`)
   })

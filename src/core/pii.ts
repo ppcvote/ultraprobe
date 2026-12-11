@@ -302,12 +302,11 @@ export function createVault(matches: PiiMatch[]): PiiVault {
 }
 
 export function restore(text: string, vault: PiiVault): string {
-  let result = text
-  for (const [placeholder, original] of vault.entries) {
-    // Global replace in case AI repeated the placeholder
-    while (result.includes(placeholder)) {
-      result = result.replace(placeholder, original)
-    }
-  }
-  return result
+  // Longest first: in mask mode one placeholder can be the start of another.
+  const placeholders = [...vault.entries.keys()].filter(Boolean).sort((a, b) => b.length - a.length)
+  if (placeholders.length === 0) return text
+  const anyPlaceholder = new RegExp(placeholders.map(p => p.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|'), 'g')
+  // One pass with a replacer function. A replacement *string* would interpret
+  // "$&" or "$$" inside the original value, and repeated passes could loop.
+  return text.replace(anyPlaceholder, placeholder => vault.entries.get(placeholder) ?? placeholder)
 }

@@ -27,6 +27,7 @@ export async function routeRequest(
     const retryDelay = config.retryDelay ?? 1000
 
     for (let attempt = 0; attempt <= retries; attempt++) {
+      let answered = false
       try {
         const { url, headers, body } = adapter.buildRequest(request, provider)
         const startMs = Date.now()
@@ -49,7 +50,10 @@ export async function routeRequest(
           throw new Error(`${provider.name}: HTTP ${resp.status}`)
         }
 
-        const raw = await resp.json()
+        answered = true
+        const raw = await resp.json().catch((err: Error) => {
+          throw new Error(`${provider.name}: unreadable response — ${err.message}`)
+        })
         const latencyMs = Date.now() - startMs
         const { choices, usage } = adapter.parseResponse(raw, request.model)
         const cost = calculateCost(request.model, usage, provider.name)
@@ -71,13 +75,15 @@ export async function routeRequest(
         }
       } catch (err) {
         errors.push(err instanceof Error ? err : new Error(String(err)))
+        // The provider accepted the call and may bill it: do not repeat it.
+        if (answered) break
         if (attempt < retries) {
           await new Promise(r => setTimeout(r, retryDelay * Math.pow(2, attempt)))
         }
       }
     }
 
-    // Retries exhausted, or a permanent error, for this provider
+    // Retries exhausted, or no point in retrying, for this provider
     if (!config.fallback) break
   }
 

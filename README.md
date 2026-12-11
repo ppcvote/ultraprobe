@@ -103,7 +103,7 @@ ultraprobe pii -f user-data.txt
 |------|---------|
 | `0` | Score >= threshold (pass) |
 | `1` | Score < threshold (fail) |
-| `2` | Runtime error, or an invalid `--threshold` / `--output` value |
+| `2` | Runtime error, unknown option, or an invalid `--threshold` / `--output` value |
 
 ---
 
@@ -184,7 +184,7 @@ const chatbots = detectChatbots(html)
 // e.g. [{ name: 'Intercom', type: 'chatbot', confidence: 'HIGH', evidence: '...' }]
 ```
 
-`fetchUrl` refuses private, loopback, link-local and cloud metadata addresses, for IPv4 and IPv6. It resolves each hostname first and repeats the check on every redirect. It does not stop DNS rebinding (a name that changes its answer between the check and the connection), so if you scan URLs supplied by strangers, restrict egress at the network level as well.
+`fetchUrl` needs Node.js. It refuses private, loopback, link-local and cloud metadata addresses, for IPv4 and IPv6. It checks addresses while connecting and on every redirect, so DNS rebinding does not bypass it. If you scan URLs supplied by strangers, restrict egress at the network level as well; see [SECURITY.md](./SECURITY.md) for the known limits. Everything else in the SDK is plain JavaScript and can be bundled for browsers and edge runtimes.
 
 ### Guard (PII + Defense in one call)
 
@@ -233,6 +233,8 @@ console.log(response._guard.cost) // { totalCost: 0.00015, ... }
 ```
 
 `chat()` redacts PII and runs the defense scan before anything is sent; both reports come back in `response._guard`. With `defense: { action: 'block' }` a request that scores below the threshold is rejected and never leaves your process. Placeholders such as `[EMAIL_1]` stay in the reply: pass `createVault(response._guard.pii.input.matches)` to `g.restore()` to resolve them. Streaming is not supported.
+
+What the scan reads is message `content`: strings, and the text parts of array content. It does not read images, audio or files, the `name` field, or tool call arguments, so keep personal data out of those. The defense score covers system and user text together. Treat `block` as a check of your own prompt, not as a filter against hostile users.
 
 ---
 
