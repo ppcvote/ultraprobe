@@ -9,6 +9,11 @@ import type { RouterConfig, ProviderConfig, ChatRequest, ChatResponse, ProviderN
 import { ADAPTERS } from './providers.js'
 import { calculateCost } from './cost.js'
 
+/** 4xx responses that a retry cannot fix. 408, 409, 425 and 429 are transient. */
+function isPermanent(status: number): boolean {
+  return status >= 400 && status < 500 && ![408, 409, 425, 429].includes(status)
+}
+
 export async function routeRequest(
   request: ChatRequest,
   config: RouterConfig,
@@ -22,6 +27,7 @@ export async function routeRequest(
     const retryDelay = config.retryDelay ?? 1000
 
     for (let attempt = 0; attempt <= retries; attempt++) {
+      let answered = false
       try {
         const { url, headers, body } = adapter.buildRequest(request, provider)
         const startMs = Date.now()
@@ -35,14 +41,19 @@ export async function routeRequest(
 
         if (!resp.ok) {
           const errBody = await resp.text().catch(() => '')
-          // Don't retry on 400 (bad request) or 401 (auth) — those won't fix themselves
-          if (resp.status === 400 || resp.status === 401) {
-            throw new Error(`${provider.name}: HTTP ${resp.status} — ${errBody.slice(0, 200)}`)
+          if (isPermanent(resp.status)) {
+            // Bad request, bad key, no access, unknown model: a retry of the same
+            // call cannot succeed. Move on to the next provider, if there is one.
+            errors.push(new Error(`${provider.name}: HTTP ${resp.status} — ${errBody.slice(0, 200)}`))
+            break
           }
           throw new Error(`${provider.name}: HTTP ${resp.status}`)
         }
 
-        const raw = await resp.json()
+        answered = true
+        const raw = await resp.json().catch((err: Error) => {
+          throw new Error(`${provider.name}: unreadable response — ${err.message}`)
+        })
         const latencyMs = Date.now() - startMs
         const { choices, usage } = adapter.parseResponse(raw, request.model)
         const cost = calculateCost(request.model, usage, provider.name)
@@ -64,13 +75,15 @@ export async function routeRequest(
         }
       } catch (err) {
         errors.push(err instanceof Error ? err : new Error(String(err)))
+        // The provider accepted the call and may bill it: do not repeat it.
+        if (answered) break
         if (attempt < retries) {
           await new Promise(r => setTimeout(r, retryDelay * Math.pow(2, attempt)))
         }
       }
     }
 
-    // All retries exhausted for this provider
+    // Retries exhausted, or no point in retrying, for this provider
     if (!config.fallback) break
   }
 

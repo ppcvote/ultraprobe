@@ -7,9 +7,9 @@ Thanks for your interest in contributing! Here's how to get started.
 ```bash
 git clone https://github.com/ppcvote/ultraprobe.git
 cd ultraprobe
-npm install   # (no dependencies, but installs tsx for testing)
+npm install   # dev tools only: TypeScript, tsx, esbuild
 npm run build # TypeScript → dist/
-npm test      # 214 tests, <1 second
+npm test      # starts the CLI repeatedly, so allow ~30 seconds
 ```
 
 ## Architecture
@@ -21,7 +21,10 @@ src/
 │   ├── pii.ts      # PII detection, redaction, restore
 │   ├── guard.ts    # guard() + createGuard() orchestrator
 │   └── sanitize.ts # Input sanitization
-├── web/            # URL scanning (async, uses fetch)
+├── web/            # URL scanning (async)
+│   ├── fetch.ts    # fetchUrl(): redirects and timeout
+│   ├── request.ts  # One GET that can only reach public addresses
+│   ├── ssrf.ts     # Blocked hosts and address ranges
 │   ├── seo.ts      # SEO scanner (18 checks)
 │   ├── aeo.ts      # AEO scanner (22 checks)
 │   ├── aao.ts      # AAO scanner (25 checks)
@@ -58,7 +61,7 @@ src/
 ## Tests
 
 ```bash
-npm test                         # Run all 214 tests
+npm test                         # Run all tests
 npx tsx --test tests/pii.test.ts # Run specific test file
 ```
 

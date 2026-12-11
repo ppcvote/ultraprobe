@@ -34,7 +34,7 @@ export type {
   // Router
   ProviderName, RoutingStrategy, ProviderConfig, RouterConfig,
   // Chat
-  ChatMessage, ChatRequest, ChatChoice, ChatUsage, ChatResponse,
+  ChatMessage, ChatInputMessage, ChatContentPart, ChatRequest, ChatChoice, ChatUsage, ChatResponse,
   // Cost
   CostEstimate, BudgetConfig, UsageStats,
   // Observability

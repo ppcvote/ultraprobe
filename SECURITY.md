@@ -20,7 +20,8 @@ We will acknowledge your report within 48 hours and provide a timeline for a fix
 
 | Version | Supported |
 |---------|-----------|
-| 2.x     | ✅        |
+| 2.2.x   | ✅        |
+| 2.0 to 2.1.2 | ❌ Known SSRF and denial-of-service issues, upgrade to 2.2.0 |
 | < 2.0   | ❌        |
 
 ## Scope
@@ -42,6 +43,6 @@ The following are out of scope:
 ultraprobe is designed with security-first principles:
 - **Zero runtime dependencies** — no supply chain attack surface
 - **No network calls for core scanning** — defense + PII checks are pure local regex
-- **SSRF protection** — URL fetcher blocks private IPs and metadata endpoints
+- **SSRF protection** — URL fetcher blocks private IPs and metadata endpoints, for IPv4 and IPv6. It checks addresses while connecting, so DNS rebinding does not bypass it. Known limits: ISATAP addresses and `198.18.0.0/15` are not blocked, and an internal service that has a public IP address looks like any other website. If you scan URLs supplied by strangers, restrict egress at the network level as well
 - **Input sanitization** — control characters, unicode normalization, XSS prevention
 - **No data collection** — we don't phone home, track usage, or store any scanned content
