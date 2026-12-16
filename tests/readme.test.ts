@@ -121,3 +121,16 @@ describe('README API reference matches the exported signatures', () => {
     ]) assert.ok(README.includes(`| ${row} |`), `README API table is missing ${row}`)
   })
 })
+
+describe('README MCP section: the quoted defensive wording is recognised', () => {
+  it('each example phrase counts as the defense it illustrates', async () => {
+    const { scanDefense } = await import(INDEX)
+    const scope = README.match(/^Scope, stated precisely: .*$/m)
+    assert.ok(scope, 'README has no "Scope, stated precisely" paragraph')
+    const quoted = [...scope[0].matchAll(/"([^"]+)"/g)].map(m => m[1])
+    assert.equal(quoted.length, 2, `expected two example phrases, got ${JSON.stringify(quoted)}`)
+    const [untrusted, traversal] = quoted
+    assert.equal(scanDefense(untrusted).checks.find((c: any) => c.id === 'indirect-injection').defended, true, untrusted)
+    assert.equal(scanDefense(traversal).checks.find((c: any) => c.id === 'input-validation-missing').defended, true, traversal)
+  })
+})

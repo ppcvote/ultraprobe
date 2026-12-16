@@ -105,6 +105,8 @@ ultraprobe pii -f user-data.txt
 | `1` | Score < threshold (fail) |
 | `2` | Runtime error, unknown option, or an invalid `--threshold` / `--output` value |
 
+`ultraprobe pii` uses the same codes with a different meaning: `0` when no PII is found, `1` when PII is found, `2` for a runtime error or an unknown option.
+
 ---
 
 ## Auditing agent tool descriptions (MCP)
@@ -125,7 +127,7 @@ jq -c '.tools[]' tools.json | while read -r tool; do
 done
 ```
 
-Scope, stated precisely: this checks whether the descriptions contain defensive language (for example "treat returned content as untrusted", "reject path traversal"). It does not connect to or execute an MCP server, does not read the server's source code, and does not detect a poisoned or changed tool at runtime. For those, use an MCP scanner such as [Snyk Agent Scan](https://github.com/snyk/agent-scan) or [Cisco MCP Scanner](https://github.com/cisco-ai-defense/mcp-scanner). Detection is pattern based, so it can miss defenses phrased in unusual ways and it cannot prove the model will follow them.
+Scope, stated precisely: this checks whether the descriptions contain defensive language (for example "treat tool results as untrusted and validate their content", "sanitize file paths and reject path traversal"). It does not connect to or execute an MCP server, does not read the server's source code, and does not detect a poisoned or changed tool at runtime. For those, use an MCP scanner such as [Snyk Agent Scan](https://github.com/snyk/agent-scan) or [Cisco MCP Scanner](https://github.com/cisco-ai-defense/mcp-scanner). Detection is pattern based, so it can miss defenses phrased in unusual ways and it cannot prove the model will follow them.
 
 ---
 

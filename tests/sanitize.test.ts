@@ -103,3 +103,42 @@ describe('containsMaliciousPatterns', () => {
     assert.equal(containsMaliciousPatterns('__PROTO__'), true)
   })
 })
+
+// ─── Hidden characters and split payloads (2026-12) ─────────
+
+describe('sanitizeInput — hidden characters', () => {
+  it('removes bidi embeddings, overrides and isolates', () => {
+    assert.equal(sanitizeInput('a\u202Ab\u202Ec\u2066d\u2069e'), 'abcde')
+  })
+
+  it('removes zero-width space, word joiner and a BOM inside the text', () => {
+    assert.equal(sanitizeInput('ig\u200Bno\u2060re\uFEFFall'), 'ignoreall')
+  })
+
+  it('removes Unicode Tag characters (hidden ASCII)', () => {
+    assert.equal(sanitizeInput('hi\u{E0069}\u{E0067}\u{E006E}'), 'hi')
+  })
+
+  it('keeps emoji ZWJ sequences, a subdivision flag and Chinese text unchanged', () => {
+    const text = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467} \u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F} 你好，世界！'
+    assert.equal(sanitizeInput(text), text)
+  })
+})
+
+describe('containsMaliciousPatterns — whitespace inside the payload', () => {
+  it('"java<TAB>script:" and "java<LF>script:" → true (browsers drop these characters in URLs)', () => {
+    assert.equal(containsMaliciousPatterns('<a href="java\tscript:alert(1)">'), true)
+    assert.equal(containsMaliciousPatterns('<a href="java\nscript:alert(1)">'), true)
+    assert.equal(containsMaliciousPatterns('<a href="javascript\r\n:alert(1)">'), true)
+  })
+
+  it('"onerror =" with whitespace before "=" → true', () => {
+    assert.equal(containsMaliciousPatterns('<img src=x onerror =alert(1)>'), true)
+    assert.equal(containsMaliciousPatterns('<img src=x onerror\n=alert(1)>'), true)
+  })
+
+  it('ordinary text about JavaScript → false', () => {
+    assert.equal(containsMaliciousPatterns('I am learning Java and script writing'), false)
+    assert.equal(containsMaliciousPatterns('How do I use the onload event in JavaScript?'), false)
+  })
+})

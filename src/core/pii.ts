@@ -74,9 +74,10 @@ const PATTERNS: PatternDef[] = [
   { type: 'name', confidence: 0.7,
     pattern: new RegExp(`[${TW_SURNAMES}][\\u4e00-\\u9fff]{1,2}(?=[的是了在有和與或，。、！？\\s]|$)`, 'g') },
 
-  // English name: First Last
+  // English name: First Last. The words are joined by whitespace other than a
+  // line break: "Name: John Smith\nEmail: ..." must not match "John Smith\nEmail".
   { type: 'name', confidence: 0.5,
-    pattern: /(?:(?:Mr|Mrs|Ms|Dr|Prof)\.?\s+)?[A-Z][a-z]{1,20}\s+[A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20})?/g },
+    pattern: /(?:(?:Mr|Mrs|Ms|Dr|Prof)\.?[^\S\r\n\u2028\u2029]+)?[A-Z][a-z]{1,20}[^\S\r\n\u2028\u2029]+[A-Z][a-z]{1,20}(?:[^\S\r\n\u2028\u2029]+[A-Z][a-z]{1,20})?/g },
 
   // TW National ID: A123456789
   { type: 'national_id', confidence: 0.95,

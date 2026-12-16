@@ -106,6 +106,26 @@ describe('PII — Chinese Names', () => {
   })
 })
 
+describe('PII — English Names', () => {
+  it('detects First Last and a titled name on one line', () => {
+    assert.deepEqual(detectPii('Please ask John Smith about it.').filter(m => m.type === 'name').map(m => m.value), ['John Smith'])
+    assert.deepEqual(detectPii('Dr. Jane Mary Doe').filter(m => m.type === 'name').map(m => m.value), ['Dr. Jane Mary Doe'])
+  })
+
+  for (const br of ['\n', '\r\n', '\u2028']) {
+    it(`a name never spans a line break (${JSON.stringify(br)})`, () => {
+      const text = `Name: John Smith${br}Email: john@example.com`
+      assert.deepEqual(detectPii(text).filter(m => m.type === 'name').map(m => m.value), ['John Smith'])
+    })
+  }
+
+  it('redaction keeps the next line and its label', () => {
+    const text = 'Name: John Smith\nEmail: john@example.com'
+    const { cleaned } = redactText(text, detectPii(text), 'redact')
+    assert.equal(cleaned, 'Name: [NAME_1]\nEmail: [EMAIL_1]')
+  })
+})
+
 // ─── 5. TW National ID ────────────────────────────────────
 
 describe('PII — TW National ID', () => {

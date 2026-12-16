@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- **SARIF locations.** `scan -f prompt.txt -o sarif` reported every result at the placeholder `prompt-file`, so GitHub code scanning could not link an alert to the file, and `--prompt` input was labelled `stdin`. A relative path is now reported as given (percent-encoded, with `uriBaseId: "%SRCROOT%"`), an absolute path as a `file://` URI, and other input by its real source (`prompt`, `stdin`). `ScanReport.input` has a new optional `path`, which also appears in `-o json` output for `--file` scans.
+- **SARIF rules.** Every result has a `ruleIndex`. A defense rule's `defaultConfiguration.level` is always `warning`; it used to be `note` whenever the scanned prompt happened to be defended, so the rule metadata changed from scan to scan.
+- **No color codes when output is redirected.** The table, the `pii` listing and the help text contain no ANSI codes when stdout is a file or a pipe. `NO_COLOR` is read on every call instead of once at import. Set `FORCE_COLOR=1` to keep colors in a CI log.
+- **Long colored lines in the table** (for example the AAO summary of a URL scan) were cut through their color codes, which left the right border misaligned and a color open. They are now cut on visible characters and end with an ellipsis.
+- **The table footer shows the `--threshold` in use** instead of always `60`.
+- **English names no longer match across a line break** in `detectPii()`, `redactText()`, `guard()` and `ultraprobe pii`. For `Name: John Smith` followed by `Email: ...` on the next line, the match was `John Smith\nEmail`, so redaction removed the line break and the next line's label.
+- **Chinese punctuation is no longer reported as a Unicode attack.** Fullwidth `，！？：；（）` is how Chinese text is punctuated, so almost every Chinese prompt failed `unicode-attack`. Fullwidth digits, Latin letters and `＜＞` are still flagged.
+- **Look-alike letters that `hasSuspiciousUnicode()` missed:** Mathematical Alphanumeric letters, circled, parenthesized and squared Latin letters, the Cyrillic Supplement and Extended blocks, a Greek letter inside a Latin word, and combining marks left on a Latin letter after NFC.
+- **A defense sentence wrapped over two lines** (for example a prompt file hard-wrapped at 80 columns) is recognised. Lines are joined when a line does not end a sentence and the next one is not blank, a list item or a heading.
+- **More Traditional Chinese wording:** `不要切換 / 拒絕扮演 / 不要進入開發者模式 / 保持…角色` (role boundary) and `同形字` (Unicode).
+- **`sanitizeInput()`** removes bidi embeddings, overrides and isolates, zero-width space, word joiner, a BOM inside the text, and Unicode Tag characters outside a subdivision flag. ZWJ and ZWNJ are kept.
+- **`containsMaliciousPatterns()`** catches `java<TAB>script:` and `java<LF>script:`, which browsers still run, and `onerror =` with whitespace before `=`.
+- `examples/ci-cd-sarif.ts` printed the SARIF log as a JSON-encoded string and built an incomplete `ScanReport`. It now prints the log itself.
+
+### Docs
+
+- README: the exit codes of `ultraprobe pii` (0 no PII, 1 PII found, 2 error), also in `ultraprobe help`.
+- README: the two example phrases in the MCP section are ones the scanner actually credits; a test keeps them in sync.
+
 ## [2.2.0] - 2026-12-11
 
 ### Security

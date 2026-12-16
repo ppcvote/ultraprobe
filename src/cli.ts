@@ -59,6 +59,7 @@ ${cyan('EXIT CODES')}
   0   Score >= threshold (pass)
   1   Score < threshold (fail)
   2   Runtime error or invalid option
+  pii: 0 no PII found, 1 PII found, 2 error
 
 ${dim(`ultraprobe v${VERSION} — ultralab.tw/probe`)}
 `
@@ -69,13 +70,13 @@ function readInput(args: {
   stdin?: boolean
   url?: string
   positional?: string[]
-}): { text: string; source: 'prompt' | 'file' | 'stdin' | 'url' } | null {
+}): { text: string; source: 'prompt' | 'file' | 'stdin' | 'url'; path?: string } | null {
   if (args.prompt) {
     return { text: args.prompt, source: 'prompt' }
   }
   if (args.file) {
     const content = readFileSync(args.file, 'utf-8')
-    return { text: content, source: 'file' }
+    return { text: content, source: 'file', path: args.file }
   }
   if (args.stdin) {
     const content = readFileSync(0, 'utf-8')
@@ -122,6 +123,7 @@ function buildReport(
   source: 'prompt' | 'file' | 'stdin' | 'url',
   threshold: number,
   urlResult?: UrlScanResult,
+  path?: string,
 ): ScanReport {
   // If no text (URL-only scan), use empty defaults for defense/pii
   const hasText = text !== null && text.length > 0
@@ -147,7 +149,7 @@ function buildReport(
   return {
     version: VERSION,
     timestamp: new Date().toISOString(),
-    input: { source, length: text?.length ?? 0 },
+    input: path === undefined ? { source, length: text?.length ?? 0 } : { source, length: text?.length ?? 0, path },
     defense,
     pii: {
       found: piiMatches.length,
@@ -229,7 +231,7 @@ async function runScan(argv: string[]): Promise<void> {
     }
   }
 
-  const report = buildReport(text, source as 'prompt' | 'file' | 'stdin' | 'url', threshold, urlResult)
+  const report = buildReport(text, source as 'prompt' | 'file' | 'stdin' | 'url', threshold, urlResult, input?.path)
 
   switch (format) {
     case 'json':
@@ -239,7 +241,7 @@ async function runScan(argv: string[]): Promise<void> {
       process.stdout.write(formatSarif(report) + '\n')
       break
     case 'table':
-      process.stdout.write(formatTable(report) + '\n')
+      process.stdout.write(formatTable(report, threshold) + '\n')
       break
   }
 
