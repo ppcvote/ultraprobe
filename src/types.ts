@@ -323,6 +323,8 @@ export interface ScanReport {
   input: {
     source: 'prompt' | 'file' | 'stdin' | 'url'
     length: number
+    /** The file path as given on the command line (source 'file' only). SARIF output uses it as the artifact location. */
+    path?: string
   }
   defense: DefenseResult
   pii: {

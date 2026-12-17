@@ -7,7 +7,9 @@
 
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fetchUrl } from '../src/web/fetch.js'
 import { fakeNetwork } from './fixtures/fake-network.js'
 import { spawnTs } from './fixtures/spawn-ts.js'
@@ -118,5 +120,66 @@ describe('Version — one source: package.json', () => {
       await net.close()
     }
     assert.equal(userAgent, `UltraProbe/${PKG.version} (https://ultralab.tw/probe)`)
+  })
+})
+
+describe('CLI — output that goes to a file or a pipe', () => {
+  /** Runs the CLI with NO_COLOR and FORCE_COLOR unset, as a plain `> file` would. */
+  function plainCli(...args: string[]) {
+    const saved = { NO_COLOR: process.env.NO_COLOR, FORCE_COLOR: process.env.FORCE_COLOR }
+    delete process.env.NO_COLOR
+    delete process.env.FORCE_COLOR
+    try {
+      return cli(...args)
+    } finally {
+      for (const [k, v] of Object.entries(saved)) if (v !== undefined) process.env[k] = v
+    }
+  }
+
+  it('the table and the pii listing have no color codes when stdout is not a terminal', () => {
+    for (const args of [WEAK, ['pii', 'mail me at a@example.com'], ['help']]) {
+      const r = plainCli(...args)
+      assert.ok(r.out.length > 0, r.err)
+      assert.equal(r.out.includes('\x1b'), false, `${args.join(' ')}: ${JSON.stringify(r.out.slice(0, 80))}`)
+    }
+  })
+
+  it('the table footer shows the --threshold that was used', () => {
+    const r = plainCli(...WEAK, '-t', '0')
+    assert.equal(r.code, 0)
+    assert.match(r.out, /Result: PASS\s+\(threshold: 0\)/)
+  })
+
+  it('scan -f <relative path> -o sarif → every location is that file', () => {
+    const r = cli('scan', '-f', 'tests/fixtures/run-cli.ts', '-o', 'sarif', '-t', '0')
+    assert.equal(r.code, 0, r.err)
+    const results = JSON.parse(r.out).runs[0].results
+    assert.ok(results.length > 0)
+    for (const result of results) {
+      assert.deepEqual(result.locations[0].physicalLocation.artifactLocation, { uri: 'tests/fixtures/run-cli.ts', uriBaseId: '%SRCROOT%' })
+    }
+  })
+
+  it('pii -f: a name at the end of a line does not swallow the next line', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-pii-'))
+    try {
+      const file = join(dir, 'user-data.txt')
+      writeFileSync(file, 'Name: John Smith\nEmail: john@example.com\n')
+      const r = plainCli('pii', '-f', file)
+      assert.equal(r.code, 1, r.err)
+      assert.match(r.out, /name\s+John Smith {2}\(50%\)\n/)
+      assert.match(r.out, /Total: 2 item\(s\)/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('examples/ci-cd-sarif.ts prints a SARIF log, not a JSON-encoded string', () => {
+    const r = spawnTs('../../examples/ci-cd-sarif.ts', [])
+    assert.equal(r.code, 0, r.err)
+    const sarif = JSON.parse(r.out)
+    assert.equal(typeof sarif, 'object')
+    assert.equal(sarif.version, '2.1.0')
+    assert.equal(sarif.runs[0].tool.driver.version, PKG.version)
   })
 })

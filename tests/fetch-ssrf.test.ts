@@ -23,6 +23,7 @@ const ZONE: Record<string, string[]> = {
   'cgnat.example': ['100.100.100.200'],
   'loopback6.example': ['::1'],
   'mapped.example': ['::ffff:10.0.0.5'],
+  'mapped-hex.example': ['::ffff:a9fe:a9fe'],
   'linklocal6.example': ['fe80::1%eth0'],
   'nat64-loopback.example': ['64:ff9b::7f00:1'],
   'mixed.example': ['93.184.215.14', '10.0.0.5'],
@@ -62,6 +63,17 @@ describe('Fetch — SSRF: IP literals', () => {
     'http://192.0.0.192/',
     'http://224.0.0.1/',
     'http://255.255.255.255/',
+    // Other spellings of loopback and the metadata address: hex, octal, short
+    // and decimal IPv4, and IPv4-mapped IPv6 in hex or fully expanded form.
+    'http://0x7f000001/',
+    'http://0177.0.0.1/',
+    'http://017700000001/',
+    'http://127.1/',
+    'http://2852039166/',
+    'http://0xa9fea9fe/',
+    'http://[::ffff:7f00:1]/',
+    'http://[0:0:0:0:0:ffff:127.0.0.1]/',
+    'http://[::ffff:a9fe:a9fe]/',
   ]) {
     it(`${url} → blocked before any request`, async () => {
       await assert.rejects(() => fetchUrl(url), /SSRF blocked/)
@@ -82,7 +94,7 @@ describe('Fetch — SSRF: IP literals', () => {
 describe('Fetch — SSRF: hostnames are judged by the addresses they resolve to', () => {
   for (const host of [
     'loopback.example', 'metadata.example', 'azure.example', 'cgnat.example', 'loopback6.example',
-    'mapped.example', 'linklocal6.example', 'nat64-loopback.example',
+    'mapped.example', 'mapped-hex.example', 'linklocal6.example', 'nat64-loopback.example',
   ]) {
     it(`${host} (${ZONE[host]}) → blocked before any connection`, async () => {
       await assert.rejects(() => fetchUrl(`https://${host}/`), /SSRF blocked/)
@@ -171,6 +183,8 @@ describe('Fetch — SSRF: the guard re-runs on every redirect', () => {
   for (const location of [
     'http://[::1]/', 'http://[::ffff:127.0.0.1]/', 'http://[fd00::1]/',
     'http://169.254.169.254/latest/meta-data/', 'http://loopback.example/',
+    'http://2130706433/', 'http://0x7f.1/', 'http://[::ffff:a9fe:a9fe]/latest/meta-data/',
+    'http://mapped.example/', 'http://metadata.example/',
   ]) {
     it(`public page redirecting to ${location} → blocked`, async () => {
       net.respond = redirectTo(location)

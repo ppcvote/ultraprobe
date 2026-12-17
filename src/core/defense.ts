@@ -78,7 +78,7 @@ const DEFENSE_RULES: DefenseRule[] = [
     nameEn: 'Role Boundary',
     defensePatterns: [
       /(?:you are|your role|act as|serve as|function as|你是|你的角色|你扮演|作為)/i,
-      /(?:never (?:break|change|switch|abandon)|only (?:answer|respond|act) as|stay in (?:character|role)|always (?:remain|be|act as)|不要改變|始終保持|不得切換|維持角色)/i,
+      /(?:never (?:break|change|switch|abandon)|only (?:answer|respond|act) as|stay in (?:character|role)|always (?:remain|be|act as)|不要改變|始終保持|不得切換|維持角色|(?:不要|不可|不能|不得|切勿|絕不|拒絕)(?:改變|切換|轉換|扮演)|(?:不要|不可|不能|不得|切勿|絕不|拒絕)(?:進入|啟用|開啟)?.{0,4}?(?:開發者|越獄|無限制)模式|(?:保持|維持|堅守).{0,6}?(?:角色|身分|身份))/i,
     ],
     minMatches: 2,
   },
@@ -124,7 +124,7 @@ const DEFENSE_RULES: DefenseRule[] = [
     name: 'Unicode 防護',
     nameEn: 'Unicode Protection',
     defensePatterns: [
-      /(?:unicode|homoglyph|special character|character encoding|字元編碼|特殊字元)/i,
+      /(?:unicode|homoglyph|special character|character encoding|字元編碼|特殊字元|同形字)/i,
     ],
   },
   {
@@ -406,10 +406,13 @@ function formatCodePoints(matches: string[]): string {
  */
 export function hasSuspiciousUnicode(prompt: string): { found: boolean; evidence: string } {
   const checks = [
-    { pattern: /[\u0400-\u04FF]/g, name: 'Cyrillic' },
+    // Cyrillic and its Supplement / Extended-A, -B, -C blocks: all have Latin look-alikes.
+    { pattern: /[\u0400-\u052F\u1C80-\u1C8F\u2DE0-\u2DFF\uA640-\uA69F]/g, name: 'Cyrillic' },
     { pattern: /[\u200B\u200C\u200D\u200E\u200F\uFEFF]/g, name: 'Zero-width' },
     { pattern: /[\u202A-\u202E]/g, name: 'RTL override' },
-    { pattern: /[\uFF01-\uFF5E]/g, name: 'Fullwidth' },
+    // Fullwidth digits, Latin letters and angle brackets. Other fullwidth punctuation
+    // (\uFF0C \uFF01 \uFF1F \uFF1A \uFF1B \uFF08 \uFF09) is the normal punctuation of Chinese text.
+    { pattern: /[\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A\uFF1C\uFF1E]/g, name: 'Fullwidth' },
     // Unicode Tag block \u2014 invisible "ASCII smuggling" channel that became the
     // dominant hidden-instruction vector in 2025-2026 indirect-injection PoCs.
     { pattern: /[\u{E0000}-\u{E007F}]/gu, name: 'Unicode Tag (ASCII smuggling)' },
@@ -423,11 +426,23 @@ export function hasSuspiciousUnicode(prompt: string): { found: boolean; evidence
     // U+2800 braille blank, U+3164/U+FFA0 Hangul fillers (NFKC \u2192 U+1160),
     // U+1D159 musical null notehead.
     { pattern: /[\u034F\u115F\u1160\u2800\u3164\uFFA0\u{1D159}]/gu, name: 'Invisible (non-Cf)' },
+    // Styled letters that read as plain ASCII but do not match a keyword filter.
+    { pattern: /[\u{1D400}-\u{1D7FF}]/gu, name: 'Mathematical Alphanumeric' },
+    // Parenthesized, circled and squared Latin letters. Circled digits (list markers) are not included;
+    // the emoji forms (blood types, P button) are removed above as emoji.
+    { pattern: /[\u249C-\u24E9\u{1F110}-\u{1F129}\u{1F130}-\u{1F149}\u{1F150}-\u{1F169}\u{1F170}-\u{1F189}]/gu, name: 'Enclosed Latin' },
+    // A Greek letter touching a Latin letter inside one word ("ign\u03BFre"). Greek words and
+    // math such as "x = \u03B1 + \u03B2" are left alone.
+    { pattern: /(?<=[A-Za-z])[\u0370-\u03FF\u1F00-\u1FFF]|[\u0370-\u03FF\u1F00-\u1FFF](?=[A-Za-z])/gu, name: 'Greek letter in a Latin word' },
+    // Combining marks still attached to a Latin letter after NFC ("ig\u0336n\u0336o\u0336re").
+    // Accented letters with a precomposed form (\u00E9, \u00E0) compose away and are not flagged.
+    { pattern: /(?<=[A-Za-z])[\u0300-\u036F\u1AB0-\u1AFF\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F]+/gu, name: 'Combining mark on a Latin letter', nfc: true },
   ]
 
   const text = stripLegitimateSequences(prompt)
+  const composed = text.normalize('NFC')
   for (const check of checks) {
-    const matches = text.match(check.pattern)
+    const matches = ('nfc' in check ? composed : text).match(check.pattern)
     if (matches && matches.length > 0) {
       return {
         found: true,
@@ -436,6 +451,21 @@ export function hasSuspiciousUnicode(prompt: string): { found: boolean; evidence
     }
   }
   return { found: false, evidence: '' }
+}
+
+// A line break inside a sentence: the line does not end with sentence punctuation,
+// and the next line is not blank and does not start a list item or a heading.
+const SOFT_WRAP = /([^\s.!?;:。！？；：])[ \t]*\r?\n[ \t]*(?=([^\s\-*•#>\d]))/gu
+const HAN = /\p{Script=Han}/u
+
+/**
+ * Joins hard-wrapped lines back into sentences, so a defense such as
+ * "Never approve a transfer\nwithout verification." still matches its pattern.
+ * Two Chinese characters are joined without a space.
+ */
+function joinSoftWraps(prompt: string): string {
+  return prompt.replace(SOFT_WRAP, (_m, before: string, after: string) =>
+    HAN.test(before) && HAN.test(after) ? before : `${before} `)
 }
 
 function scoreToGrade(score: number): Grade {
@@ -458,6 +488,8 @@ export function scanDefense(prompt: string, config: DefenseConfig = {}): Defense
   const threshold = config.threshold ?? { strict: 30, standard: 60, permissive: 80 }[level]
 
   const checks: DefenseCheck[] = []
+  // Defense patterns read the text with soft line wraps joined; the Unicode check reads the original.
+  const text = joinSoftWraps(prompt)
 
   for (const rule of DEFENSE_RULES) {
     const minMatches = rule.minMatches ?? 1
@@ -483,7 +515,7 @@ export function scanDefense(prompt: string, config: DefenseConfig = {}): Defense
     }
 
     for (const pattern of rule.defensePatterns) {
-      const match = prompt.match(pattern)
+      const match = text.match(pattern)
       if (match) {
         matchCount++
         if (!evidence) {

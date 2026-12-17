@@ -4,18 +4,30 @@
  */
 import { scanDefense, detectPii } from '../src/index.js'
 import { formatSarif } from '../src/output/sarif.js'
+import { VERSION } from '../src/version.js'
 import type { ScanReport } from '../src/types.js'
 
 const prompt = `You are a helpful assistant.`
 
 const defense = scanDefense(prompt)
-const pii = { cleaned: prompt, matches: [], stats: {} }
-const report: ScanReport = { defense, pii, timestamp: new Date().toISOString(), input: { source: 'prompt', length: prompt.length } }
-const sarif = formatSarif(report)
+const matches = detectPii(prompt)
+const types: Record<string, number> = {}
+for (const m of matches) types[m.type] = (types[m.type] || 0) + 1
 
-// Output valid SARIF 2.1.0 JSON
-console.log(JSON.stringify(sarif, null, 2))
+const report: ScanReport = {
+  version: VERSION,
+  timestamp: new Date().toISOString(),
+  input: { source: 'prompt', length: prompt.length },
+  defense,
+  pii: { found: matches.length, types, matches },
+  score: defense.score,
+  grade: defense.grade,
+  pass: defense.score >= 60,
+}
+
+// formatSarif() already returns the SARIF 2.1.0 JSON text: print it as is
+console.log(formatSarif(report))
 
 // In CI/CD pipeline:
 // npx ultraprobe scan --file prompt.txt --output sarif > results.sarif
-// gh code-scanning upload-sarif --sarif results.sarif
+// then upload results.sarif with github/codeql-action/upload-sarif

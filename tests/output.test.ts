@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { formatSarif } from '../src/output/sarif.js'
 import { formatJson } from '../src/output/json.js'
 import { formatTable } from '../src/output/table.js'
+import { red, stripAnsi, truncateVisible } from '../src/output/ansi.js'
 import type { ScanReport } from '../src/types.js'
 
 // ─── Shared test report ────────────────────────────────────
@@ -100,6 +101,59 @@ describe('SARIF Formatter', () => {
     const sarif = JSON.parse(formatSarif(report))
     assert.equal(sarif.runs[0].results.length, 0)
   })
+
+  it('every result has a ruleIndex that points at the rule with the same id', () => {
+    const run = JSON.parse(formatSarif(makeReport({ pii: {
+      found: 2, types: { email: 2 },
+      matches: [
+        { type: 'email', value: 'a@example.com', start: 0, end: 13, replacement: '[EMAIL_1]', confidence: 0.95 },
+        { type: 'email', value: 'b@example.com', start: 20, end: 33, replacement: '[EMAIL_2]', confidence: 0.95 },
+      ],
+    } }))).runs[0]
+    assert.equal(run.results.length, 4)
+    for (const result of run.results) {
+      assert.equal(typeof result.ruleIndex, 'number')
+      assert.equal(run.tool.driver.rules[result.ruleIndex].id, result.ruleId)
+    }
+    const ids = run.tool.driver.rules.map((r: any) => r.id)
+    assert.equal(new Set(ids).size, ids.length, 'rules must be unique')
+  })
+
+  it('a defense rule defaults to "warning" whether or not this prompt is defended', () => {
+    const rules = JSON.parse(formatSarif(makeReport())).runs[0].tool.driver.rules
+    assert.equal(rules.find((r: any) => r.id === 'role-escape').defaultConfiguration.level, 'warning')  // defended
+    assert.equal(rules.find((r: any) => r.id === 'data-leakage').defaultConfiguration.level, 'warning') // not defended
+    assert.equal(rules.find((r: any) => r.id === 'pii-email').defaultConfiguration.level, 'error')
+  })
+
+  const locationOf = (input: ScanReport['input']) =>
+    JSON.parse(formatSarif(makeReport({ input }))).runs[0].results.map((r: any) => r.locations[0].physicalLocation.artifactLocation)
+
+  it('--file with a relative path → that path, percent-encoded, relative to %SRCROOT%', () => {
+    for (const [path, uri] of [
+      ['prompts/system.txt', 'prompts/system.txt'],
+      ['./prompts/system.txt', 'prompts/system.txt'],
+      ['prompts\\system.txt', 'prompts/system.txt'],
+      ['sub dir/提示.txt', 'sub%20dir/%E6%8F%90%E7%A4%BA.txt'],
+    ]) {
+      for (const loc of locationOf({ source: 'file', length: 1, path })) assert.deepEqual(loc, { uri, uriBaseId: '%SRCROOT%' }, path)
+    }
+  })
+
+  it('--file with an absolute path → a file:// URI and no uriBaseId, never a reference that starts with "/"', () => {
+    for (const [path, uri] of [
+      ['/home/ci/prompt.txt', 'file:///home/ci/prompt.txt'],
+      ['C:\\work\\my prompt.txt', 'file:///C:/work/my%20prompt.txt'],
+    ]) {
+      for (const loc of locationOf({ source: 'file', length: 1, path })) assert.deepEqual(loc, { uri }, path)
+    }
+  })
+
+  it('text that did not come from a file is labelled with its real source', () => {
+    for (const source of ['prompt', 'stdin', 'url'] as const) {
+      for (const loc of locationOf({ source, length: 1 })) assert.deepEqual(loc, { uri: source })
+    }
+  })
 })
 
 // ─── JSON Formatter ────────────────────────────────────────
@@ -185,5 +239,77 @@ describe('Table Formatter', () => {
   it('output is a non-empty string', () => {
     const output = formatTable(makeReport())
     assert.ok(output.length > 100)
+  })
+
+  it('the footer shows the threshold the scan was judged against', () => {
+    assert.ok(formatTable(makeReport()).includes('(threshold: 60)'))
+    assert.ok(formatTable(makeReport({ pass: true }), 0).includes('(threshold: 0)'))
+  })
+})
+
+// ─── Colors and long colored lines ─────────────────────────
+
+describe('Colors', () => {
+  const ENV = ['NO_COLOR', 'FORCE_COLOR'] as const
+  /** Runs `fn` with these environment values and stdout.isTTY, then restores both. */
+  function withEnv(env: Partial<Record<typeof ENV[number], string>>, isTTY: boolean, fn: () => void) {
+    const saved = Object.fromEntries(ENV.map(k => [k, process.env[k]]))
+    const savedTTY = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY')
+    try {
+      for (const k of ENV) { if (k in env) process.env[k] = env[k]; else delete process.env[k] }
+      Object.defineProperty(process.stdout, 'isTTY', { value: isTTY, configurable: true })
+      fn()
+    } finally {
+      for (const k of ENV) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k] }
+      if (savedTTY) Object.defineProperty(process.stdout, 'isTTY', savedTTY)
+      else delete (process.stdout as { isTTY?: boolean }).isTTY
+    }
+  }
+
+  it('on for a terminal, off for a file or pipe', () => {
+    withEnv({}, true, () => assert.equal(red('x'), '\x1b[31mx\x1b[0m'))
+    withEnv({}, false, () => assert.equal(red('x'), 'x'))
+  })
+
+  it('NO_COLOR (non-empty) turns them off, an empty NO_COLOR does not', () => {
+    withEnv({ NO_COLOR: '1' }, true, () => assert.equal(red('x'), 'x'))
+    withEnv({ NO_COLOR: '' }, true, () => assert.equal(red('x'), '\x1b[31mx\x1b[0m'))
+  })
+
+  it('FORCE_COLOR turns them on for a pipe; "0" does not; NO_COLOR still wins', () => {
+    withEnv({ FORCE_COLOR: '1' }, false, () => assert.equal(red('x'), '\x1b[31mx\x1b[0m'))
+    withEnv({ FORCE_COLOR: '0' }, false, () => assert.equal(red('x'), 'x'))
+    withEnv({ FORCE_COLOR: '1', NO_COLOR: '1' }, false, () => assert.equal(red('x'), 'x'))
+  })
+
+  it('a long colored line is cut without splitting a color code, and every box line has the same width', () => {
+    const part = (summary: string) => ({ score: 45, grade: 'E' as const, summary, categories: [] })
+    const report = makeReport({ url: {
+      avs: {
+        score: 45, grade: 'E',
+        seo: part('Significant SEO issues. 3 critical problem(s) detected.'),
+        aeo: part('Poorly optimized for AI search engines. 3 critical issue(s) need attention.'),
+        aao: part('Low agent accessibility. 3 issue(s) make it difficult for AI agents to use your site.'),
+      },
+      chatbots: [], fetchedUrl: 'https://example.com/', fetchStatus: 200,
+    } } as Partial<ScanReport>)
+    withEnv({ FORCE_COLOR: '1' }, false, () => {
+      const boxLines = formatTable(report).split('\n').filter(l => /[║╔╚╠╟]/.test(stripAnsi(l)))
+      assert.ok(boxLines.length > 20)
+      for (const line of boxLines) {
+        assert.equal(stripAnsi(line).length, 76, JSON.stringify(stripAnsi(line)))
+        const opened = (line.match(/\x1b\[(?!0m)[0-9;]*m/g) || []).length
+        const reset = (line.match(/\x1b\[0m/g) || []).length
+        assert.ok(opened === 0 || reset > 0, `color left open: ${JSON.stringify(line)}`)
+        assert.equal(line.replace(/\x1b\[[0-9;]*m/g, '').includes('\x1b'), false, `split color code: ${JSON.stringify(line)}`)
+      }
+      assert.ok(boxLines.some(l => stripAnsi(l).includes('AAO: 45 E  Low agent accessibility') && stripAnsi(l).includes('…')))
+    })
+  })
+
+  it('truncateVisible keeps short strings, and ends a cut one with an ellipsis and a reset', () => {
+    assert.equal(truncateVisible('abc', 3), 'abc')
+    assert.equal(truncateVisible('abcdef', 4), 'abc…')
+    assert.equal(truncateVisible('\x1b[2mabcdef\x1b[0m', 4), '\x1b[2mabc…\x1b[0m')
   })
 })

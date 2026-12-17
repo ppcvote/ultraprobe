@@ -6,7 +6,7 @@
  */
 
 import type { ScanReport } from '../types.js'
-import { bold, red, green, yellow, dim, cyan } from './ansi.js'
+import { bold, red, green, yellow, dim, cyan, stripAnsi, truncateVisible } from './ansi.js'
 
 function gradeColor(grade: string): (s: string) => string {
   switch (grade) {
@@ -20,20 +20,19 @@ function gradeColor(grade: string): (s: string) => string {
   }
 }
 
+/** Fits `str` to exactly `len` visible characters: cut with an ellipsis if longer, padded if shorter. */
 function pad(str: string, len: number): string {
-  // Strip ANSI for length calculation
-  const stripped = str.replace(/\x1b\[[0-9;]*m/g, '')
-  const diff = len - stripped.length
-  if (diff > 0) return str + ' '.repeat(diff)
-  if (diff < 0) return str.slice(0, len) // truncate visual overflow
-  return str
+  // Cutting by string length would count the color codes and split them.
+  const fitted = truncateVisible(str, len)
+  return fitted + ' '.repeat(len - stripAnsi(fitted).length)
 }
 
 function truncate(str: string, max: number): string {
   return str.length > max ? str.slice(0, max - 1) + '\u2026' : str
 }
 
-export function formatTable(report: ScanReport): string {
+/** `threshold` is only shown in the footer; pass the one the scan was judged against. */
+export function formatTable(report: ScanReport, threshold = 60): string {
   const lines: string[] = []
   const W = 72 // inner width
 
@@ -161,7 +160,7 @@ export function formatTable(report: ScanReport): string {
   // ── Footer ──────────────────────────────────────────────
   lines.push(cyan(`  ╠${'═'.repeat(W)}╣`))
   const passText = report.pass ? green(bold('PASS')) : red(bold('FAIL'))
-  lines.push(cyan('  ║') + pad(`  Result: ${passText}  ${dim(`(threshold: 60)`)}`, W) + cyan('║'))
+  lines.push(cyan('  ║') + pad(`  Result: ${passText}  ${dim(`(threshold: ${threshold})`)}`, W) + cyan('║'))
   lines.push(cyan(`  ╚${'═'.repeat(W)}╝`))
   lines.push(dim(`  ultraprobe v${report.version} — ${report.timestamp}`))
   lines.push('')
