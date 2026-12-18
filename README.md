@@ -65,7 +65,7 @@ ultraprobe help                Show help
 | Flag | Short | Description |
 |------|-------|-------------|
 | `--prompt` | `-p` | Prompt text to scan (inline) |
-| `--file` | `-f` | Read prompt from file |
+| `--file` | `-f` | Read prompt from file. The path appears as given in `-o json` (`input.path`) and `-o sarif` output: use a relative path to keep machine paths out of shared results |
 | `--stdin` | | Read from stdin (pipe) |
 | `--url` | `-u` | Scan a URL (SEO + AEO + AAO + chatbot) |
 | `--output` | `-o` | Output format: `table` (default), `json`, `sarif` |
@@ -234,7 +234,7 @@ const response = await g.chat({
 console.log(response._guard.cost) // { totalCost: 0.00015, ... }
 ```
 
-`chat()` redacts PII and runs the defense scan before anything is sent; both reports come back in `response._guard`. With `defense: { action: 'block' }` a request that scores below the threshold is rejected and never leaves your process. Placeholders such as `[EMAIL_1]` stay in the reply: pass `createVault(response._guard.pii.input.matches)` to `g.restore()` to resolve them. Streaming is not supported.
+`chat()` redacts PII and runs the defense scan before anything is sent; both reports come back in `response._guard`. With `defense: { action: 'block' }` a request that scores below the threshold is rejected and never leaves your process. Placeholders such as `[EMAIL_1]` stay in the reply: pass `createVault(response._guard.pii?.input.matches ?? [])` to `g.restore()` to resolve them (`pii` is `null` when PII scanning is off). Streaming is not supported, in `chat()` or in `routeRequest()`.
 
 What the scan reads is message `content`: strings, and the text parts of array content. It does not read images, audio or files, the `name` field, or tool call arguments, so keep personal data out of those. The defense score covers system and user text together. Treat `block` as a check of your own prompt, not as a filter against hostile users.
 

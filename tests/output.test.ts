@@ -154,6 +154,25 @@ describe('SARIF Formatter', () => {
       for (const loc of locationOf({ source, length: 1 })) assert.deepEqual(loc, { uri: source })
     }
   })
+
+  it('"." and ".." segments are resolved; a path outside the scan directory or an empty one → prompt-file', () => {
+    for (const [path, uri] of [
+      ['prompts/./sub/../system.txt', 'prompts/system.txt'],
+      ['a\\..\\b.txt', 'b.txt'],
+    ]) {
+      for (const loc of locationOf({ source: 'file', length: 1, path })) assert.deepEqual(loc, { uri, uriBaseId: '%SRCROOT%' }, path)
+    }
+    for (const path of ['../secret/prompt.txt', '..\\prompt.txt', 'a/../../prompt.txt', './', '.']) {
+      for (const loc of locationOf({ source: 'file', length: 1, path })) assert.deepEqual(loc, { uri: 'prompt-file' }, path)
+    }
+    for (const loc of locationOf({ source: 'file', length: 1 })) assert.deepEqual(loc, { uri: 'prompt-file' })
+  })
+
+  it('a Windows share → file://server/share/... (RFC 8089)', () => {
+    for (const loc of locationOf({ source: 'file', length: 1, path: '\\\\server\\share\\prompt.txt' })) {
+      assert.deepEqual(loc, { uri: 'file://server/share/prompt.txt' })
+    }
+  })
 })
 
 // ─── JSON Formatter ────────────────────────────────────────
@@ -311,5 +330,28 @@ describe('Colors', () => {
     assert.equal(truncateVisible('abc', 3), 'abc')
     assert.equal(truncateVisible('abcdef', 4), 'abc…')
     assert.equal(truncateVisible('\x1b[2mabcdef\x1b[0m', 4), '\x1b[2mabc…\x1b[0m')
+  })
+
+  it('truncateVisible counts an escape sequence that is not a color as text, and gives "" for a width of 0', () => {
+    const cut = truncateVisible('\x1b[X' + 'a'.repeat(80), 72)
+    assert.equal(stripAnsi(cut).length, 72)
+    assert.equal(truncateVisible('\x1b[2m\x1b[X' + 'a'.repeat(80), 10).endsWith('…\x1b[0m'), true)
+    assert.equal(truncateVisible('abc', 0), '')
+    assert.equal(truncateVisible('abc', -1), '')
+  })
+
+  it('a table line with an escape sequence that is not a color keeps its width instead of throwing', () => {
+    const report = makeReport({ pii: { found: 1, types: { ['\x1b[X' + 'a'.repeat(90)]: 1 } } } as Partial<ScanReport>)
+    const lines = formatTable(report).split('\n').filter(l => l.includes('\x1b[X'))
+    assert.ok(lines.length > 0)
+    for (const line of lines) assert.equal(stripAnsi(line).length, 76)
+  })
+
+  it('FORCE_COLOR "0" and "false" turn colors off, also on a terminal', () => {
+    for (const value of ['0', 'false', 'FALSE']) {
+      withEnv({ FORCE_COLOR: value }, true, () => assert.equal(red('x'), 'x', value))
+      withEnv({ FORCE_COLOR: value }, false, () => assert.equal(red('x'), 'x', value))
+    }
+    withEnv({ FORCE_COLOR: 'true' }, false, () => assert.equal(red('x'), '\x1b[31mx\x1b[0m'))
   })
 })

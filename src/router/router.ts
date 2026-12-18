@@ -18,16 +18,23 @@ export async function routeRequest(
   request: ChatRequest,
   config: RouterConfig,
 ): Promise<ChatResponse> {
+  // The reply is read as one JSON body: a stream would be sent, billed, then fail to parse.
+  if (request.stream) {
+    throw new Error('routeRequest() does not support stream: true. Send the request without it.')
+  }
   const providers = selectProviders(request.model, config)
   const errors: Error[] = []
 
+  // A provider answered 200 but the reply could not be used: it may already have billed
+  // the call, so neither a retry nor the next provider gets it.
+  let answered = false
   for (const provider of providers) {
+    if (answered) break
     const adapter = ADAPTERS[provider.name] || ADAPTERS.custom
     const retries = config.retries ?? 1
     const retryDelay = config.retryDelay ?? 1000
 
     for (let attempt = 0; attempt <= retries; attempt++) {
-      let answered = false
       try {
         const { url, headers, body } = adapter.buildRequest(request, provider)
         const startMs = Date.now()
@@ -75,7 +82,7 @@ export async function routeRequest(
         }
       } catch (err) {
         errors.push(err instanceof Error ? err : new Error(String(err)))
-        // The provider accepted the call and may bill it: do not repeat it.
+        // The provider accepted the call and may bill it: do not repeat it anywhere.
         if (answered) break
         if (attempt < retries) {
           await new Promise(r => setTimeout(r, retryDelay * Math.pow(2, attempt)))

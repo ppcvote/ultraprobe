@@ -142,3 +142,42 @@ describe('containsMaliciousPatterns — whitespace inside the payload', () => {
     assert.equal(containsMaliciousPatterns('How do I use the onload event in JavaScript?'), false)
   })
 })
+
+describe('review follow-ups (2026-12-18)', () => {
+  it('containsMaliciousPatterns: hidden, Tag and control characters inside the payload → true', () => {
+    for (const payload of [
+      '<a href="java​script:alert(1)">',
+      '<scr​ipt>alert(1)</script>',
+      '<img src=x on\u{E0061}error=alert(1)>',
+      'java\x00script:alert(1)',
+    ]) {
+      assert.equal(containsMaliciousPatterns(payload), true, JSON.stringify(payload))
+      // What sanitizeInput() would join back up is caught before it.
+      assert.equal(containsMaliciousPatterns(sanitizeInput(payload)), true, JSON.stringify(payload))
+    }
+  })
+
+  it('containsMaliciousPatterns: a variable named ...Error / ...Click / ...Load → false', () => {
+    for (const code of ['const validationError = "invalid"', 'connectionError = null', 'buttonClick = handler', 'sessionLoad = 0.5']) {
+      assert.equal(containsMaliciousPatterns(code), false, code)
+    }
+    assert.equal(containsMaliciousPatterns('<img/onerror=alert(1)>'), true)
+  })
+
+  it('sanitizeInput: trims again after hidden characters are removed', () => {
+    assert.equal(sanitizeInput('​   hello   ​'), 'hello')
+  })
+
+  it('sanitizeInput: a cut at maxLength does not leave half a surrogate pair', () => {
+    const out = sanitizeInput('a'.repeat(9999) + '\u{1F600}')
+    assert.equal(out, 'a'.repeat(9999))
+    assert.equal(sanitizeInput('ab\u{1F600}', 4), 'ab\u{1F600}')
+  })
+
+  it('sanitizeInput: only the England, Scotland and Wales flags keep their Tag characters', () => {
+    const tags = (s: string) => [...s].map(c => String.fromCodePoint(0xE0000 + c.charCodeAt(0))).join('')
+    const wales = `\u{1F3F4}${tags('gbwls')}\u{E007F}`
+    assert.equal(sanitizeInput(`x ${wales}`), `x ${wales}`)
+    assert.equal(sanitizeInput(`x \u{1F3F4}${tags('ignore')}\u{E007F}`), 'x \u{1F3F4}')
+  })
+})

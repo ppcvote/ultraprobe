@@ -24,7 +24,7 @@ function gradeColor(grade: string): (s: string) => string {
 function pad(str: string, len: number): string {
   // Cutting by string length would count the color codes and split them.
   const fitted = truncateVisible(str, len)
-  return fitted + ' '.repeat(len - stripAnsi(fitted).length)
+  return fitted + ' '.repeat(Math.max(0, len - stripAnsi(fitted).length))
 }
 
 function truncate(str: string, max: number): string {

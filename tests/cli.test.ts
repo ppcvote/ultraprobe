@@ -90,6 +90,33 @@ describe('CLI — unknown options', () => {
   it('a prompt that starts with a dash is still a value', () => {
     assert.equal(cli('scan', '-p', '- You are a helpful assistant', '-t', '0').code, 0)
   })
+
+  for (const name of ['--toString', '--constructor', '--hasOwnProperty']) {
+    it(`${name}, a name Object.prototype has, is unknown too → exit 2`, () => {
+      const r = cli(...WEAK, name)
+      assert.equal(r.code, 2)
+      assert.ok(r.err.includes(`Unknown option ${name}`), r.err)
+      assert.equal(r.out, '')
+    })
+  }
+})
+
+describe('CLI — options with a missing or wrong value', () => {
+  for (const [args, message] of [
+    [['scan', '--url'], /--url needs a value/],
+    [['scan', '-p'], /--prompt needs a value/],
+    [['scan', '-f'], /--file needs a value/],
+    [['pii', '-f'], /--file needs a value/],
+    [[...WEAK, '--stdin=false'], /--stdin does not take a value \(got "false"\)/],
+    [[...WEAK, '--deep=yes'], /--deep does not take a value/],
+  ] as [string[], RegExp][]) {
+    it(`${JSON.stringify(args)} → stderr + exit 2, nothing on stdout`, () => {
+      const r = cli(...args)
+      assert.equal(r.code, 2)
+      assert.match(r.err, message)
+      assert.equal(r.out, '')
+    })
+  }
 })
 
 describe('CLI — scan --url', () => {
@@ -158,6 +185,15 @@ describe('CLI — output that goes to a file or a pipe', () => {
     for (const result of results) {
       assert.deepEqual(result.locations[0].physicalLocation.artifactLocation, { uri: 'tests/fixtures/run-cli.ts', uriBaseId: '%SRCROOT%' })
     }
+  })
+
+  it('scan -f <relative path> -o json → input.path is that path; -p has no path', () => {
+    const r = cli('scan', '-f', 'tests/fixtures/run-cli.ts', '-o', 'json', '-t', '0')
+    assert.equal(r.code, 0, r.err)
+    assert.equal(JSON.parse(r.out).input.path, 'tests/fixtures/run-cli.ts')
+    const p = cli(...WEAK, '-o', 'json', '-t', '0')
+    assert.equal(p.code, 0, p.err)
+    assert.equal('path' in JSON.parse(p.out).input, false)
   })
 
   it('pii -f: a name at the end of a line does not swallow the next line', () => {
