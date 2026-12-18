@@ -10,7 +10,7 @@
     ".": { "import": "./dist/index.js", "types": "./dist/index.d.ts" }
   },
   "files": ["dist", "bin", "LICENSE", "README.md"],
-  "scripts": { "build": "node scripts/write-version.mjs && tsc", "test": "npx tsx --test tests/*.test.ts", "prepublishOnly": "npm run build" },
+  "scripts": { "build": "node scripts/write-version.mjs && tsc", "test": "npx tsx --test tests/*.test.ts", "prepublishOnly": "npm run build && npm test" },
   "devDependencies": {
     "@types/node": "^18.19.0",
     "esbuild": "^0.28.0",
@@ -18,7 +18,7 @@
     "typescript": "^5.5.0"
   },
   "sideEffects": false,
-  "engines": { "node": ">=18.3.0" },
+  "engines": { "node": ">=18.11.0" },
   "license": "MIT",
   "author": "Ultra Lab <contact@ultralab.tw>",
   "homepage": "https://ultralab.tw/probe",

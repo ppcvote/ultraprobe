@@ -281,7 +281,7 @@ describe('Fetch — HTTP client behaviour', () => {
   it('an empty compressed response and a UTF-8 BOM are handled', async () => {
     net.respond = (_url, _req, res) => res.writeHead(404, { 'content-encoding': 'gzip' }).end()
     assert.deepEqual(await fetchUrl('https://public.example/'), { html: '', url: 'https://public.example/', status: 404 })
-    net.respond = (_url, _req, res) => res.end('﻿hi')
+    net.respond = (_url, _req, res) => res.end('\uFEFFhi')
     assert.equal((await fetchUrl('https://public.example/')).html, 'hi')
   })
 

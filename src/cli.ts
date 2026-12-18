@@ -1,6 +1,6 @@
 /**
  * ultraprobe — CLI Entry Point
- * Uses Node 18.3+ built-in util.parseArgs()
+ * Uses Node 18.11+ built-in util.parseArgs() (the `default` option needs 18.11)
  *
  * MIT License — Copyright (c) 2026 Ultra Lab
  */

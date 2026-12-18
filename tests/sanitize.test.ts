@@ -146,8 +146,8 @@ describe('containsMaliciousPatterns — whitespace inside the payload', () => {
 describe('review follow-ups (2026-12-18)', () => {
   it('containsMaliciousPatterns: hidden, Tag and control characters inside the payload → true', () => {
     for (const payload of [
-      '<a href="java​script:alert(1)">',
-      '<scr​ipt>alert(1)</script>',
+      '<a href="java\u200Bscript:alert(1)">',
+      '<scr\u200Bipt>alert(1)</script>',
       '<img src=x on\u{E0061}error=alert(1)>',
       'java\x00script:alert(1)',
     ]) {
@@ -165,7 +165,7 @@ describe('review follow-ups (2026-12-18)', () => {
   })
 
   it('sanitizeInput: trims again after hidden characters are removed', () => {
-    assert.equal(sanitizeInput('​   hello   ​'), 'hello')
+    assert.equal(sanitizeInput('\u200B   hello   \u200B'), 'hello')
   })
 
   it('sanitizeInput: a cut at maxLength does not leave half a surrogate pair', () => {

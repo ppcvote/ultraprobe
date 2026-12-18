@@ -6,7 +6,7 @@
 // Characters that hide or reorder text: bidi embeddings, overrides and isolates,
 // zero-width space, word joiner, Mongolian vowel separator and a BOM inside the text.
 // ZWJ and ZWNJ (U+200D, U+200C) stay: emoji and several scripts need them.
-const HIDDEN = /[​⁠᠎﻿‪-‮⁦-⁩]/g
+const HIDDEN = /[\u200B\u2060\u180E\uFEFF\u202A-\u202E\u2066-\u2069]/g
 const CONTROL = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g
 // Unicode Tag characters carry invisible ASCII. Their one legitimate use is the three
 // recommended subdivision flags (England, Scotland, Wales), which are kept whole.
@@ -48,7 +48,7 @@ const MALICIOUS = [
 
 /**
  * Checks the text as given and with invisible characters removed, so that
- * "java​script:" or "<scr​ipt>" is caught before sanitizeInput() joins it back up.
+ * "java<ZWSP>script:" or "<scr<ZWSP>ipt>" is caught before sanitizeInput() joins it back up.
  * The whole text is read, without sanitizeInput()'s length limit.
  */
 export function containsMaliciousPatterns(input: string): boolean {
