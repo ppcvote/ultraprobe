@@ -64,6 +64,12 @@ function messageOf(err: unknown): string {
 /** An error whose text is already meant for the user. */
 class RequestError extends Error {}
 
+/**
+ * Statuses that redirect (RFC 9110 15.4). 300 has no single target, 304 answers a
+ * conditional request and 305/306 are deprecated: they are returned as they are.
+ */
+export const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308])
+
 export interface GetOptions {
   headers: Record<string, string>
   signal: AbortSignal
@@ -119,7 +125,7 @@ export async function getPublic(url: URL, { headers, signal, blocked }: GetOptio
     const status = res.statusCode ?? 0
     const { location, 'content-encoding': encoding = '' } = res.headers
 
-    if (status >= 300 && status < 400) {
+    if (REDIRECT_STATUSES.has(status)) {
       res.destroy()
       // Node reads headers as Latin-1; a Location may hold raw UTF-8.
       return { status, location: location && Buffer.from(location, 'latin1').toString('utf8'), body: '' }

@@ -42,6 +42,11 @@ const encodePath = (path: string) => path.split('/').map(encodeURIComponent).joi
  *   the repository root in CI, with uriBaseId "%SRCROOT%" (3.4.4: SHOULD for a relative reference).
  * - An absolute file path becomes a file:// URI, without uriBaseId (3.4.4: SHALL be absent),
  *   because a relative reference must not start with "/" (3.4.3).
+ *   A Windows share (\\server\share\file) becomes file://server/share/file (RFC 8089).
+ *   An absolute path names the machine the scan ran on: pass a relative path to keep it out.
+ * - "." and ".." segments of a relative path are resolved. A path that still leaves the
+ *   scan directory ("../prompt.txt") has no place under %SRCROOT%, so it gets the
+ *   placeholder "prompt-file", as does an empty path.
  * - Text that did not come from a file has no artifact, so the URI names the source.
  */
 export function artifactLocation(input: ScanReport['input']): ArtifactLocation {
@@ -51,8 +56,26 @@ export function artifactLocation(input: ScanReport['input']): ArtifactLocation {
   const path = input.path.replace(/\\/g, '/')
   const drive = /^[A-Za-z]:\//.exec(path)
   if (drive) return { uri: `file:///${drive[0]}${encodePath(path.slice(drive[0].length))}` }
+  if (path.startsWith('//')) return { uri: `file://${encodePath(path.replace(/^\/+/, ''))}` }
   if (path.startsWith('/')) return { uri: `file://${encodePath(path)}` }
-  return { uri: encodePath(path.replace(/^(?:\.\/)+/, '')), uriBaseId: '%SRCROOT%' }
+  const relative = resolveDots(path)
+  if (relative === null) return { uri: 'prompt-file' }
+  return { uri: encodePath(relative), uriBaseId: '%SRCROOT%' }
+}
+
+/** "a/./b/../c" → "a/c". null when the path is empty or leaves its base ("../x", "a/../.."). */
+function resolveDots(path: string): string | null {
+  const out: string[] = []
+  for (const segment of path.split('/')) {
+    if (segment === '' || segment === '.') continue
+    if (segment === '..') {
+      if (out.length === 0) return null
+      out.pop()
+    } else {
+      out.push(segment)
+    }
+  }
+  return out.length > 0 ? out.join('/') : null
 }
 
 export function formatSarif(report: ScanReport): string {

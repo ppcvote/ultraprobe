@@ -194,16 +194,21 @@ export function createGuard(config: GuardConfig = {}): Guard {
     stats.dailyCost += cost
     stats.monthlyCost += cost
     for (const [group, key] of [[stats.byModel, model], [stats.byProvider, _guard.provider]] as const) {
-      const entry = group[key] ??= { tokens: 0, cost: 0, requests: 0 }
+      // Object.hasOwn: a model named "constructor" must not write to Object.prototype's keys.
+      const entry = Object.hasOwn(group, key) ? group[key] : (group[key] = { tokens: 0, cost: 0, requests: 0 })
       entry.tokens += tokens
       entry.cost += cost
       entry.requests += 1
     }
   }
 
+  const copyGroup = (group: UsageStats['byModel']) =>
+    Object.fromEntries(Object.entries(group).map(([key, entry]) => [key, { ...entry }]))
+
+  /** A snapshot: later calls do not change it, and changing it does not change the counters. */
   function usage(): UsageStats {
     rollPeriod()
-    return { ...stats }
+    return { ...stats, byModel: copyGroup(stats.byModel), byProvider: copyGroup(stats.byProvider) }
   }
 
   function resetUsage(): void {

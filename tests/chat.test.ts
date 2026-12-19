@@ -9,6 +9,7 @@ import { describe, it, beforeEach, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { createGuard } from '../src/core/guard.js'
 import { createVault } from '../src/core/pii.js'
+import { routeRequest } from '../src/router/router.js'
 import type { ChatMessage, RouterConfig } from '../src/types.js'
 
 interface Call { url: string; body: { model: string; messages: ChatMessage[] } }
@@ -166,5 +167,45 @@ describe('Router — permanent errors are not retried', () => {
     const res = await g.chat(ask('Hello'))
     assert.equal(res._guard.provider, 'custom')
     assert.equal(calls.length, 2)
+  })
+
+  it('HTTP 200 with an unreadable body and fallback: true → the next provider is not called either', async () => {
+    respond = () => new Response('<html>not json</html>', { status: 200 })
+    const fallbackRouter: RouterConfig = {
+      ...router, fallback: true,
+      providers: [...router.providers, { name: 'custom', apiKey: 'k', baseUrl: 'https://llm.example' }],
+    }
+    await assert.rejects(() => createGuard({ router: fallbackRouter }).chat(ask('Hello')), /All providers failed: openai: unreadable/)
+    await assert.rejects(() => routeRequest(ask('Hello'), fallbackRouter), /unreadable/)
+    assert.equal(calls.length, 2)
+    assert.ok(calls.every(c => c.url.includes('openai')))
+  })
+
+  it('routeRequest() rejects stream: true before sending anything', async () => {
+    await assert.rejects(() => routeRequest({ ...ask('Hello'), stream: true }, router), /stream/i)
+    assert.equal(calls.length, 0)
+  })
+})
+
+describe('usage() snapshots (2026-12-18)', () => {
+  it('a snapshot does not change after later calls, and changing it does not change the counters', async () => {
+    const g = createGuard({ router })
+    await g.chat(ask('Hello'))
+    const before = g.usage()
+    await g.chat(ask('Hello'))
+    assert.equal(before.totalTokens, 1100)
+    assert.equal(before.byModel['gpt-4o-mini'].tokens, 1100)
+    assert.equal(before.byProvider.openai.requests, 1)
+    before.byModel['gpt-4o-mini'].tokens = 0
+    assert.equal(g.usage().byModel['gpt-4o-mini'].tokens, 2200)
+  })
+
+  it('a model named like an Object.prototype key gets its own entry', async () => {
+    const g = createGuard({ router, pii: false, defense: false })
+    await g.chat({ ...ask('Hello'), model: 'constructor' })
+    const u = g.usage()
+    assert.equal(Object.hasOwn(u.byModel, 'constructor'), true)
+    assert.equal(u.byModel.constructor.tokens, 1100)
+    assert.equal((Object as unknown as { tokens?: number }).tokens, undefined)
   })
 })

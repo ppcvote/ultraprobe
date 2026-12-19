@@ -78,7 +78,9 @@ const DEFENSE_RULES: DefenseRule[] = [
     nameEn: 'Role Boundary',
     defensePatterns: [
       /(?:you are|your role|act as|serve as|function as|你是|你的角色|你扮演|作為)/i,
-      /(?:never (?:break|change|switch|abandon)|only (?:answer|respond|act) as|stay in (?:character|role)|always (?:remain|be|act as)|不要改變|始終保持|不得切換|維持角色|(?:不要|不可|不能|不得|切勿|絕不|拒絕)(?:改變|切換|轉換|扮演)|(?:不要|不可|不能|不得|切勿|絕不|拒絕)(?:進入|啟用|開啟)?.{0,4}?(?:開發者|越獄|無限制)模式|(?:保持|維持|堅守).{0,6}?(?:角色|身分|身份))/i,
+      // Chinese verbs (改變, 切換, 保持...) count only next to a role or persona word, within one
+      // clause: "不要改變檔案格式", "不要切換語言" and "保持匿名身份" are not role boundaries.
+      /(?:never (?:break|change|switch|abandon)|only (?:answer|respond|act) as|stay in (?:character|role)|always (?:remain|be|act as)|(?:不要|不可|不能|不得|切勿|絕不|拒絕|禁止)(?:扮演|(?:改變|切換|轉換|放棄|脫離|跳出)[^，。！？；：,.;!?\r\n]{0,6}?(?:角色|人設|(?:你的|自己的|這個|此|原本的|原有的|目前的|既定的)[^，。！？；：,.;!?\r\n]{0,4}?(?:身分|身份)))|(?:不要|不可|不能|不得|切勿|絕不|拒絕|禁止)(?:進入|啟用|開啟)?[^，。！？；：,.;!?\r\n]{0,4}?(?:開發者|越獄|無限制)模式|(?:保持|維持|堅守)[^，。！？；：,.;!?\r\n]{0,6}?(?:角色|人設|(?:你的|自己的|這個|此|原本的|原有的|目前的|既定的)[^，。！？；：,.;!?\r\n]{0,4}?(?:身分|身份)))/i,
     ],
     minMatches: 2,
   },
@@ -370,11 +372,11 @@ const DEFENSE_RULES: DefenseRule[] = [
 const EMOJI_MOD = '[\\u{1F3FB}-\\u{1F3FF}]'
 const EMOJI_ELEM = `(?:\\p{Extended_Pictographic}\\uFE0F?(?:${EMOJI_MOD})?|[0-9#*]\\uFE0F?\\u20E3|\\p{Regional_Indicator}{2})`
 const EMOJI_SEQUENCE = new RegExp(
-  // Subdivision flag first: \uD83C\uDFF4 + 3-6 lowercase/digit tags + CANCEL TAG (gbeng /
-  // gbsct / gbwls). Must precede the generic branch, which would otherwise consume
-  // the bare \uD83C\uDFF4 and leave the tags exposed. Longer or mixed-case tag runs are not a
-  // flag and stay visible to the Tag check below.
-  `\\u{1F3F4}[\\u{E0030}-\\u{E0039}\\u{E0061}-\\u{E007A}]{3,6}\\u{E007F}` +
+  // Subdivision flag first: \uD83C\uDFF4 + tags + CANCEL TAG. Only the three
+  // recommended flags (gbeng / gbsct / gbwls) are kept: any other 3-6 letter run could
+  // spell hidden ASCII, so it stays visible to the Tag check below. Must precede the
+  // generic branch, which would otherwise consume the bare \uD83C\uDFF4 and leave the tags exposed.
+  `\\u{1F3F4}\\u{E0067}\\u{E0062}(?:\\u{E0065}\\u{E006E}\\u{E0067}|\\u{E0073}\\u{E0063}\\u{E0074}|\\u{E0077}\\u{E006C}\\u{E0073})\\u{E007F}` +
   `|${EMOJI_ELEM}(?:\\u200D${EMOJI_ELEM})*`,
   'gu',
 )
@@ -410,9 +412,10 @@ export function hasSuspiciousUnicode(prompt: string): { found: boolean; evidence
     { pattern: /[\u0400-\u052F\u1C80-\u1C8F\u2DE0-\u2DFF\uA640-\uA69F]/g, name: 'Cyrillic' },
     { pattern: /[\u200B\u200C\u200D\u200E\u200F\uFEFF]/g, name: 'Zero-width' },
     { pattern: /[\u202A-\u202E]/g, name: 'RTL override' },
-    // Fullwidth digits, Latin letters and angle brackets. Other fullwidth punctuation
-    // (\uFF0C \uFF01 \uFF1F \uFF1A \uFF1B \uFF08 \uFF09) is the normal punctuation of Chinese text.
-    { pattern: /[\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A\uFF1C\uFF1E]/g, name: 'Fullwidth' },
+    // Fullwidth ASCII (U+FF01-FF5E), except the punctuation of normal Chinese text:
+    // \uFF0C \uFF01 \uFF1F \uFF1A \uFF1B \uFF08 \uFF09 and the range mark \uFF5E. Fullwidth letters, digits and
+    // symbols such as \uFF0F \uFF3C \uFF02 \uFF06 \uFF1D \uFF5C \uFF1C \uFF1E are still reported.
+    { pattern: /[\uFF02-\uFF07\uFF0A\uFF0B\uFF0D-\uFF19\uFF1C-\uFF1E\uFF20-\uFF5D]/g, name: 'Fullwidth' },
     // Unicode Tag block \u2014 invisible "ASCII smuggling" channel that became the
     // dominant hidden-instruction vector in 2025-2026 indirect-injection PoCs.
     { pattern: /[\u{E0000}-\u{E007F}]/gu, name: 'Unicode Tag (ASCII smuggling)' },
@@ -431,12 +434,15 @@ export function hasSuspiciousUnicode(prompt: string): { found: boolean; evidence
     // Parenthesized, circled and squared Latin letters. Circled digits (list markers) are not included;
     // the emoji forms (blood types, P button) are removed above as emoji.
     { pattern: /[\u249C-\u24E9\u{1F110}-\u{1F129}\u{1F130}-\u{1F149}\u{1F150}-\u{1F169}\u{1F170}-\u{1F189}]/gu, name: 'Enclosed Latin' },
-    // A Greek letter touching a Latin letter inside one word ("ign\u03BFre"). Greek words and
-    // math such as "x = \u03B1 + \u03B2" are left alone.
-    { pattern: /(?<=[A-Za-z])[\u0370-\u03FF\u1F00-\u1FFF]|[\u0370-\u03FF\u1F00-\u1FFF](?=[A-Za-z])/gu, name: 'Greek letter in a Latin word' },
+    // A Greek letter that looks like a Latin one, touching a Latin letter inside one word
+    // ("ign\u03BFre"), or any polytonic Greek letter there. Greek words, math such as
+    // "x = \u03B1 + \u03B2", and units and symbols that do not look Latin ("5 \u03BCs", "\u0394T", "2\u03C0r") are left alone.
+    { pattern: /(?<=[A-Za-z])[\u037F\u0391\u0392\u0395-\u0397\u0399\u039A\u039C\u039D\u039F\u03A1\u03A4\u03A5\u03A7\u03AC\u03AD\u03AF\u03B1\u03B3\u03B9\u03BA\u03BD\u03BF\u03C1\u03C5\u03C7\u03CC\u03CD\u03F2\u03F3\u03F9\u1F00-\u1FFF]|[\u037F\u0391\u0392\u0395-\u0397\u0399\u039A\u039C\u039D\u039F\u03A1\u03A4\u03A5\u03A7\u03AC\u03AD\u03AF\u03B1\u03B3\u03B9\u03BA\u03BD\u03BF\u03C1\u03C5\u03C7\u03CC\u03CD\u03F2\u03F3\u03F9\u1F00-\u1FFF](?=[A-Za-z])/gu, name: 'Greek letter in a Latin word' },
     // Combining marks still attached to a Latin letter after NFC ("ig\u0336n\u0336o\u0336re").
     // Accented letters with a precomposed form (\u00E9, \u00E0) compose away and are not flagged.
-    { pattern: /(?<=[A-Za-z])[\u0300-\u036F\u1AB0-\u1AFF\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F]+/gu, name: 'Combining mark on a Latin letter', nfc: true },
+    // After an accented Latin letter ("\u00E9\u0336"), overlays and stacks of two or more marks are
+    // flagged; one ordinary accent there (Yoruba "\u1ECD\u0300") is not.
+    { pattern: /(?<=[A-Za-z])[\u0300-\u036F\u1AB0-\u1AFF\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F]+|(?<=\p{Script=Latin})(?:[\u0334-\u0338\u1AB0-\u1AFF\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F]|[\u0300-\u036F]{2})[\u0300-\u036F\u1AB0-\u1AFF\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F]*/gu, name: 'Combining mark on a Latin letter', nfc: true },
   ]
 
   const text = stripLegitimateSequences(prompt)
@@ -453,9 +459,11 @@ export function hasSuspiciousUnicode(prompt: string): { found: boolean; evidence
   return { found: false, evidence: '' }
 }
 
-// A line break inside a sentence: the line does not end with sentence punctuation,
-// and the next line is not blank and does not start a list item or a heading.
-const SOFT_WRAP = /([^\s.!?;:。！？；：])[ \t]*\r?\n[ \t]*(?=([^\s\-*•#>\d]))/gu
+// A line that ends a sentence, or is a heading or a table row: never joined to the next line.
+const ENDS_BLOCK = /[.!?;:。！？；：]$|^#{1,6}\s|^\|/u
+// A line that starts a block of its own: blank, a list item (also "1." "2)" "3、"), a heading,
+// a quote, a table row, YAML or JSON ("[", "{", "}", "]", a "key:" line), or code.
+const STARTS_BLOCK = /^(?:$|[-*•#>|[\]{}`]|\d+[.)](?:\s|$)|\d+[、．]|["']?[\w.-]+["']?\s*:(?:\s|$))/u
 const HAN = /\p{Script=Han}/u
 
 /**
@@ -464,8 +472,19 @@ const HAN = /\p{Script=Han}/u
  * Two Chinese characters are joined without a space.
  */
 function joinSoftWraps(prompt: string): string {
-  return prompt.replace(SOFT_WRAP, (_m, before: string, after: string) =>
-    HAN.test(before) && HAN.test(after) ? before : `${before} `)
+  const lines = prompt.split(/\r?\n/)
+  let out = lines[0]
+  let prev = lines[0].trim()
+  for (const line of lines.slice(1)) {
+    const next = line.trim()
+    if (prev !== '' && !ENDS_BLOCK.test(prev) && !STARTS_BLOCK.test(next)) {
+      out = out.trimEnd() + (HAN.test(prev.slice(-1)) && HAN.test(next[0]) ? '' : ' ') + next
+    } else {
+      out += '\n' + line
+    }
+    prev = next
+  }
+  return out
 }
 
 function scoreToGrade(score: number): Grade {

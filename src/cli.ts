@@ -1,6 +1,6 @@
 /**
  * ultraprobe — CLI Entry Point
- * Uses Node 18.3+ built-in util.parseArgs()
+ * Uses Node 18.11+ built-in util.parseArgs() (the `default` option needs 18.11)
  *
  * MIT License — Copyright (c) 2026 Ultra Lab
  */
@@ -177,10 +177,23 @@ function parseThreshold(value: OptionValue): number {
   return num
 }
 
-/** With strict off, parseArgs accepts misspelled options. A typo must not change the result. */
-function rejectUnknown(values: object, known: object): void {
-  const unknown = Object.keys(values).find(name => !(name in known))
+/**
+ * With strict off, parseArgs accepts misspelled options, gives `true` to a string option
+ * with no value and a string to "--flag=value". A typo must not change the result.
+ */
+function rejectUnknown(values: Record<string, OptionValue>, known: Record<string, { type: 'string' | 'boolean'; default?: string }>): void {
+  // Object.hasOwn: "--toString" or "--constructor" is not an option either.
+  const unknown = Object.keys(values).find(name => !Object.hasOwn(known, name))
   if (unknown) throw new Error(`Unknown option ${unknown.length === 1 ? '-' : '--'}${unknown}. Run 'ultraprobe help' for usage.`)
+  for (const [name, value] of Object.entries(values)) {
+    const option = known[name]
+    // An option with a default (--output, --threshold) is checked by its own parser, which says what it expects.
+    if (option.type === 'string' && typeof value !== 'string' && option.default === undefined) {
+      throw new Error(`Option --${name} needs a value.`)
+    }
+    const { type } = option
+    if (type === 'boolean' && typeof value !== 'boolean') throw new Error(`Option --${name} does not take a value (got ${quote(value)}).`)
+  }
 }
 
 function parseFormat(value: OptionValue): OutputFormat {

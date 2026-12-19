@@ -40,7 +40,7 @@ src/
 1. **Zero runtime dependencies** — the core MUST work without any npm packages
 2. **<5ms for local scans** — defense + PII scanning must be instant
 3. **Regex-first** — deterministic checks before any LLM analysis
-4. **Node.js 18+ built-ins only** — use `util.parseArgs()`, `fetch()`, `node:test`
+4. **Node.js 18.11+ built-ins only** — use `util.parseArgs()`, `fetch()`, `node:test`
 
 ## Adding a New Defense Vector
 

@@ -5,7 +5,7 @@
 
 import type { FetchResult } from '../types.js'
 import { USER_AGENT } from '../version.js'
-import { getPublic } from './request.js'
+import { getPublic, REDIRECT_STATUSES } from './request.js'
 
 const MAX_REDIRECTS = 5
 
@@ -39,7 +39,7 @@ export async function fetchUrl(url: string, timeoutMs = 10_000): Promise<FetchRe
         },
         blocked: hop === 0 ? 'SSRF blocked' : 'SSRF blocked on redirect',
       })
-      if (res.status < 300 || res.status >= 400) {
+      if (!REDIRECT_STATUSES.has(res.status)) {
         current.hash = ''
         return { html: res.body, url: current.href, status: res.status }
       }

@@ -74,6 +74,11 @@ describe('Fetch — SSRF: IP literals', () => {
     'http://[::ffff:7f00:1]/',
     'http://[0:0:0:0:0:ffff:127.0.0.1]/',
     'http://[::ffff:a9fe:a9fe]/',
+    // IPv4-compatible, IPv4-translated and 6to4 forms, and mixed-radix IPv4
+    'http://[::7f00:1]/',
+    'http://[::ffff:0:127.0.0.1]/',
+    'http://[2002:7f00:1::1]/',
+    'http://0x7f.0.0.1/',
   ]) {
     it(`${url} → blocked before any request`, async () => {
       await assert.rejects(() => fetchUrl(url), /SSRF blocked/)
@@ -203,8 +208,37 @@ describe('Fetch — SSRF: the guard re-runs on every redirect', () => {
 
   it('a redirect with raw UTF-8 in its Location → the right URL', async () => {
     net.respond = redirectTo(Buffer.from('/關於').toString('latin1'))  // the bytes as a server sends them
-    const { url } = await fetchUrl('https://public.example/').catch(() => ({ url: net.reached[1] }))
+    const { url } = await fetchUrl('https://public.example/')
     assert.equal(url, 'https://public.example/' + encodeURIComponent('關於'))
+  })
+
+  for (const status of [300, 304]) {
+    it(`${status} without a Location → returned as the page, not an error`, async () => {
+      net.respond = (_url, _req, res) => res.writeHead(status).end(status === 304 ? undefined : '<html>choices</html>')
+      const res = await fetchUrl('https://public.example/')
+      assert.equal(res.status, status)
+      assert.equal(net.reached.length, 1)
+    })
+  }
+
+  it('305 Use Proxy → its Location is not followed', async () => {
+    net.respond = (_url, _req, res) => res.writeHead(305, { location: 'http://public6.example/proxy' }).end('')
+    const res = await fetchUrl('https://public.example/')
+    assert.equal(res.status, 305)
+    assert.deepEqual(net.reached, ['https://public.example/'])
+  })
+
+  it('a redirect with no Location → rejected', async () => {
+    net.respond = (_url, _req, res) => res.writeHead(302).end()
+    await assert.rejects(() => fetchUrl('https://public.example/'), /Redirect with no Location/)
+  })
+
+  it('a redirect to a blocked port or to credentials → blocked', async () => {
+    net.respond = redirectTo('http://public.example:25/')
+    await assert.rejects(() => fetchUrl('https://public.example/'), /Blocked port: 25/)
+    net.respond = redirectTo('http://user:pass@public6.example/')
+    await assert.rejects(() => fetchUrl('https://public.example/'), /credentials/)
+    assert.deepEqual(net.reached, ['https://public.example/', 'https://public.example/'])
   })
 
   it('redirect to a non-HTTP scheme → blocked', async () => {
@@ -247,7 +281,7 @@ describe('Fetch — HTTP client behaviour', () => {
   it('an empty compressed response and a UTF-8 BOM are handled', async () => {
     net.respond = (_url, _req, res) => res.writeHead(404, { 'content-encoding': 'gzip' }).end()
     assert.deepEqual(await fetchUrl('https://public.example/'), { html: '', url: 'https://public.example/', status: 404 })
-    net.respond = (_url, _req, res) => res.end('﻿hi')
+    net.respond = (_url, _req, res) => res.end('\uFEFFhi')
     assert.equal((await fetchUrl('https://public.example/')).html, 'hi')
   })
 
