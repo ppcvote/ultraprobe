@@ -1,6 +1,6 @@
 # ultraprobe
 
-**Static prompt-injection defense audit for system prompts and agent tool descriptions.** UltraProbe reads the text you are about to ship (a system prompt, or the descriptions of the tools an agent can call, such as MCP tools) and reports which of 25 defenses are missing: 12 vectors mapped to the OWASP LLM Top 10 and 13 mapped to the OWASP Agentic Top 10 (ASI01 to ASI09). It is a zero-dependency Node CLI and SDK that makes no model calls and needs no API key, so the same input always gives the same result and it runs offline in pre-commit or CI. It complements dynamic red-teaming tools such as [promptfoo](https://github.com/promptfoo/promptfoo), [garak](https://github.com/NVIDIA/garak) and [PyRIT](https://github.com/microsoft/PyRIT), which send attacks to a running model or app and score how it actually responds. UltraProbe does not attack anything: it checks the written defenses before deployment, and its patterns recognise defensive wording in both English and Traditional Chinese. See [Compare](#compare) for where each tool fits.
+**Static prompt-injection defense audit for system prompts and agent tool descriptions.** UltraProbe reads the text you are about to ship (a system prompt, or the descriptions of the tools an agent can call, such as MCP tools) and reports which of 25 defenses are missing: 12 vectors mapped to the OWASP LLM Top 10 and 13 mapped to the OWASP Agentic Top 10 (ASI01 to ASI09). It is a zero-dependency Node CLI and SDK. The CLI and the scanning functions make no model calls and need no API key, so the same input always gives the same result and prompt scans run offline in pre-commit or CI. The optional router is the exception: `routeRequest`, and the guard's `chat()` built on it, call the providers you configure. It complements dynamic red-teaming tools such as [promptfoo](https://github.com/promptfoo/promptfoo), [garak](https://github.com/NVIDIA/garak) and [PyRIT](https://github.com/microsoft/PyRIT), which send attacks to a running model or app and score how it actually responds. A prompt scan (`-p`, `-f` or `--stdin` without `--url`) makes no network requests at all: it checks the written defenses before deployment, and its patterns recognise defensive wording in both English and Traditional Chinese. The optional `--url` scan is the one CLI mode that goes online. It sends an ordinary GET request to the page you name (following up to 5 redirects) and checks the returned HTML locally, so only point it at sites you own or are allowed to test. See [Compare](#compare) for where each tool fits.
 
 [![npm](https://img.shields.io/npm/v/ultraprobe)](https://www.npmjs.com/package/ultraprobe)
 [![license](https://img.shields.io/npm/l/ultraprobe)](./LICENSE)
@@ -12,7 +12,7 @@
 [![bundle size](https://img.shields.io/bundlephobia/minzip/ultraprobe)](https://bundlephobia.com/package/ultraprobe)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)](#)
 
-> 中文說明：UltraProbe 是上線前的提示詞注入（prompt injection）防禦靜態稽核。它檢查系統提示詞與 AI 工具描述（例如 MCP 工具）有沒有寫進 25 項防禦，對應 OWASP LLM Top 10 與 OWASP Agentic Top 10（ASI01 到 ASI09）。不呼叫模型、不需要 API key，同一段文字永遠得到同樣結果，中英文的防禦寫法都認得。它不發動攻擊，也不掃 MCP 伺服器本身；動態紅隊測試請搭配 promptfoo、garak、PyRIT。完整中文比較：[ultralab.tw/probe/compare](https://ultralab.tw/probe/compare)
+> 中文說明：UltraProbe 是上線前的提示詞注入（prompt injection）防禦靜態稽核。它檢查系統提示詞與 AI 工具描述（例如 MCP 工具）有沒有寫進 25 項防禦，對應 OWASP LLM Top 10 與 OWASP Agentic Top 10（ASI01 到 ASI09）。掃描不呼叫模型、不需要 API key，同一段文字永遠得到同樣結果，中英文的防禦寫法都認得。另外附的 router 模組是例外，它會呼叫你設定的模型供應商。只用 `-p`、`-f`、`--stdin` 掃提示詞時不送出任何網路請求，也不掃 MCP 伺服器本身。加上 `--url` 才會連網，它對你指定的網址送一次一般的 GET 請求（轉址最多跟 5 次），抓回 HTML 在本機比對，請只掃你自己的網站或你有權測試的網站。動態紅隊測試請搭配 promptfoo、garak、PyRIT。完整中文比較：[ultralab.tw/probe/compare](https://ultralab.tw/probe/compare)
 
 ---
 
@@ -302,6 +302,8 @@ Each vector carries an OWASP mapping, a severity, and a scoring weight — a mis
 
 ## URL Scanning
 
+`ultraprobe scan --url` is the only CLI mode that sends network traffic. It makes one ordinary GET request to the URL you give (with the `UltraProbe` User-Agent, following up to 5 redirects, 10 second timeout), then runs the SEO, AEO, AAO and chatbot checks on the returned HTML locally. It sends no test payloads and does not talk to any chatbot on the page. Only scan sites you own or are allowed to test.
+
 ### SEO (18 checks)
 
 Meta tags, title length, description, canonical, viewport, charset, H1 count, heading hierarchy, image alt text, Open Graph (title, description, image), Twitter card, HTTPS, indexability, language attribute, JSON-LD, Schema.org types.
@@ -419,12 +421,12 @@ These tools test different layers, so the useful question is not "which one" but
 
 What UltraProbe adds to that stack:
 
-- **A deterministic gate that fits in pre-commit.** No network, no tokens, no flakiness, SARIF output for GitHub Code Scanning.
+- **A deterministic gate that fits in pre-commit.** Prompt scans use no network and no tokens, never flake, and write SARIF output for GitHub Code Scanning.
 - **25 vectors with OWASP mappings**, including 13 agent-era vectors (tool semantics, memory provenance, cross-agent trust, human approval gates and more). ASI10 is out of scope.
 - **Chinese-language coverage.** Defensive wording written in Traditional Chinese counts, which matters if your prompts are not in English.
 - **Tool descriptions as a first-class input**, see [Auditing agent tool descriptions](#auditing-agent-tool-descriptions-mcp).
 
-What it does not do: it does not send attacks, so it cannot tell you whether a model actually resists them; it does not scan MCP server code, configuration or network exposure; and pattern matching can miss unusually phrased defenses. A typical pipeline is UltraProbe on every commit, promptfoo, garak or PyRIT against staging, an MCP scanner for each server you connect, and runtime guardrails in production.
+What it does not do: in every mode, it does not send attacks, so it cannot tell you whether a model actually resists them; it does not scan MCP server code, configuration or network exposure; and pattern matching can miss unusually phrased defenses. A typical pipeline is UltraProbe on every commit, promptfoo, garak or PyRIT against staging, an MCP scanner for each server you connect, and runtime guardrails in production.
 
 A longer write-up in Traditional Chinese, covering the same tools plus mcpscan.ai and knostic MCP-Scanner: [ultralab.tw/probe/compare](https://ultralab.tw/probe/compare) (English: [ultralab.tw/en/probe/compare](https://ultralab.tw/en/probe/compare)).
 
