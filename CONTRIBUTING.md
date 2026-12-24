@@ -26,8 +26,8 @@ src/
 │   ├── request.ts  # One GET that can only reach public addresses
 │   ├── ssrf.ts     # Blocked hosts and address ranges
 │   ├── seo.ts      # SEO scanner (18 checks)
-│   ├── aeo.ts      # AEO scanner (22 checks)
-│   ├── aao.ts      # AAO scanner (25 checks)
+│   ├── aeo.ts      # AEO scanner (19 checks)
+│   ├── aao.ts      # AAO scanner (22 checks)
 │   └── chatbot.ts  # Chatbot widget detection (24 platforms)
 ├── router/         # Multi-provider AI routing
 ├── output/         # Formatters (table, JSON, SARIF)

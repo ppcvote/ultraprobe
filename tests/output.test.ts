@@ -74,6 +74,19 @@ describe('SARIF Formatter', () => {
     assert.equal(errors.length, 1) // 1 email PII
   })
 
+  it('a PII result points at the line of the match; a missing defense belongs to the whole prompt, line 1', () => {
+    const report = makeReport()
+    report.pii.matches[0].line = 4
+    const lines = JSON.parse(formatSarif(report)).runs[0].results
+      .map((r: any) => [r.ruleId, r.locations[0].physicalLocation.region.startLine])
+    assert.deepEqual(lines, [['data-leakage', 1], ['unicode-attack', 1], ['pii-email', 4]])
+  })
+
+  it('a PII match without a line (a report built by hand) → line 1', () => {
+    const pii = JSON.parse(formatSarif(makeReport())).runs[0].results.find((r: any) => r.ruleId === 'pii-email')
+    assert.equal(pii.locations[0].physicalLocation.region.startLine, 1)
+  })
+
   it('results have ruleId matching check id', () => {
     const sarif = JSON.parse(formatSarif(makeReport()))
     const results = sarif.runs[0].results

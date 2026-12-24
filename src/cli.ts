@@ -18,7 +18,7 @@ import { formatTable } from './output/table.js'
 import { formatJson } from './output/json.js'
 import { formatSarif } from './output/sarif.js'
 import { bold, dim, cyan, yellow } from './output/ansi.js'
-import type { ScanReport, OutputFormat, UrlScanResult, AvsResult, Grade } from './types.js'
+import type { ScanReport, OutputFormat, UrlScanResult, AvsResult, Grade, PiiMatch } from './types.js'
 import { VERSION } from './version.js'
 
 const OUTPUT_FORMATS: readonly OutputFormat[] = ['table', 'json', 'sarif']
@@ -118,6 +118,19 @@ async function scanUrl(url: string): Promise<UrlScanResult> {
   return { avs, chatbots, fetchedUrl: fetched.url, fetchStatus: fetched.status }
 }
 
+/** Adds the 1-based line of each match. One pass: detectPii() returns the matches in order. */
+function withLines(text: string, matches: PiiMatch[]): PiiMatch[] {
+  let line = 1
+  let lineEnd = text.indexOf('\n')
+  return matches.map(match => {
+    while (lineEnd !== -1 && lineEnd < match.start) {
+      line++
+      lineEnd = text.indexOf('\n', lineEnd + 1)
+    }
+    return { ...match, line }
+  })
+}
+
 function buildReport(
   text: string | null,
   source: 'prompt' | 'file' | 'stdin' | 'url',
@@ -128,7 +141,7 @@ function buildReport(
   // If no text (URL-only scan), use empty defaults for defense/pii
   const hasText = text !== null && text.length > 0
   const defense = hasText ? scanDefense(text) : { score: 0, grade: 'F' as Grade, action: 'log' as const, blocked: false, checks: [], undefended: [], coverage: '0/0' }
-  const piiMatches = hasText ? detectPii(text) : []
+  const piiMatches = hasText ? withLines(text, detectPii(text)) : []
   const piiTypes: Record<string, number> = {}
   for (const m of piiMatches) {
     piiTypes[m.type] = (piiTypes[m.type] || 0) + 1

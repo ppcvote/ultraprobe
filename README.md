@@ -308,11 +308,11 @@ Each vector carries an OWASP mapping, a severity, and a scoring weight — a mis
 
 Meta tags, title length, description, canonical, viewport, charset, H1 count, heading hierarchy, image alt text, Open Graph (title, description, image), Twitter card, HTTPS, indexability, language attribute, JSON-LD, Schema.org types.
 
-### AEO (22 checks)
+### AEO (19 checks)
 
 FAQ/HowTo/Q&A schema, question-style headings, structured lists, concise paragraphs, definition patterns, BreadcrumbList, content type schema, Organization schema, heading density, content length, direct answer patterns, author information, publication date, AI crawler access, AI bot meta tags, llms.txt, semantic HTML5.
 
-### AAO (24 checks)
+### AAO (22 checks)
 
 OpenAPI/Swagger, GraphQL, API links, Product/Service structured data, pricing, data tables, microdata, action forms, purchase actions, contact methods, llms.txt, AI plugin manifest, MCP support, RSS feed, semantic HTML5, ARIA labels, clean URLs, language declaration, auth links, OAuth/SSO, API key docs, free access.
 

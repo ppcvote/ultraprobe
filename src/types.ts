@@ -28,6 +28,8 @@ export interface PiiMatch {
   end: number
   replacement: string
   confidence: number
+  /** 1-based line of `start` in the scanned text. Set in CLI reports; SARIF output uses it as the start line. */
+  line?: number
 }
 
 export interface PiiConfig {

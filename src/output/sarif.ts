@@ -102,7 +102,7 @@ export function formatSarif(report: ScanReport): string {
         locations: [{
           physicalLocation: {
             artifactLocation: location,
-            region: { startLine: 1 },
+            region: { startLine: 1 },  // the defense is missing from the whole text
           },
         }],
       })
@@ -129,7 +129,7 @@ export function formatSarif(report: ScanReport): string {
       locations: [{
         physicalLocation: {
           artifactLocation: location,
-          region: { startLine: 1 },
+          region: { startLine: match.line ?? 1 },
         },
       }],
     })

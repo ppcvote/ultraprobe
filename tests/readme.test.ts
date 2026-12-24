@@ -122,6 +122,20 @@ describe('README API reference matches the exported signatures', () => {
   })
 })
 
+describe('README and CONTRIBUTING: the number of web checks', () => {
+  it('matches what the scanners report', async () => {
+    const lib = await import(INDEX)
+    const contributing = readFileSync(new URL('../CONTRIBUTING.md', import.meta.url), 'utf-8')
+    // The JSON-LD validity check only runs on a page that has JSON-LD.
+    const html = '<html><head><script type="application/ld+json">{"@type":"FAQPage"}</script></head><body><p>x</p></body></html>'
+    for (const [name, scan] of [['SEO', lib.runSeoScan], ['AEO', lib.runAeoScan], ['AAO', lib.runAaoScan]]) {
+      const count = scan(html, 'https://example.com').categories.flatMap((c: any) => c.checks).length
+      assert.ok(README.includes(`### ${name} (${count} checks)`), `README: ${name} has ${count} checks`)
+      assert.ok(contributing.includes(`${name} scanner (${count} checks)`), `CONTRIBUTING: ${name} has ${count} checks`)
+    }
+  })
+})
+
 describe('README MCP section: the quoted defensive wording is recognised', () => {
   it('each example phrase counts as the defense it illustrates', async () => {
     const { scanDefense } = await import(INDEX)

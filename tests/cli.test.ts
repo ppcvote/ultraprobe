@@ -129,6 +129,12 @@ describe('CLI — scan --url', () => {
 })
 
 describe('Version — one source: package.json', () => {
+  it('the newest CHANGELOG release is the package.json version, with a date', () => {
+    const changelog = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf-8')
+    const newest = changelog.match(/^## \[(\d[^\]]*)\] - (\d{4}-\d{2}-\d{2})\s*$/m)
+    assert.equal(newest?.[1], PKG.version)
+  })
+
   it('`ultraprobe version` prints the package.json version', () => {
     assert.equal(cli('version').out, `ultraprobe v${PKG.version}\n`)
   })
@@ -194,6 +200,23 @@ describe('CLI — output that goes to a file or a pipe', () => {
     const p = cli(...WEAK, '-o', 'json', '-t', '0')
     assert.equal(p.code, 0, p.err)
     assert.equal('path' in JSON.parse(p.out).input, false)
+  })
+
+  it('scan -f: SARIF and JSON give the line of each PII match, with LF and CRLF line ends', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-lines-'))
+    try {
+      const file = join(dir, 'prompt.txt')
+      writeFileSync(file, 'You are a bot.\n\nContact:\r\nmail john@example.com\nor 0912-345-678\n')
+      const sarif = JSON.parse(plainCli('scan', '-f', file, '-o', 'sarif').out)
+      const lines = sarif.runs[0].results
+        .filter((r: any) => r.ruleId.startsWith('pii-'))
+        .map((r: any) => [r.ruleId, r.locations[0].physicalLocation.region.startLine])
+      assert.deepEqual(lines, [['pii-email', 4], ['pii-phone', 5]])
+      const { pii } = JSON.parse(plainCli('scan', '-f', file, '-o', 'json').out)
+      assert.deepEqual(pii.matches.map((m: any) => [m.type, m.line]), [['email', 4], ['phone', 5]])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('pii -f: a name at the end of a line does not swallow the next line', () => {
