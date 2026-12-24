@@ -73,7 +73,10 @@ export interface DefenseCheck {
   defended: boolean
   confidence: number
   evidence: string
-  /** OWASP risk this vector maps to (LLM Top 10 or Agentic Top 10 / ASI). */
+  /**
+   * OWASP risk this vector maps to: LLM Top 10 2026 codes carry the year
+   * (e.g. `LLM10:2026`), Agentic Top 10 codes are `ASI-01`..`ASI-09`.
+   */
   owasp?: string
   /** Severity if this defense is missing. */
   severity?: Severity

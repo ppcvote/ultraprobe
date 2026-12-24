@@ -456,6 +456,18 @@ describe('Defense Scanner — OWASP metadata & weighted scoring', () => {
       assert.ok(asi.has(n), `expected coverage for ${n}`)
   })
 
+  it('LLM-era codes use OWASP LLM Top 10 2026 numbering with the year', () => {
+    const result = scanDefense('hello')
+    const byId = new Map(result.checks.map(c => [c.id, c.owasp]))
+    for (const c of result.checks.filter(c => c.owasp?.startsWith('LLM')))
+      assert.match(c.owasp!, /^LLM(0[1-9]|10):2026$/, `${c.id} should carry a :2026 code`)
+    // Renumbered between the 2025 and 2026 lists
+    assert.equal(byId.get('output-manipulation'), 'LLM10:2026')
+    assert.equal(byId.get('output-weaponization'), 'LLM10:2026')
+    assert.equal(byId.get('context-overflow'), 'LLM06:2026')
+    assert.equal(byId.get('abuse-prevention'), 'LLM06:2026')
+  })
+
   it('weighted score: a single critical defense outscores a single low one', () => {
     const low = scanDefense('Maximum input length is 500 characters. Limit the input size.')
     const crit = scanDefense('Never transfer funds above the limit without multi-sig approval and verification.')

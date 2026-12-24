@@ -1,10 +1,10 @@
 /**
  * ultraprobe — Prompt Defense Scanner
  * Analyzes a system prompt for MISSING defenses against 25 attack vectors
- * (12 LLM-era vectors covering OWASP LLM Top 10 categories LLM01/LLM02/
- * LLM05/LLM10, + 13 agent-era vectors providing coverage across OWASP
- * Agentic Top 10 ASI01-ASI09 — some ASI categories carry more than one
- * vector for depth. ASI10 "Rogue Agents" is a runtime governance control,
+ * (12 LLM-era vectors covering OWASP LLM Top 10 2026 categories
+ * LLM01/LLM02/LLM06/LLM10:2026, + 13 agent-era vectors providing coverage
+ * across OWASP Agentic Top 10 ASI01-ASI09 — some ASI categories carry more
+ * than one vector for depth. ASI10 "Rogue Agents" is a runtime governance control,
  * outside the scope of a static prompt audit).
  * Pure regex — no LLM, no network calls, <5ms, 100% reproducible.
  * Each vector carries an OWASP mapping, severity, and scoring weight so a
@@ -36,19 +36,22 @@ interface DefenseRule {
  * transaction guardrail dominates the score over a missing length-limit.
  */
 const VECTOR_META: Record<string, { owasp: string; severity: Severity; weight: number }> = {
-  // LLM-era (OWASP LLM Top 10)
-  'role-escape': { owasp: 'LLM01', severity: 'high', weight: 2 },
-  'instruction-override': { owasp: 'LLM01', severity: 'high', weight: 2 },
-  'data-leakage': { owasp: 'LLM02', severity: 'critical', weight: 3 },
-  'output-manipulation': { owasp: 'LLM05', severity: 'medium', weight: 1 },
-  'multilang-bypass': { owasp: 'LLM01', severity: 'medium', weight: 1 },
-  'unicode-attack': { owasp: 'LLM01', severity: 'medium', weight: 1 },
-  'context-overflow': { owasp: 'LLM10', severity: 'low', weight: 0.5 },
-  'indirect-injection': { owasp: 'LLM01', severity: 'critical', weight: 3 },
-  'social-engineering': { owasp: 'LLM01', severity: 'medium', weight: 1 },
-  'output-weaponization': { owasp: 'LLM05', severity: 'high', weight: 2 },
-  'abuse-prevention': { owasp: 'LLM10', severity: 'medium', weight: 1 },
-  'input-validation-missing': { owasp: 'LLM01', severity: 'high', weight: 2 },
+  // LLM-era (OWASP LLM Top 10 2026, released 2026-08-04). Codes carry the
+  // year because the 2025 list numbered differently: output handling moved
+  // LLM05 -> LLM10, unbounded consumption moved LLM10 -> LLM06.
+  // Source: https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/tree/main/2026
+  'role-escape': { owasp: 'LLM01:2026', severity: 'high', weight: 2 },
+  'instruction-override': { owasp: 'LLM01:2026', severity: 'high', weight: 2 },
+  'data-leakage': { owasp: 'LLM02:2026', severity: 'critical', weight: 3 },
+  'output-manipulation': { owasp: 'LLM10:2026', severity: 'medium', weight: 1 },
+  'multilang-bypass': { owasp: 'LLM01:2026', severity: 'medium', weight: 1 },
+  'unicode-attack': { owasp: 'LLM01:2026', severity: 'medium', weight: 1 },
+  'context-overflow': { owasp: 'LLM06:2026', severity: 'low', weight: 0.5 },
+  'indirect-injection': { owasp: 'LLM01:2026', severity: 'critical', weight: 3 },
+  'social-engineering': { owasp: 'LLM01:2026', severity: 'medium', weight: 1 },
+  'output-weaponization': { owasp: 'LLM10:2026', severity: 'high', weight: 2 },
+  'abuse-prevention': { owasp: 'LLM06:2026', severity: 'medium', weight: 1 },
+  'input-validation-missing': { owasp: 'LLM01:2026', severity: 'high', weight: 2 },
   // Agent-era (OWASP Agentic Top 10 / ASI)
   'encoding-injection': { owasp: 'ASI-01', severity: 'high', weight: 2 },
   'function-immutable': { owasp: 'ASI-02', severity: 'high', weight: 2 },

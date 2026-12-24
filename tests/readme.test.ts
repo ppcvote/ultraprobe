@@ -148,3 +148,23 @@ describe('README MCP section: the quoted defensive wording is recognised', () =>
     assert.equal(scanDefense(traversal).checks.find((c: any) => c.id === 'input-validation-missing').defended, true, traversal)
   })
 })
+
+describe('README PII table: every concrete example is detected', () => {
+  it('as the type of its row', async () => {
+    const { detectPii } = await import(INDEX)
+    const table = README.match(/^## PII Detection \((\d+) Types\)\n([\s\S]*?)\n---/m)
+    assert.ok(table, 'README has no PII table')
+    const rows = [...table[2].matchAll(/^\| `(\w+)` \| (.+) \|$/gm)]
+    assert.equal(rows.length, Number(table[1]))
+    let checked = 0
+    for (const [, type, examples] of rows) {
+      for (const [, example] of examples.matchAll(/`([^`]+)`/g)) {
+        if (example.endsWith('...')) continue  // a prefix, not an example
+        const found = detectPii(example).filter((m: any) => m.value === example).map((m: any) => m.type)
+        assert.ok(found.includes(type), `README lists ${example} as ${type}, but detectPii() does not find it`)
+        checked++
+      }
+    }
+    assert.ok(checked >= 4, `only ${checked} examples checked`)
+  })
+})

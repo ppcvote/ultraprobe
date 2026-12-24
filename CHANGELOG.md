@@ -26,6 +26,7 @@ Versions up to and including 2.1.2 are affected by the first three issues below.
 - **`fetchUrl` needs Node.js** and no longer uses the global `fetch()`, so a patched `fetch`, a global undici dispatcher or `NODE_USE_ENV_PROXY` does not affect it. The rest of the SDK still has no Node.js imports and can be bundled for browsers and edge runtimes.
 - **Hostnames that resolve to internal addresses are refused**, including company intranets and Tailscale (`100.64.0.0/10`). There is no option to allow them.
 - **The User-Agent of URL scans** is now `UltraProbe/<package version> (https://ultralab.tw/probe)` instead of `UltraProbe/2.0 (https://ultralab.tw/probe)`. Update allowlists that match the exact string.
+- **TypeScript: `ChatRequest.messages` is now `ChatInputMessage[]`** (was `ChatMessage[]`), so `content` can be a string, an array of content parts, or `null`. This affects TypeScript code that reads messages back out of a `ChatRequest`: `request.messages.map(m => m.content.length)` now fails to compile with `TS18047` under `strict`, and assigning `request.messages` to a `ChatMessage[]` fails too. Check the type first, for example `typeof m.content === 'string' ? m.content : ''`, and handle array content if your requests use it. Code that only builds a `ChatRequest` from `ChatMessage[]` still compiles, and plain JavaScript that sends string content is not affected.
 - **`routeRequest()` refuses `stream: true`** before sending anything. The request used to be sent and billed, then fail to parse.
 
 ### Changed (may change scores and CI results)
@@ -68,6 +69,7 @@ Every item below can change the score of a prompt you already scan, whether it p
 - README: the exit codes of `ultraprobe pii` (0 no PII, 1 PII found, 2 error), also in `ultraprobe help`.
 - README: the two example phrases in the MCP section are ones the scanner actually credits; a test keeps them in sync.
 - README: the number of AEO checks is 19 and of AAO checks 22, as in 2.1.2. The README said 22 and 24. No check was removed.
+- README: the PII table no longer lists formats that `detectPii()` does not find, in this version or in 2.1.2: `+886-2-1234-5678`, US Social Security numbers, IPv6 addresses, Bearer tokens and `01/15/1990`. It also says that street addresses are matched in Taiwan formats only, and AMEX numbers only without spaces. Detection has not changed. If you relied on any of these, add your own pattern with the `custom` option.
 
 ## [2.1.0] - 2026-05-08
 

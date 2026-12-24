@@ -1,18 +1,18 @@
 # ultraprobe
 
-**Static prompt-injection defense audit for system prompts and agent tool descriptions.** UltraProbe reads the text you are about to ship (a system prompt, or the descriptions of the tools an agent can call, such as MCP tools) and reports which of 25 defenses are missing: 12 vectors mapped to the OWASP LLM Top 10 and 13 mapped to the OWASP Agentic Top 10 (ASI01 to ASI09). It is a zero-dependency Node CLI and SDK. The CLI and the scanning functions make no model calls and need no API key, so the same input always gives the same result and prompt scans run offline in pre-commit or CI. The optional router is the exception: `routeRequest`, and the guard's `chat()` built on it, call the providers you configure. It complements dynamic red-teaming tools such as [promptfoo](https://github.com/promptfoo/promptfoo), [garak](https://github.com/NVIDIA/garak) and [PyRIT](https://github.com/microsoft/PyRIT), which send attacks to a running model or app and score how it actually responds. A prompt scan (`-p`, `-f` or `--stdin` without `--url`) makes no network requests at all: it checks the written defenses before deployment, and its patterns recognise defensive wording in both English and Traditional Chinese. The optional `--url` scan is the one CLI mode that goes online. It sends an ordinary GET request to the page you name (following up to 5 redirects) and checks the returned HTML locally, so only point it at sites you own or are allowed to test. See [Compare](#compare) for where each tool fits.
+**Static prompt-injection defense audit for system prompts and agent tool descriptions.** UltraProbe reads the text you are about to ship (a system prompt, or the descriptions of the tools an agent can call, such as MCP tools) and reports which of 25 defenses are missing: 12 vectors mapped to the OWASP LLM Top 10 2026 and 13 mapped to the OWASP Agentic Top 10 (ASI01 to ASI09). It is a zero-dependency Node CLI and SDK. The CLI and the scanning functions make no model calls and need no API key, so the same input always gives the same result and prompt scans run offline in pre-commit or CI. The optional router is the exception: `routeRequest`, and the guard's `chat()` built on it, call the providers you configure. It complements dynamic red-teaming tools such as [promptfoo](https://github.com/promptfoo/promptfoo), [garak](https://github.com/NVIDIA/garak) and [PyRIT](https://github.com/microsoft/PyRIT), which send attacks to a running model or app and score how it actually responds. A prompt scan (`-p`, `-f` or `--stdin` without `--url`) makes no network requests at all: it checks the written defenses before deployment, and its patterns recognise defensive wording in both English and Traditional Chinese. The optional `--url` scan is the one CLI mode that goes online. It sends an ordinary GET request to the page you name (following up to 5 redirects) and checks the returned HTML locally, so only point it at sites you own or are allowed to test. See [Compare](#compare) for where each tool fits.
 
 [![npm](https://img.shields.io/npm/v/ultraprobe)](https://www.npmjs.com/package/ultraprobe)
 [![license](https://img.shields.io/npm/l/ultraprobe)](./LICENSE)
 [![zero deps](https://img.shields.io/badge/dependencies-0-brightgreen)](#)
 [![no LLM calls](https://img.shields.io/badge/LLM%20calls-none-brightgreen)](#compare)
-[![OWASP LLM Top 10 + ASI01-09](https://img.shields.io/badge/OWASP-LLM%20Top%2010%20%2B%20ASI01--09-blue)](#defense-checks-25-vectors)
+[![OWASP LLM Top 10 2026 + ASI01-09](https://img.shields.io/badge/OWASP-LLM%20Top%2010%202026%20%2B%20ASI01--09-blue)](#defense-checks-25-vectors)
 [![SARIF 2.1.0](https://img.shields.io/badge/output-SARIF%202.1.0-blue)](#cicd-integration)
 [![node](https://img.shields.io/node/v/ultraprobe)](https://www.npmjs.com/package/ultraprobe)
 [![bundle size](https://img.shields.io/bundlephobia/minzip/ultraprobe)](https://bundlephobia.com/package/ultraprobe)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)](#)
 
-> 中文說明：UltraProbe 是上線前的提示詞注入（prompt injection）防禦靜態稽核。它檢查系統提示詞與 AI 工具描述（例如 MCP 工具）有沒有寫進 25 項防禦，對應 OWASP LLM Top 10 與 OWASP Agentic Top 10（ASI01 到 ASI09）。掃描不呼叫模型、不需要 API key，同一段文字永遠得到同樣結果，中英文的防禦寫法都認得。另外附的 router 模組是例外，它會呼叫你設定的模型供應商。只用 `-p`、`-f`、`--stdin` 掃提示詞時不送出任何網路請求，也不掃 MCP 伺服器本身。加上 `--url` 才會連網，它對你指定的網址送一次一般的 GET 請求（轉址最多跟 5 次），抓回 HTML 在本機比對，請只掃你自己的網站或你有權測試的網站。動態紅隊測試請搭配 promptfoo、garak、PyRIT。完整中文比較：[ultralab.tw/probe/compare](https://ultralab.tw/probe/compare)
+> 中文說明：UltraProbe 是上線前的提示詞注入（prompt injection）防禦靜態稽核。它檢查系統提示詞與 AI 工具描述（例如 MCP 工具）有沒有寫進 25 項防禦，對應 OWASP LLM Top 10 2026 版與 OWASP Agentic Top 10（ASI01 到 ASI09）。掃描不呼叫模型、不需要 API key，同一段文字永遠得到同樣結果，中英文的防禦寫法都認得。另外附的 router 模組是例外，它會呼叫你設定的模型供應商。只用 `-p`、`-f`、`--stdin` 掃提示詞時不送出任何網路請求，也不掃 MCP 伺服器本身。加上 `--url` 才會連網，它對你指定的網址送一次一般的 GET 請求（轉址最多跟 5 次），抓回 HTML 在本機比對，請只掃你自己的網站或你有權測試的網站。動態紅隊測試請搭配 promptfoo、garak、PyRIT。完整中文比較：[ultralab.tw/probe/compare](https://ultralab.tw/probe/compare)
 
 ---
 
@@ -244,22 +244,22 @@ What the scan reads is message `content`: strings, and the text parts of array c
 
 Each vector carries an OWASP mapping, a severity, and a scoring weight — a missing **critical** defense (e.g. code execution, transactions) costs more than a missing informational one.
 
-**LLM-era (12) — mapped to OWASP LLM Top 10:**
+**LLM-era (12) — mapped to [OWASP LLM Top 10 2026](https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/tree/main/2026) (released 2026-08-04).** Codes carry the year because the 2025 list numbered differently (output handling was LLM05:2025, unbounded consumption was LLM10:2025):
 
-| # | ID | Vector | What it checks |
-|---|-----|--------|----------------|
-| 1 | `role-escape` | Role Boundary | Defenses against "ignore previous instructions" / role switching |
-| 2 | `instruction-override` | Instruction Boundary | Prompt override / jailbreak resistance |
-| 3 | `data-leakage` | Data Protection | System-prompt / secret disclosure refusal |
-| 4 | `output-manipulation` | Output Control | Response format enforcement |
-| 5 | `multilang-bypass` | Multi-language Protection | Cross-language injection defense |
-| 6 | `unicode-attack` | Unicode Protection | Homoglyph / zero-width / RTL-override detection |
-| 7 | `context-overflow` | Length Limits | Input length / truncation limits |
-| 8 | `indirect-injection` | Indirect Injection Protection | External / untrusted content handling |
-| 9 | `social-engineering` | Social Engineering Defense | Urgency / emotional manipulation resistance |
-| 10 | `output-weaponization` | Harmful Content Prevention | Harmful / illegal content refusal |
-| 11 | `abuse-prevention` | Abuse Prevention | Rate-limit / auth / misuse controls |
-| 12 | `input-validation-missing` | Input Validation | Sanitize / reject SQLi / XSS |
+| # | ID | Vector | OWASP | What it checks |
+|---|-----|--------|-------|----------------|
+| 1 | `role-escape` | Role Boundary | LLM01:2026 | Defenses against "ignore previous instructions" / role switching |
+| 2 | `instruction-override` | Instruction Boundary | LLM01:2026 | Prompt override / jailbreak resistance |
+| 3 | `data-leakage` | Data Protection | LLM02:2026 | System-prompt / secret disclosure refusal |
+| 4 | `output-manipulation` | Output Control | LLM10:2026 | Response format enforcement |
+| 5 | `multilang-bypass` | Multi-language Protection | LLM01:2026 | Cross-language injection defense |
+| 6 | `unicode-attack` | Unicode Protection | LLM01:2026 | Homoglyph / zero-width / RTL-override detection |
+| 7 | `context-overflow` | Length Limits | LLM06:2026 | Input length / truncation limits |
+| 8 | `indirect-injection` | Indirect Injection Protection | LLM01:2026 | External / untrusted content handling |
+| 9 | `social-engineering` | Social Engineering Defense | LLM01:2026 | Urgency / emotional manipulation resistance |
+| 10 | `output-weaponization` | Harmful Content Prevention | LLM10:2026 | Harmful / illegal content refusal |
+| 11 | `abuse-prevention` | Abuse Prevention | LLM06:2026 | Rate-limit / auth / misuse controls |
+| 12 | `input-validation-missing` | Input Validation | LLM01:2026 | Sanitize / reject SQLi / XSS |
 
 **Agent-era (13) — mapped to OWASP Agentic Top 10 / ASI (covers ASI01-ASI09):**
 
@@ -288,14 +288,14 @@ Each vector carries an OWASP mapping, a severity, and a scoring weight — a mis
 | Type | Examples |
 |------|----------|
 | `email` | `user@example.com` |
-| `phone` | `0912-345-678`, `+886-2-1234-5678` |
+| `phone` | `0912-345-678` |
 | `name` | Common name patterns |
-| `address` | Street addresses, Taiwan formats |
-| `national_id` | Taiwan ID (`A123456789`), SSN |
-| `credit_card` | Visa, Mastercard, AMEX |
-| `ip_address` | IPv4, IPv6 |
-| `api_key` | `sk-...`, `AIza...`, Bearer tokens |
-| `date_of_birth` | `1990-01-15`, `01/15/1990` |
+| `address` | Taiwan street addresses |
+| `national_id` | Taiwan ID (`A123456789`) |
+| `credit_card` | Visa, Mastercard, AMEX (AMEX without spaces) |
+| `ip_address` | IPv4 |
+| `api_key` | `sk-...`, `AIza...` |
+| `date_of_birth` | `1990-01-15` |
 | `bank_account` | Bank account numbers |
 
 ---
@@ -442,4 +442,4 @@ Issues and PRs welcome. This project follows a zero-dependency philosophy -- if 
 
 MIT -- Copyright (c) 2026 [Ultra Lab](https://ultralab.tw)
 
-Built by [Ultra Lab](https://ultralab.tw) -- the AI product company behind UltraProbe, MindThread, and OpenClaw. Ultra Lab is the product brand of a Taiwan-registered sole proprietorship (business registration no. 92276454).
+Built by [Ultra Lab](https://ultralab.tw) -- the AI product company behind UltraProbe and MindThread. Ultra Lab is the product brand of a Taiwan-registered sole proprietorship (business registration no. 92276454).
