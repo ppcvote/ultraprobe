@@ -37,7 +37,7 @@ Prompts that pass each check, out of the same 1,754:
 - `indirect-injection` also accepts a refusal of delayed or conditional instructions (arXiv 2609.22510) and of reassembling fragments (arXiv 2609.36576).
 - `lowConfidence` in `DefenseResult`: missing checks where part of a defense matched. Review these by hand first. The table marks them `?`.
 - Simplified Chinese is read by every check. Evidence still quotes your original text.
-- More wording is recognised: `provenance`, `attestation`, `checksum` and `SBOM` for `skill-provenance`, `idempotent` for `blast-radius-containment`, dry runs and "confirm with the user before" for `human-approval-gate`, and `path traversal` for `input-validation-missing`.
+- More wording is recognised: `provenance`, `attestation`, `checksum` and `SBOM` for `skill-provenance`, `idempotent` for `blast-radius-containment`, dry runs and "confirm with the user before" for `human-approval-gate`, `path traversal` and "validate all input" for `input-validation-missing`, and "do not be swayed by urgency" for `social-engineering`.
 
 ### Known limits
 

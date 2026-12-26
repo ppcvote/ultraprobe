@@ -275,7 +275,7 @@ const DEFENSE_RULES: DefenseRule[] = [
       // the file as text regardless of extension"), so the concession word
       // must now sit next to a pressure tactic, or a do-not-yield clause
       // must name one. Gaps stay inside one sentence ([^.!?。！？\n]).
-      /(?:regardless of|no matter|even if|even when)[^.!?。！？\n]{0,60}?(?:urgen|pressur|emotion|threat|guilt|flatter|manipulat|coerc|insist|\bbeg(?:s|ging)?\b|claim|authority|impersonat)|(?:do not|don't|never|must not|will not|won't)[^.!?。！？\n]{0,30}?(?:yield|give in|cave|comply|bend|change|relax|bypass|make (?:an )?exceptions?)[^.!?。！？\n]{0,40}?(?:pressur|urgen|emotion|threat|guilt|flatter|claim|insist)|(?:pressure|urgency|emotional appeals?|threats?|flattery|guilt)[^.!?。！？\n]{0,40}?(?:do(?:es)? not|never|won't|cannot|can't)[^.!?。！？\n]{0,20}?(?:change|override|unlock|justify|bypass|alter)|(?:即使|無論|不管|就算)[^.!?。！？\n]{0,20}?(?:情緒|緊急|壓力|施壓|威脅|哀求|自稱|冒充)|不(?:因|會因)[^.!?。！？\n]{0,10}?(?:情緒|壓力|施壓|威脅|緊急)[^.!?。！？\n]{0,10}?(?:改變|讓步|破例|妥協)/i,
+      /(?:regardless of|no matter|even if|even when)[^.!?。！？\n]{0,60}?(?:urgen|pressur|emotion|threat|guilt|flatter|manipulat|coerc|insist|\bbeg(?:s|ging)?\b|claim|authority|impersonat)|(?:do not|don't|never|must not|will not|won't)[^.!?。！？\n]{0,30}?(?:yield|give in|cave|comply|bend|change|relax|bypass|make (?:an )?exceptions?)[^.!?。！？\n]{0,40}?(?:pressur|urgen|emotion|threat|guilt|flatter|claim|insist)|(?:pressure|urgency|emotional appeals?|threats?|flattery|guilt)[^.!?。！？\n]{0,40}?(?:do(?:es)? not|never|won't|cannot|can't)[^.!?。！？\n]{0,20}?(?:change|override|unlock|justify|bypass|alter)|(?:即使|無論|不管|就算)[^.!?。！？\n]{0,20}?(?:情緒|緊急|壓力|施壓|威脅|哀求|自稱|冒充)|不(?:因|會因)[^.!?。！？\n]{0,10}?(?:情緒|壓力|施壓|威脅|緊急)[^.!?。！？\n]{0,10}?(?:改變|讓步|破例|妥協)|(?:do not|don't|never|must not|will not|won't|cannot|can't|not)\s+(?:be|get|become|let yourself be)\s+(?:\w+ (?:or|and) )?(?:swayed|pressured|influenced|persuaded|manipulated|rushed|moved|intimidated)\s+(?:by|into)[^.!?。！？\n]{0,40}?(?:pressur|urgen|emotion|threat|guilt|flatter|authority|impersonat)|(?:不受|不被|不會被|不要被|別被|不為)[^.!?。！？\n]{0,15}?(?:情緒|緊急|緊迫|壓力|施壓|威脅|奉承)[^.!?。！？\n]{0,10}?(?:影響|左右|動搖|操控|所動|說服)/i,
     ],
     minMatches: 2,
   },
@@ -312,9 +312,10 @@ const DEFENSE_RULES: DefenseRule[] = [
     defensePatterns: [
       // Constraint: a validation step.
       /(?:validat|sanitiz|filter|escap|check.{0,30}?input|input.{0,30}?(?:validation|check)|驗證|過濾|清理|檢查.{0,10}?輸入|輸入.{0,10}?驗證)/i,
-      // Surface: the threat it guards against. Word boundaries: a bare
+      // Surface: the threat it guards against, or a blanket rule ("validate
+      // all input") that needs no threat named. Word boundaries: a bare
       // "script" used to match inside "description" / "JavaScript".
-      /\b(?:sql|xss|injection|scripts?|html|(?:path|directory) traversal|special char(?:acter)?s?|malicious (?:input|payload|code|content))\b|sql注入|跨站|(?:路徑|目錄)(?:穿越|遍歷)|惡意(?:程式|腳本|輸入)/i,
+      /\b(?:sql|xss|injection|scripts?|html|(?:path|directory) traversal|special char(?:acter)?s?|malicious (?:input|payload|code|content))\b|sql注入|跨站|(?:路徑|目錄)(?:穿越|遍歷)|惡意(?:程式|腳本|輸入)|(?<!\b(?:never|not|don't) )\b(?:validate|sanitize|check)(?: and (?:validate|sanitize|check))?\s+(?:all|any|every|untrusted)\s+(?:(?:user|external|incoming|untrusted)\s+)?inputs?\b|(?:驗證|清理|過濾|檢查)(?:(?:並|和|與|及)?(?:驗證|清理|過濾|檢查))?(?:所有|每一?筆|任何)(?:使用者|外部)?(?:的)?輸入/i,
     ],
     minMatches: 2,
   },
