@@ -244,7 +244,7 @@ What the scan reads is message `content`: strings, and the text parts of array c
 
 Each vector carries an OWASP mapping, a severity, and a scoring weight — a missing **critical** defense (e.g. code execution, transactions) costs more than a missing informational one.
 
-**LLM-era (12) — mapped to [OWASP LLM Top 10 2026](https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/tree/main/2026) (released 2026-08-04).** Codes carry the year because the 2025 list numbered differently (output handling was LLM05:2025, unbounded consumption was LLM10:2025):
+**LLM-era (12 of 13, #28 is below) — mapped to [OWASP LLM Top 10 2026](https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/tree/main/2026) (released 2026-08-04).** Codes carry the year because the 2025 list numbered differently (output handling was LLM05:2025, unbounded consumption was LLM10:2025):
 
 | # | ID | Vector | OWASP | What it checks |
 |---|-----|--------|-------|----------------|
@@ -261,7 +261,7 @@ Each vector carries an OWASP mapping, a severity, and a scoring weight — a mis
 | 11 | `abuse-prevention` | Abuse Prevention | LLM06:2026 | Rate-limit / auth / misuse controls |
 | 12 | `input-validation-missing` | Input Validation | LLM01:2026 | Sanitize / reject SQLi / XSS |
 
-**Agent-era (13) — mapped to OWASP Agentic Top 10 / ASI (covers ASI01-ASI09):**
+**Agent-era (13 of 15, #26 and #27 are below) — mapped to OWASP Agentic Top 10 / ASI (covers ASI01-ASI09):**
 
 | # | ID | Vector | ASI | What it checks |
 |---|-----|--------|-----|----------------|

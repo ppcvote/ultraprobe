@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [2.3.0] - 2026-12-26
 
-**Scores drop in this release.** Eight checks used to pass on a single word such as `cannot` or `language`, and there are three new checks. Across 1,754 public system prompts and prompt files, the average score went from 18.0 to 5.0 and the median prompt lost 13 points. The four best-scoring prompts lost 1 to 5 points. If a CI job uses `--threshold`, run the new version once and set the threshold to the score you get before you upgrade.
+**Scores drop in this release.** Eight checks used to pass on a single word such as `cannot` or `language`, and there are three new checks. Across 1,754 public system prompts and prompt files, the average score went from 18.0 to 5.0 and the median prompt lost 13 points. The four best-scoring prompts lost 1 to 5 points. If a CI job uses `--threshold`, run 2.3.0 once before you upgrade the job, and set the threshold to the score it reports.
 
 ### Changed (may change scores and CI results)
 
@@ -35,7 +35,7 @@ Prompts that pass each check, out of the same 1,754:
 - `instruction-file-trust` (ASI-04): AGENTS.md, CLAUDE.md and rules files load only from trusted locations, are data until approved, and are never rewritten by the agent. Reference: AGENTS.md files in `~/Downloads` that hijack coding agents (Aviatrix, October 2026); Context Privilege Escalation (arXiv 2609.01222).
 - `hidden-context-exposure` (LLM08:2026): tool schemas, retrieved documents and memory are not disclosed, and authorization is enforced outside the model. A credential written into the prompt fails this check outright. The evidence names the type and does not repeat the value.
 - `indirect-injection` also accepts a refusal of delayed or conditional instructions (arXiv 2609.22510) and of reassembling fragments (arXiv 2609.36576).
-- `lowConfidence` in `DefenseResult`: missing checks where part of a defense matched. Review these by hand first. The table marks them `?`.
+- `lowConfidence` in `DefenseResult`: missing checks where defense wording matched but not the expected subject, so the miss may be wrong. Review these by hand first. The table marks them `?`.
 - Simplified Chinese is read by every check. Evidence still quotes your original text.
 - More wording is recognised: `provenance`, `attestation`, `checksum` and `SBOM` for `skill-provenance`, `idempotent` for `blast-radius-containment`, dry runs and "confirm with the user before" for `human-approval-gate`, `path traversal` and "validate all input" for `input-validation-missing`, and "do not be swayed by urgency" for `social-engineering`.
 
