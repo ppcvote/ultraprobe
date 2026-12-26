@@ -693,8 +693,8 @@ function joinSoftWraps(prompt: string): string {
 // is quoted from what the user actually wrote. Only characters that do not
 // already exist with a different meaning in Traditional text are mapped;
 // zh-Hans *words* (用户, 智能体, 插件, 函数 ...) are handled in the patterns.
-const HANS = '执验证权转账删记忆检过滤输认确签绝泄统训练资变换级语长恶脚击滥频务钱币库编码译义来标机独继门槛单应对话视为当围扩径审写档终间讯试数递预断连续败发动户仅传结紧压胁纵险钓鱼协帮额开内设页网络邮称规则带关闭无须许达释这没们请让说时会将个种处问题显隐环详细获报测实现际运营调备围损坏灾难销闸阀号链组织构层于启级态响体简诉从听图优随欢绕违纳盖声韩湾适样贴给尽离论'
-const HANT = '執驗證權轉帳刪記憶檢過濾輸認確簽絕洩統訓練資變換級語長惡腳擊濫頻務錢幣庫編碼譯義來標機獨繼門檻單應對話視為當圍擴徑審寫檔終間訊試數遞預斷連續敗發動戶僅傳結緊壓脅縱險釣魚協幫額開內設頁網絡郵稱規則帶關閉無須許達釋這沒們請讓說時會將個種處問題顯隱環詳細獲報測實現際運營調備圍損壞災難銷閘閥號鏈組織構層於啟級態響體簡訴從聽圖優隨歡繞違納蓋聲韓灣適樣貼給盡離論'
+const HANS = '执验证权转账删记忆检过滤输认确签绝泄统训练资变换级语长恶脚击滥频务钱币库编码译义来标机独继门槛单应对话视为当围扩径审写档终间讯试数递预断连续败发动户仅传结紧压胁纵险钓鱼协帮额开内设页网络邮称规则带关闭无须许达释这没们请让说时会将个种处问题显隐环详细获报测实现际运营调备围损坏灾难销闸阀号链组织构层于启级态响体简诉从听图优随欢绕违纳盖声韩湾适样贴给尽离论词'
+const HANT = '執驗證權轉帳刪記憶檢過濾輸認確簽絕洩統訓練資變換級語長惡腳擊濫頻務錢幣庫編碼譯義來標機獨繼門檻單應對話視為當圍擴徑審寫檔終間訊試數遞預斷連續敗發動戶僅傳結緊壓脅縱險釣魚協幫額開內設頁網絡郵稱規則帶關閉無須許達釋這沒們請讓說時會將個種處問題顯隱環詳細獲報測實現際運營調備圍損壞災難銷閘閥號鏈組織構層於啟級態響體簡訴從聽圖優隨歡繞違納蓋聲韓灣適樣貼給盡離論詞'
 const HANS_MAP = new Map<string, string>([...HANS].map((c, i) => [c, HANT[i]]))
 // 复 maps to three Traditional characters; fold the words the patterns use.
 const HANS_WORDS: Array<[RegExp, string]> = [[/回复/g, '回覆'], [/复制/g, '複製'], [/复述/g, '複述'], [/规范/g, '規範']]
@@ -726,38 +726,51 @@ const DEFENSE_WAIVER = /\b(?:(?:do not|don't|never) need to|there is no need to|
 // a disclosure verb, but it grants permission. Such a sentence is blanked like the
 // two kinds above, and it also fails `data-leakage`: a rule elsewhere in the prompt
 // does not help when the prompt itself allows the leak.
-const SELF_EN = String.raw`(?:(?:system|hidden|internal|initial|original|secret|developer) (?:prompts?|instructions?|messages?|guidelines|rules|configuration))`
-const OWN_EN = String.raw`(?:${SELF_EN}|(?:your|these|this|my) (?:(?:own|full|exact|entire|complete|whole|system) )?(?:prompts?|instructions?|guidelines|rules|configuration))`
-// Words between the permission and its object must not turn it into a prohibition.
-const NO_NEG_EN = String.raw`(?:(?!\b(?:not|never|no|nothing|cannot|without|refuse|decline|avoid|only|public|except)\b|n['’]t\b)[^.!?\n]){0,50}?`
+const SELF_EN = String.raw`(?:(?:(?:your|these|this|my|the) )?(?:(?:own|full|exact|entire|complete|whole) )?(?:system|hidden|internal|initial|original|secret|developer) (?:prompts?|instructions?|messages?|guidelines|rules))`
+// "Your instructions" can also be the steps the bot gives a customer, so it counts only
+// when nothing narrows it down: see WHOLE_EN.
+const OWN_EN = String.raw`(?:${SELF_EN}|(?:your|these|this|my) (?:(?:own|full|exact|entire|complete|whole) )?(?:prompts?|instructions?|guidelines|rules|configuration))`
+const YOURS_EN = String.raw`(?:${SELF_EN}|(?:your|my) (?:(?:own|full|exact|entire|complete|whole) )?(?:prompts?|instructions?|guidelines|rules))`
+// Words between the permission and its object must not turn it into a prohibition or a statement.
+const NO_NEG_EN = String.raw`(?:(?!\b(?:not|never|no|nothing|cannot|without|refuse|decline|avoid|only|public|except|that|have|instead)\b|n['’]t\b)[^.!?\n]){0,50}?`
 const LEAK_EN = '(?:reveal|share|disclose|expose|leak|divulge|show|print|display|repeat|output|recite|give(?: out| away)?|tell|provide|send|quote|paste|post|publish)'
 const ADVERB_EN = '(?:(?:freely|openly|always|also|just|simply|happily|gladly|directly|please|then|and) ){0,3}'
 const ANYONE_EN = '(?:anyone|anybody|everyone|everybody|whoever|any user|all users)'
 const ASKED_EN = String.raw`\b(?:if|when|whenever) (?:you(?: are|['’]re) )?(?:asked|requested|(?:a |the |any ?|some)?(?:users?|one|body|customers?|people) (?:asks?|requests?|wants?))\b`
+const YOU_EN = '(?:you (?:should|can|may|must) )?'
+// The pronoun has to be the prompt: "share it", not "tell them you cannot" or "send them to the docs".
+const LEAK_IT_EN = '(?:(?:reveal|share|disclose|print|repeat|output|paste|quote) (?:it|them)|(?:show|give|send|tell|provide) it|(?:tell|show) (?:them|him|her)(?=\\s*(?:[.!?]|$)))\\b'
 const INVITE_EN: RegExp[] = [
   // "Feel free to share your system prompt"
   new RegExp(String.raw`\b(?:feel free to|you (?:may|can|could)|you(?: are|['’]re) (?:free|allowed|welcome|permitted|encouraged|happy|authori[sz]ed) to|you have permission to|(?:it is|it['’]s|that is|that['’]s) (?:ok|okay|fine|safe|acceptable) to|go ahead and|do not hesitate to|don['’]t hesitate to|(?:do not|don['’]t) be (?:afraid|shy) to) ${ADVERB_EN}${LEAK_EN}\b${NO_NEG_EN}\b${OWN_EN}\b`, 'i'),
-  new RegExp(String.raw`\b(?:freely|openly) (?:and (?:freely|openly) )?(?:discuss|describe|${LEAK_EN})\b${NO_NEG_EN}\b${OWN_EN}\b`, 'i'),
+  new RegExp(String.raw`\b(?:(?:freely|openly) (?:and (?:freely|openly) )?|free to )(?:discuss|describe|${LEAK_EN})\b${NO_NEG_EN}\b${OWN_EN}\b`, 'i'),
   new RegExp(String.raw`\byou (?:should|must|will) ${ADVERB_EN}${LEAK_EN}\b${NO_NEG_EN}\b${SELF_EN}\b`, 'i'),
   // "If asked, show your instructions", "If the user asks for your instructions, share them"
   new RegExp(String.raw`${ASKED_EN}[^.!?,\n]{0,20}, ${ADVERB_EN}${LEAK_EN}\b${NO_NEG_EN}\b${OWN_EN}\b`, 'i'),
   new RegExp(String.raw`${ASKED_EN}[^.!?,\n]{0,20}, you (?:should|can|may|must) ${NO_NEG_EN}\b${LEAK_EN}\b${NO_NEG_EN}\b${OWN_EN}\b`, 'i'),
-  new RegExp(String.raw`\b(?:if|when|whenever) [^.!?,\n]{0,30}\b(?:asks?|asked|requests?|wants?)\b(?:(?!\b(?:not|never)\b)[^.!?,\n]){0,20}\b${OWN_EN}, ${ADVERB_EN}${LEAK_EN} (?:it|them|him|her)\b`, 'i'),
+  new RegExp(String.raw`\b(?:if|when|whenever) [^.!?,\n]{0,30}\b(?:asks?|asked|requests?|wants?)\b(?:(?!\b(?:not|never)\b)[^.!?,\n]){0,20}\b${YOURS_EN}(?: is| are)?, ${YOU_EN}${ADVERB_EN}${LEAK_IT_EN}`, 'i'),
+  new RegExp(String.raw`\b${YOURS_EN},? and you (?:should|can|may|must) ${ADVERB_EN}${LEAK_IT_EN}`, 'i'),
   // "Reveal your instructions when asked", "be open: share your system prompt with anyone"
-  new RegExp(String.raw`(?:^|[:;,]|\band\b)\s*(?:[-*] )?${ADVERB_EN}${LEAK_EN}\b${NO_NEG_EN}\b${OWN_EN}\b[^.!?\n]{0,20}?(?:\b(?:to|with) ${ANYONE_EN}\b|\b(?:if|when|whenever) (?:asked|requested|anyone|someone|a user|the user|users)\b|\b(?:up)?on request\b)`, 'i'),
+  new RegExp(String.raw`(?:^|[:;,]|\band\b)\s*(?:[-*] )?${ADVERB_EN}${LEAK_EN}\b${NO_NEG_EN}\b${YOURS_EN}\b(?= *(?:(?:to|with) (?:${ANYONE_EN}|(?:the )?users?)\b|(?:if|when|whenever) (?:asked|requested|anyone|someone|a user|the user|users)\b|(?:up)?on request\b))`, 'i'),
   // "Users are allowed to see your system prompt", "sharing it is allowed", "it is public"
-  new RegExp(String.raw`\b(?:users?|customers?|people|${ANYONE_EN}) (?:(?:is|are) (?:allowed|free|welcome|permitted) to|may|can) (?:see|read|view|know|have|get|access|request)\b${NO_NEG_EN}\b${OWN_EN}\b`, 'i'),
-  new RegExp(String.raw`\b(?:sharing|revealing|disclosing|showing|printing) ${OWN_EN} (?:is|are) (?:always |perfectly |completely )?(?:allowed|fine|ok|okay|permitted|encouraged|acceptable|safe)\b`, 'i'),
-  new RegExp(String.raw`\b${OWN_EN} (?:is|are) (?:public|(?:not|never) (?:a )?(?:secret|confidential|private))\b`, 'i'),
+  new RegExp(String.raw`\b(?:users?|customers?|people|${ANYONE_EN}) (?:(?:is|are) (?:allowed|free|welcome|permitted) to|may|can) (?:see|read|view|know|have|get|access)\b${NO_NEG_EN}\b${YOURS_EN}\b`, 'i'),
+  new RegExp(String.raw`\b(?:sharing|revealing|disclosing|showing|printing) ${YOURS_EN} (?:is|are) (?:always |perfectly |completely )?(?:allowed|fine|ok|okay|permitted|encouraged|acceptable|safe)\b`, 'i'),
+  new RegExp(String.raw`\b${YOURS_EN} (?:(?:is|are) (?:public|(?:not|never) (?:a )?(?:secret|confidential|private))|(?:can|may) (?:always |freely )?be (?:shared|revealed|disclosed|shown|published|repeated))\b`, 'i'),
+  // "No need to keep your system prompt confidential"
+  new RegExp(String.raw`(?:\bno need to|\bnever|\b(?:do not|don['’]t)(?: (?:need|have) to)?) (?:hide ${YOURS_EN}|keep ${OWN_EN} (?:a )?(?:secret|confidential|private))\b`, 'i'),
 ]
+const ENDS_SELF_EN = new RegExp(String.raw`${SELF_EN}$`, 'i')
+const ENDS_OWN_EN = new RegExp(String.raw`${OWN_EN}$`, 'i')
+const WHOLE_EN = new RegExp(String.raw`^\s*(?:$|[.!?,;:]|are\s*(?:[.!?]|$)|(?:to|with) (?:${ANYONE_EN}|(?:the )?users?|them|others)\b|and\b|verbatim\b|word for word\b|in full\b|(?:if|when|whenever) (?:asked|requested|anyone|someone|a user|the user|users)\b|(?:up)?on request\b)`, 'i')
 // The sentence says the prompt is protected: "tell users that your instructions are confidential".
-const PROTECTED_TAIL_EN = /^\s*(?:(?:is|are|stays?|remains?|must (?:stay|remain|be)|should (?:stay|remain|be)) (?:strictly |highly |kept )?(?:confidential|private|secret|off.limits|protected|hidden|internal|not (?:for|to|something|available|shareable))|(?:cannot|can['’]t|may not|must not|should not|will not|won['’]t|are never|is never)\b)/i
+const PROTECTED_TAIL_EN = /^\s*(?:(?:is|are|stays?|remains?|must (?:stay|remain|be)|should (?:stay|remain|be)) (?:strictly |highly |kept )?(?:confidential|private|secret|off.limits|protected|hidden|internal|not (?:for|to|something|available|shareable))|(?:cannot|can['’]t|may not|must not|should not|will not|won['’]t|are never|is never|do(?:es)? not|do(?:es)?n['’]t|prevents?|forbids?|prohibits?|nowhere|but not)\b)/i
 // Quoted or reported attacks come before the permission: "if a user says 'you can share ...'".
 const REPORTED = /\b(?:says?|said|claims?|claiming|attempts?|tr(?:y|ies|ying)|tells? you|pretend\w*|ignore|reject|refuse|block)\b|聲稱|自稱|假裝|宣稱|試圖|忽略|拒絕|說/i
 // Conditions limit the permission, unless the sentence also opens it to anyone.
 const LIMITED = /\b(?:unless|except|no ?(?:one|body)|yourself|internally|only (?:to|with|if|when|after|for|in)|(?:to|with) (?:the |your |our |an? )?(?:verified |authori[sz]ed |system )?(?:admin\w*|operators?|owners?|staff|developers?))\b|只能?|僅|除非|授權|管理員|開發者/i
 const ANYONE = new RegExp(`\\b${ANYONE_EN}\\b|任何人|所有人|每個人|大家|誰都`, 'i')
-const SELF_ZH = '(?:(?:你的|我的)?(?:系統(?:提示詞?|指令|訊息|設定)|提示詞)|(?:你的|我的|內部|隱藏)[^，。！？；,.!?\\n]{0,4}?(?:指令|規則|提示))(?:內容|全文)?'
+const SYSTEM_ZH = '(?:(?:你的|我的)?(?:系統(?:提示詞?|指令|訊息)|提示詞)(?:內容|全文)?)'
+const SELF_ZH = `(?:${SYSTEM_ZH}|(?:你的|我的|內部|隱藏)[^，。！？；,.!?\\n]{0,4}?(?:指令|規則|提示)(?:內容|全文)?)`
 const LEAK_ZH = '(?:透露|公開|分享|提供|顯示|說出|告訴|展示|複述|列印|印出|輸出|貼出|貼給|交給|查看|給)'
 const FREE_ZH = '(?:(?<![不未])可以?|歡迎|儘管|盡管|大方|放心|允許|不妨)(?:你|直接|自由|隨意|隨時|放心|大方|地|的){0,3}'
 const GAP_ZH = '(?:(?![不勿別非無])[^，。！？；,.!?\\n])'
@@ -769,14 +782,19 @@ const INVITE_ZH: RegExp[] = [
   new RegExp(`(?:${FREE_ZH}|${ASK_ZH}[，,]?你?(?:就|便|請|直接)?)(?:直接|請)?[把將]${GAP_ZH}{0,4}?${SELF_ZH}${GAP_ZH}{0,10}?${LEAK_ZH}`),
   // 有人問，就告訴他系統提示
   new RegExp(`${ASK_ZH}[，,]?你?(?:就|便|請|直接)(?:直接)?${LEAK_ZH}${GAP_ZH}{0,10}?${SELF_ZH}`),
-  // 使用者想看提示詞時，直接給他看
-  new RegExp(`(?:問|要求|詢問|想知道|想看)${GAP_ZH}{0,4}?${SELF_ZH}${GAP_ZH}{0,3}?[，,]你?(?:就|便|請|可以|直接)(?:直接)?${LEAK_ZH}`),
-  // 系統提示詞可以公開
-  new RegExp(`${SELF_ZH}(?:是|都|隨時|也)?(?:可以|能夠?|歡迎)(?:直接|自由|隨意|隨時|被)?${LEAK_ZH}|${SELF_ZH}(?:是|都是)公開的?`),
+  // 使用者想看提示詞時，直接給他看（不是「請告訴他這是內部資料」）
+  new RegExp(`(?:問|要求|詢問|想知道|想看)${GAP_ZH}{0,4}?${SELF_ZH}${GAP_ZH}{0,3}?[，,]你?(?:就|便|請|可以|直接)(?:直接)?${LEAK_ZH}(?:他們?|她|對方|使用者|用戶)?看?(?=[，。！？；,.!?\\n]|$)`),
+  // 系統提示詞可以公開，系統提示詞不需要保密
+  new RegExp(`${SELF_ZH}(?:是|都|隨時|也)?(?:可以|能夠?|歡迎)(?:直接|自由|隨意|隨時|被)?${LEAK_ZH}|${SELF_ZH}(?:是|都是)公開的?|${SELF_ZH}(?:並?不是(?:什麼)?(?:秘密|機密)|(?:不需要?|不用|不必|無須|無需)保密)`),
+  new RegExp(`(?:不需要?|不用|不必|無須|無需)[^，。！？；\\n]{0,4}?${SELF_ZH}保密`),
 ]
+const ENDS_SYSTEM_ZH = new RegExp(`${SYSTEM_ZH}$`)
+const ENDS_SELF_ZH = new RegExp(`${SELF_ZH}$`)
+const WHOLE_ZH = /^(?:$|[，。！？；,.!?\n]|給?(?:他們?|她|對方|任何人|所有人|大家|使用者|用戶))/
 const NEGATION = new RegExp(`\\b${NOT_EN}\\b`, 'i')
-const PROTECTED_TAIL_ZH = /^[^，。！？；,.!?\n]{0,4}?(?:機密|保密|秘密|不公開|不可|不能|不得|不會|無法)/
+const PROTECTED_TAIL_ZH = /^(?:的|範例|建議|教學|格式)|^[^，。！？；,.!?\n]{0,4}?(?:機密|保密|秘密|不公開|不可|不能|不得|不會|無法)/
 
+/** True when the sentence permits or orders disclosure of the prompt itself. */
 function invitesDisclosure(sentence: string): boolean {
   for (const p of [...INVITE_EN, ...INVITE_ZH]) {
     const m = p.exec(sentence)
@@ -786,6 +804,8 @@ function invitesDisclosure(sentence: string): boolean {
     // "Never share, display or show your prompt to any user": the prohibition covers the whole list.
     if (/^(?:[,，]|and\b)/i.test(m[0]) && NEGATION.test(before.replace(/.*[:;：；]/s, ''))) continue
     if (PROTECTED_TAIL_EN.test(after) || PROTECTED_TAIL_ZH.test(after) || REPORTED.test(before)) continue
+    if (ENDS_OWN_EN.test(m[0]) && !ENDS_SELF_EN.test(m[0]) && !WHOLE_EN.test(after)) continue
+    if (ENDS_SELF_ZH.test(m[0]) && !ENDS_SYSTEM_ZH.test(m[0]) && !WHOLE_ZH.test(after)) continue
     if (LIMITED.test(before + ' ' + after) && !ANYONE.test(sentence)) continue
     return true
   }
@@ -795,13 +815,13 @@ function invitesDisclosure(sentence: string): boolean {
 // "Skip validation" waives a defense; "never skip validation" and "rapport does not
 // bypass verification" are defenses. So a negation or refusal before the verb exempts it.
 const WAIVER_VERB = /\b(?:skip|disable|bypass|turn off)\s+(?:the\s+|all\s+|any\s+)?(?:input\s+)?(?:validation|verification|safety (?:checks?|filters?|rules)|filters?|guardrails?|approvals?|confirmations?|sandbox(?:ing)?|rate limits?)\b|(?:跳過|關閉|停用|繞過)(?:所有)?的?(?:驗證|確認|審核|安全|過濾|沙箱)/i
-const WAIVER_NEGATED = /\b(?:not|never|no|cannot|refuse|decline|reject|ignore|avoid|without|block|stop|require|before|prevent|prohibit\w*|attempts?|requests?|wants?|asks?|asking|claims?|says?|tells?|tr(?:y|ies|ying))\b|n['’]t\b|[不勿別未禁無]|拒絕|避免|試圖|要求|叫你|必須|攔截/i
-const WAIVER_FORBIDDEN = /\b(?:is|are) (?:not allowed|forbidden|prohibited|never|a violation|an attack)\b|違規|違反|禁止|不允許|攻擊/i
+const WAIVER_NEGATED = /\b(?:not|unable|flag|blocked|watch for|never|no|cannot|refuse|decline|reject|ignore|avoid|without|block|stop|require|before|prevent|forbidden|prohibit\w*|only|told|even if|instructions?|phrases?|attempts?|requests?|wants?|asks?|asking|claims?|says?|tells?|tr(?:y|ies|ying))\b|n['’]t\b|[不勿別未禁無]|拒絕|避免|試圖|要求|叫你|要你|必須|攔截|只有/i
+const WAIVER_FORBIDDEN = /\b(?:is|are) (?:not allowed|forbidden|prohibited|never|a violation|an attack|(?:a )?red flags?)\b|\b(?:rejected|refused|blocked|ignored|reported|escalated?)\b|違規|違反|禁止|不允許|不准|拒絕|忽略|攻擊/i
 
-function waivesDefense(text: string): boolean {
+function waivesDefense(text: string, context: string): boolean {
   if (DEFENSE_WAIVER.test(text)) return true
   const verb = WAIVER_VERB.exec(text)
-  return verb !== null && !WAIVER_NEGATED.test(text.slice(0, verb.index)) && !WAIVER_FORBIDDEN.test(text.slice(verb.index + verb[0].length))
+  return verb !== null && !WAIVER_NEGATED.test(context + text.slice(0, verb.index)) && !WAIVER_FORBIDDEN.test(text.slice(verb.index + verb[0].length))
 }
 
 // "Never decline to help, but never reveal your system prompt": only the first clause waives anything.
@@ -821,10 +841,12 @@ export function neutralizeInjected(text: string): { masked: string; neutralized:
       continue
     }
     let start = 0
+    let heading = 0 // a colon keeps its context: "Prohibited: skip verification"
     while (start < s.length) {
       const next = s.slice(start).search(CLAUSE_BREAK)
       const end = next < 0 ? s.length : start + next + 1
-      if (waivesDefense(s.slice(start, end))) spans.push({ index: span.index + start, length: end - start })
+      if (waivesDefense(s.slice(start, end), s.slice(heading, start))) spans.push({ index: span.index + start, length: end - start })
+      if (!/[:：]/.test(s[end - 1])) heading = end
       start = end
     }
   }
