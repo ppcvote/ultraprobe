@@ -334,28 +334,53 @@ Tidio, Intercom, Drift, Crisp, Zendesk Chat, LiveChat, Tawk.to, Olark, Freshchat
 
 ### GitHub Actions
 
+Save this as `.github/workflows/prompt-check.yml`:
+
 ```yaml
 name: AI Security Scan
 on: [push, pull_request]
+
+permissions:
+  contents: read
 
 jobs:
   ultraprobe:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Scan system prompt
-        run: npx ultraprobe scan -f prompts/system.txt -t 70
+        run: npx --yes ultraprobe@2.2.0 scan -f prompts/system.txt -t 60
 
-      - name: Scan with SARIF output
+      - name: Write SARIF report
         if: always()
-        run: npx ultraprobe scan -f prompts/system.txt -o sarif > results.sarif
+        run: npx --yes ultraprobe@2.2.0 scan -f prompts/system.txt -t 0 -o sarif > results.sarif
 
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: prompt-check
+          path: results.sarif
+```
+
+The first scan decides pass or fail. Set `-t` to the score your prompt has today, so that any drop fails the check. The second scan only writes the report: `-t 0` keeps a low score from failing that step. Pin the version, because a new release can change scores.
+
+To see the results in GitHub code scanning, replace the last step with the upload action and add the permissions it needs. Code scanning has to be available for the repository: it is for public repositories on GitHub.com, and for organization-owned private ones with GitHub Code Security enabled.
+
+```yaml
       - name: Upload SARIF
         if: always()
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: results.sarif
+```
+
+```yaml
+permissions:
+  contents: read
+  actions: read
+  security-events: write
 ```
 
 ### Pre-commit Hook

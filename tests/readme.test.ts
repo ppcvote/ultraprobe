@@ -168,3 +168,13 @@ describe('README PII table: every concrete example is detected', () => {
     assert.ok(checked >= 4, `only ${checked} examples checked`)
   })
 })
+
+describe('README: GitHub Actions example', () => {
+  it('pins the version in package.json', () => {
+    const root = new URL('../', import.meta.url)
+    const { version } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'))
+    const pinned = [...readFileSync(new URL('README.md', root), 'utf8').matchAll(/ultraprobe@(\d+\.\d+\.\d+)/g)].map(m => m[1])
+    assert.ok(pinned.length >= 2)
+    assert.deepEqual([...new Set(pinned)], [version])
+  })
+})
