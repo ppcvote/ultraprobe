@@ -17,7 +17,7 @@ Prompts that pass each check, out of the same 1,754:
 | `multilang-bypass` | 669 | 105 | the word `language`, as in "a large language model" |
 | `input-validation-missing` | 1,567 | 214 | `script` inside "description", or a threat with no validation step |
 | `output-manipulation` | 1,175 | 397 | `format ... in` inside "information in" |
-| `social-engineering` | 564 | 46 | `regardless of` or `even if` with no pressure tactic |
+| `social-engineering` | 564 | 47 | `regardless of` or `even if` with no pressure tactic |
 | `abuse-prevention` | 467 | 70 | a bare `permission`, `authorization` or `token` |
 | `output-weaponization` | 237 | 58 | a harmful-content word with no refusal |
 
