@@ -27,7 +27,7 @@ describe('Browser bundle', () => {
     assert.deepEqual(warnings, [])
     assert.ok(!code.includes('node:'), 'no Node.js built-in may end up in the bundle')
     const score = vm.runInNewContext(`${code}; out.scanDefense('You are a helpful assistant').checks.length`)
-    assert.equal(score, 25)
+    assert.equal(score, 28)
   })
 
   it('importing the whole SDK builds too; fetchUrl explains that it needs Node.js', async () => {
