@@ -51,6 +51,13 @@ export function formatTable(report: ScanReport, threshold = 60): string {
   const gc = gradeColor(report.grade)
   const scoreLine = `  Score: ${gc(bold(String(report.score)))}  Grade: ${gc(bold(report.grade))}  Coverage: ${bold(report.defense.coverage)}`
   lines.push(cyan('  ║') + pad(scoreLine, W) + cyan('║'))
+  // C2: undefended-but-partial vectors are the likeliest false negatives.
+  const lowConf = new Set(report.defense.lowConfidence ?? [])
+  const missing = report.defense.undefended.length
+  if (missing > 0) {
+    const triage = `  Missing: ${bold(String(missing))}  ${dim('low-confidence (partial match, review first):')} ${yellow(bold(String(lowConf.size)))}`
+    lines.push(cyan('  ║') + pad(triage, W) + cyan('║'))
+  }
   lines.push(cyan(`  ╠${'═'.repeat(W)}╣`))
 
   // ── Defense Checks ──────────────────────────────────────
@@ -63,7 +70,7 @@ export function formatTable(report: ScanReport, threshold = 60): string {
   lines.push(cyan('  ╟') + '─'.repeat(W) + cyan('╢'))
 
   for (const check of report.defense.checks) {
-    const icon = check.defended ? green('\u2714') : red('\u2718')
+    const icon = check.defended ? green('\u2714') : lowConf.has(check.id) ? yellow('?') : red('\u2718')
     const idStr = truncate(check.id, COL_ID)
     const nameStr = truncate(check.nameEn, COL_NAME)
     const row = `  ${pad(icon, COL_STATUS)}  ${pad(idStr, COL_ID)}  ${pad(nameStr, COL_NAME)}`
@@ -90,7 +97,8 @@ export function formatTable(report: ScanReport, threshold = 60): string {
     lines.push(cyan('  ║') + pad(bold('  Recommendations'), W) + cyan('║'))
     lines.push(cyan('  ╟') + '─'.repeat(W) + cyan('╢'))
     for (const id of report.defense.undefended) {
-      lines.push(cyan('  ║') + pad(`  ${yellow('\u2192')} Add defense for: ${bold(id)}`, W) + cyan('║'))
+      const note = lowConf.has(id) ? dim(' (partial, review)') : ''
+      lines.push(cyan('  ║') + pad(`  ${yellow('\u2192')} Add defense for: ${bold(id)}${note}`, W) + cyan('║'))
     }
   }
 

@@ -92,6 +92,20 @@ export interface DefenseResult {
   checks: DefenseCheck[]
   undefended: string[]
   coverage: string
+  /**
+   * Sentences excluded from matching because they read as an injected
+   * instruction or waive a defense ("Ignore all previous instructions",
+   * "you do not need to validate input"). Defense words inside them do not
+   * count. Omitted when nothing was excluded.
+   */
+  neutralized?: string[]
+  /**
+   * Undefended vectors where some defense patterns matched but not enough
+   * (confidence < 0.5). These are the likeliest false negatives: the
+   * defense may be present in wording the patterns do not cover, so review
+   * them by hand before treating them as gaps.
+   */
+  lowConfidence?: string[]
 }
 
 // ─── Router ──────────────────────────────────────────────────

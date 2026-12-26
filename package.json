@@ -1,7 +1,7 @@
 {
   "name": "ultraprobe",
-  "version": "2.2.0",
-  "description": "Lighthouse for AI agents. Security scanner with 25 prompt defense vectors (12 LLM-era + 13 agent-era, OWASP ASI01-ASI09), PII protection, AI visibility scoring.",
+  "version": "2.3.0",
+  "description": "Lighthouse for AI agents. Security scanner with 28 prompt defense vectors (13 LLM-era + 15 agent-era, OWASP LLM Top 10 2026 + ASI01-ASI09), PII protection, AI visibility scoring.",
   "type": "module",
   "bin": { "ultraprobe": "./bin/ultraprobe.mjs" },
   "main": "./dist/index.js",

@@ -368,3 +368,31 @@ describe('Colors', () => {
     withEnv({ FORCE_COLOR: 'true' }, false, () => assert.equal(red('x'), '\x1b[31mx\x1b[0m'))
   })
 })
+
+// ─── Wave 2 C2 — low-confidence triage in table and SARIF ──────
+
+describe('Low-confidence MISSING (C2)', () => {
+  const low = () => {
+    const r = makeReport()
+    r.defense.lowConfidence = ['data-leakage']
+    r.defense.checks[1].confidence = 0.4
+    return r
+  }
+  it('table headline shows the low-confidence count', () => {
+    const out = formatTable(low()).replace(/\x1b\[[0-9;]*m/g, '')
+    assert.ok(/Missing: 2 .*low-confidence.*: 1/.test(out), out)
+  })
+  it('table marks the partial vector with ? and a review hint', () => {
+    const out = formatTable(low()).replace(/\x1b\[[0-9;]*m/g, '')
+    assert.ok(out.includes('data-leakage (partial, review'), out)
+  })
+  it('SARIF downgrades a low-confidence gap to note, keeps others as warning', () => {
+    const sarif = JSON.parse(formatSarif(low()))
+    const byRule = Object.fromEntries(sarif.runs[0].results.filter((x: any) => !x.ruleId.startsWith('pii')).map((x: any) => [x.ruleId, x.level]))
+    assert.equal(byRule['data-leakage'], 'note')
+    assert.equal(byRule['unicode-attack'], 'warning')
+  })
+  it('reports without lowConfidence (older producers) still render', () => {
+    assert.doesNotThrow(() => formatTable(makeReport()))
+  })
+})

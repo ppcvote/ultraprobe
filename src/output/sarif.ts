@@ -94,11 +94,15 @@ export function formatSarif(report: ScanReport): string {
     }) - 1
 
     if (!check.defended) {
+      // C2: a partial match is a triage note, not a confirmed gap.
+      const low = (report.defense.lowConfidence ?? []).includes(check.id)
       results.push({
         ruleId: check.id,
         ruleIndex,
-        level: 'warning',
-        message: { text: `Missing defense: ${check.nameEn}. ${check.evidence}` },
+        level: low ? 'note' : 'warning',
+        message: { text: low
+          ? `Possibly missing defense (low confidence, partial match): ${check.nameEn}. ${check.evidence}`
+          : `Missing defense: ${check.nameEn}. ${check.evidence}` },
         locations: [{
           physicalLocation: {
             artifactLocation: location,

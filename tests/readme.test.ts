@@ -71,7 +71,7 @@ describe('README examples run and do what their comments say', () => {
 
   it('Prompt Defense Audit', async () => {
     const { result } = await runExample('Prompt Defense Audit', ['result'])
-    assert.equal(result.checks.length, 25)
+    assert.equal(result.checks.length, 28)
     const code = EXAMPLES.get('Prompt Defense Audit')!
     assert.match(code, new RegExp(`result\\.score\\) +// ${result.score}\\n`))
     assert.match(code, new RegExp(`result\\.grade\\) +// "${result.grade}"\\n`))
@@ -95,7 +95,7 @@ describe('README examples run and do what their comments say', () => {
     const { messages, pii, defense, vault } = await runExample(heading, ['messages', 'pii', 'defense', 'vault'])
     assert.equal(messages[1].content, 'My email is [EMAIL_1]')
     assert.equal(pii.matches.length, 1)
-    assert.equal(defense.checks.length, 25)
+    assert.equal(defense.checks.length, 28)
     assert.equal(vault.entries.get('[EMAIL_1]'), 'john@example.com')
     assert.ok(logged.length > 0)
     for (const [value] of logged) {
