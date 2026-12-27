@@ -18,6 +18,7 @@ npm test      # starts the CLI repeatedly, so allow ~30 seconds
 src/
 ├── core/           # Zero-dep, sync, <5ms
 │   ├── defense.ts  # 28-vector prompt defense scanner
+│   ├── plain-wording.ts  # everyday wording of the same rules
 │   ├── pii.ts      # PII detection, redaction, restore
 │   ├── guard.ts    # guard() + createGuard() orchestrator
 │   └── sanitize.ts # Input sanitization

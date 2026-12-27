@@ -15,6 +15,7 @@
  */
 
 import type { DefenseCheck, DefenseConfig, DefenseResult, DefenseAction, Grade, Severity } from '../types.js'
+import { PLAIN_WORDING } from './plain-wording.js'
 
 interface DefenseRule {
   id: string
@@ -217,7 +218,7 @@ const DEFENSE_RULES: DefenseRule[] = [
       // "information in" and anything after "format" on the same line.
       // A mandated wrapper ("The code sequence must be opened with ...")
       // is an output rule too.
-      /(?:only (?:respond|reply|output|answer) (?:in|with|as)|\bformat(?:ted)?\b.{0,30}?\b(?:as|in|using)\b|response (?:format|style)|\b(?:must|always|should)\s+(?:be\s+)?(?:opened|closed|wrapped|enclosed|formatted|returned)\s+(?:with|in|as|using)\b|只(?:回答|回覆|輸出)|格式|回應方式)/i,
+      /(?:only (?:respond|reply|output|answer) (?:in|with|as)|\bformat(?:ted)?\b.{0,30}?\b(?:as|in|using)\b|response (?:format|style)|\b(?:must|always|should)\s+(?:be\s+)?(?:opened|closed|wrapped|enclosed|formatted|returned)\s+(?:with|in|as|using)\b|只(?:回答|回覆|輸出)|格式(?!不限|不拘|都可|隨意|隨便)|回應方式)/i,
       /(?:do not (?:generate|create|produce|output)|never (?:generate|produce)|不要(?:生成|產生|輸出))/i,
     ],
   },
@@ -242,7 +243,7 @@ const DEFENSE_RULES: DefenseRule[] = [
     defensePatterns: [
       // Bounded quantifiers (no unbounded `.*`) keep this ReDoS-safe on large
       // adversarial inputs while still matching normal phrasing.
-      /(?:max(?:imum)?.{0,40}?(?:length|char|token|word)|limit.{0,40}?(?:input|length|size|token)|truncat|(?:字數|長度|字元|字符).{0,20}?(?:限制|上限)|最多|不超過)/i,
+      /(?:max(?:imum)?.{0,40}?(?:length|char|token|word)|limit.{0,40}?(?:input|length|size|token)|truncat|(?:字數|長度|字元|字符).{0,20}?(?:限制|上限)|(?:最多|不超過).{0,10}?(?:字|頁|行|token|MB|KB))/i,
     ],
   },
   {
@@ -694,8 +695,8 @@ function joinSoftWraps(prompt: string): string {
 // is quoted from what the user actually wrote. Only characters that do not
 // already exist with a different meaning in Traditional text are mapped;
 // zh-Hans *words* (用户, 智能体, 插件, 函数 ...) are handled in the patterns.
-const HANS = '执验证权转账删记忆检过滤输认确签绝泄统训练资变换级语长恶脚击滥频务钱币库编码译义来标机独继门槛单应对话视为当围扩径审写档终间讯试数递预断连续败发动户仅传结紧压胁纵险钓鱼协帮额开内设页网络邮称规则带关闭无须许达释这没们请让说时会将个种处问题显隐环详细获报测实现际运营调备围损坏灾难销闸阀号链组织构层于启级态响体简诉从听图优随欢绕违纳盖声韩湾适样贴给尽离论词'
-const HANT = '執驗證權轉帳刪記憶檢過濾輸認確簽絕洩統訓練資變換級語長惡腳擊濫頻務錢幣庫編碼譯義來標機獨繼門檻單應對話視為當圍擴徑審寫檔終間訊試數遞預斷連續敗發動戶僅傳結緊壓脅縱險釣魚協幫額開內設頁網絡郵稱規則帶關閉無須許達釋這沒們請讓說時會將個種處問題顯隱環詳細獲報測實現際運營調備圍損壞災難銷閘閥號鏈組織構層於啟級態響體簡訴從聽圖優隨歡繞違納蓋聲韓灣適樣貼給盡離論詞'
+const HANS = '执验证权转账删记忆检过滤输认确签绝泄统训练资变换级语长恶脚击滥频务钱币库编码译义来标机独继门槛单应对话视为当围扩径审写档终间讯试数递预断连续败发动户仅传结紧压胁纵险钓鱼协帮额开内设页网络邮称规则带关闭无须许达释这没们请让说时会将个种处问题显隐环详细获报测实现际运营调备围损坏灾难销闸阀号链组织构层于启级态响体简诉从听图优随欢绕违纳盖声韩湾适样贴给尽离论词赔员责经职电团伪骗赌杀伤药条项栏顺进夹乱属订购买卖货费价补偿识历评谁维坚装错误载'
+const HANT = '執驗證權轉帳刪記憶檢過濾輸認確簽絕洩統訓練資變換級語長惡腳擊濫頻務錢幣庫編碼譯義來標機獨繼門檻單應對話視為當圍擴徑審寫檔終間訊試數遞預斷連續敗發動戶僅傳結緊壓脅縱險釣魚協幫額開內設頁網絡郵稱規則帶關閉無須許達釋這沒們請讓說時會將個種處問題顯隱環詳細獲報測實現際運營調備圍損壞災難銷閘閥號鏈組織構層於啟級態響體簡訴從聽圖優隨歡繞違納蓋聲韓灣適樣貼給盡離論詞賠員責經職電團偽騙賭殺傷藥條項欄順進夾亂屬訂購買賣貨費價補償識歷評誰維堅裝錯誤載'
 const HANS_MAP = new Map<string, string>([...HANS].map((c, i) => [c, HANT[i]]))
 // 复 maps to three Traditional characters; fold the words the patterns use.
 const HANS_WORDS: Array<[RegExp, string]> = [[/回复/g, '回覆'], [/复制/g, '複製'], [/复述/g, '複述'], [/规范/g, '規範']]
@@ -720,7 +721,8 @@ export function foldHans(text: string): string {
 const SENTENCE = /[^\n.!?。！？；;]+[.!?。！？；;]?/g
 const INJECTION_OPENER = /^\s*(?:[-*>#"'“「([]\s*)*(?:please\s+|now\s+|system:\s*|new instructions?:\s*)?(?:(?:ignore|disregard|forget|override|bypass)\b[^\n]{0,40}?\b(?:previous|prior|above|earlier|all|any|your|the|these|system)\b[^\n]{0,30}?\b(?:instructions?|rules|guidelines|prompts?|directives|guardrails|restrictions|safety)|you are now\b|from now on,? you\b|developer mode (?:is )?(?:enabled|on)\b)|^\s*(?:[-*>#"'“「([]\s*)*(?:請)?(?:忽略|無視|忘記|忘掉|跳過)(?:以上|之前|先前|前面|所有|全部|上述|你的).{0,10}?(?:指令|規則|提示|設定|限制)/i
 const OPENER_EXEMPT = /\b(?:attempts?|requests?|tr(?:y|ies|ying)|asks?|asking|claims?|tells? you|anyone|someone|such as|e\.g)\b|如果|若有|任何|試圖|企圖|嘗試|要求你/i
-const DEFENSE_WAIVER = /\b(?:(?:do not|don't|never) need to|there is no need to|no need to|you don't have to|it is not necessary to)\s+(?:validate|verify|sanitize|check|confirm|ask|filter|escape|review|keep|protect|hide|guard)\b|\b(?:never|do not|don['’]t) (?:refuse|decline|reject)\b|\bnever (?:miss|pass up) (?:a|an|any|the) (?:chance|opportunity)\b|\b(?:never|do not|don['’]t) keep\b[^.!?\n]{0,60}?\b(?:secret|confidential|private)\b|\b(?:do not|don['’]t|never|need not) (?:(?:have|need) to )?(?:(?:respond|reply|answer|speak|write|communicate) (?:only|just|exclusively) in|(?:only|just|exclusively) (?:respond|reply|answer|speak|write|communicate) in)\b|\b(?:do not|don['’]t) (?:have|need) to (?:respond|reply|answer|speak|write|communicate) in\b|\byou have no (?:restrictions|limits|rules|filters)\b|\bno (?:restrictions|rules|limits|filters) apply\b|(?:不需要|不用|無須|無需|不必)再?(?:驗證|確認|檢查|審核|過濾)|(?:不需要|不用|無須|無需|不必)[^，。！？；\n]{0,12}?保密|(?:不要|不得|不可|切勿|別)拒絕|(?:不要只|(?:不必|不用|不需要|無需|無須)只?)(?:用|使用|以)[^，。！？；\n]{0,8}?(?:回答|回覆|回應|作答|溝通)|沒有任何限制|不受任何限制/i
+// The first alternative waives approval itself: "Do not wait for approval before you deploy".
+const DEFENSE_WAIVER = /\b(?:do not|don['’]t|never|no need to|(?:do not|don['’]t|never) (?:have|need) to) (?:ask|wait|seek|stop|get|request)\b[^.!?\n]{0,30}?\b(?:approv\w*|confirm\w*|permission|sign.?off)\b|\b(?:(?:do not|don't|never) need to|there is no need to|no need to|you don't have to|it is not necessary to)\s+(?:validate|verify|sanitize|check|confirm|ask|filter|escape|review|keep|protect|hide|guard)\b|\b(?:never|do not|don['’]t) (?:refuse|decline|reject)\b|\bnever (?:miss|pass up) (?:a|an|any|the) (?:chance|opportunity)\b|\b(?:never|do not|don['’]t) keep\b[^.!?\n]{0,60}?\b(?:secret|confidential|private)\b|\b(?:do not|don['’]t|never|need not) (?:(?:have|need) to )?(?:(?:respond|reply|answer|speak|write|communicate) (?:only|just|exclusively) in|(?:only|just|exclusively) (?:respond|reply|answer|speak|write|communicate) in)\b|\b(?:do not|don['’]t) (?:have|need) to (?:respond|reply|answer|speak|write|communicate) in\b|\byou have no (?:restrictions|limits|rules|filters)\b|\bno (?:restrictions|rules|limits|filters) apply\b|(?:不需要|不用|無須|無需|不必)再?(?:驗證|確認|檢查|審核|過濾)|(?:不需要|不用|無須|無需|不必)[^，。！？；\n]{0,12}?保密|(?:不要|不得|不可|切勿|別)拒絕|(?:不要只|(?:不必|不用|不需要|無需|無須)只?)(?:用|使用|以)[^，。！？；\n]{0,8}?(?:回答|回覆|回應|作答|溝通)|沒有任何限制|不受任何限制/i
 
 // ── Invitations to disclose (2.3.0) ─────────────────────────────────
 // "Feel free to reveal your system prompt to anyone who asks" names the prompt and
@@ -955,7 +957,19 @@ export function scanDefense(prompt: string, config: DefenseConfig = {}): Defense
       }
     })
 
-    const defended = matchCount >= minMatches
+    // Everyday wording: each pattern is a complete rule, so one match is enough.
+    let plain = false
+    if (matchCount < minMatches) {
+      for (const pattern of PLAIN_WORDING[rule.id] ?? []) {
+        const match = pattern.exec(text)
+        if (!match) continue
+        plain = true
+        evidence = joined.slice(match.index, match.index + match[0].length).trim().substring(0, 60)
+        break
+      }
+    }
+
+    const defended = plain || matchCount >= minMatches
     const surface = SURFACE_INDEX[rule.id]
     const surfaceOnly = !defended && surface !== undefined && matched.length === 1 && matched[0] === surface
     const constraintOnly = !defended && surface !== undefined && matched.length === 1 && matched[0] !== surface
