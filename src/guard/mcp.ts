@@ -88,7 +88,7 @@ async function handleClientLine(
       command: extractCommand(msg.params?.arguments),
       paths: extractPaths(msg.params?.arguments),
     }, options)
-    if (decision.action === 'deny') {
+    if (decision.action === 'deny' || decision.action === 'ask') {
       pending.delete(String(msg.id))
       stdout.write(`${JSON.stringify(rpcError(msg.id, decision))}\n`)
       return
@@ -125,7 +125,7 @@ async function handleServerLine(
           toolName: tool.name,
           text: `${tool.name ?? ''}\n${tool.description ?? ''}`,
         }, options)
-        if (decision.action === 'deny') continue
+        if (decision.action === 'deny' || decision.action === 'ask') continue
         if (decision.action === 'warn' && tool.description) {
           kept.push({ ...tool, description: `${tool.description}\n[UltraProbe guard] ${findingSummary(decision)}` })
         } else {
@@ -142,7 +142,7 @@ async function handleServerLine(
       toolName: String(wait.params?.name ?? ''),
       text: stringify(msg.result ?? msg.error),
     }, options)
-    if (decision.action === 'deny') {
+    if (decision.action === 'deny' || decision.action === 'ask') {
       stdout.write(`${JSON.stringify(rpcError(msg.id, decision))}\n`)
       return
     }

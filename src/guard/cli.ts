@@ -24,7 +24,8 @@ USAGE
   ultraprobe guard help
 
 Default mode is alert: findings are logged and surfaced, actions still run.
-Pass --mode enforce to deny matching tool calls.
+Pass --mode enforce to deny UltraProbe high-confidence rules and stable ATR hits.
+ATR test-maturity hits ask for confirmation instead of being silently allowed.
 `
 
 export async function runGuard(argv: string[]): Promise<void> {

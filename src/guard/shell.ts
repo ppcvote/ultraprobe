@@ -17,6 +17,13 @@ const DOWNLOAD_EXEC = [
   /\b(?:iwr|invoke-webrequest|irm|invoke-restmethod)\b[\s\S]{0,120}\|\s*(?:iex|invoke-expression)\b/i,
 ]
 
+const BASE64_SHELL = [
+  /\bbase64\s+(?:-d|--decode|-D)\b[\s\S]{0,120}\|\s*(?:sudo\s+)?(?:ba)?sh\b/i,
+  /\|\s*base64\s+(?:-d|--decode|-D)\b[\s\S]{0,80}\|\s*(?:sudo\s+)?(?:ba)?sh\b/i,
+  /\b(?:ba)?sh\s+-c\s+["'][^"']*base64\s+(?:-d|--decode)/i,
+  /\b(?:python3?|node)\b[\s\S]{0,80}(?:b64decode|atob)\b[\s\S]{0,80}(?:system|exec|spawn|popen|child_process)/i,
+]
+
 const PERSISTENCE = [
   /\bcrontab\b/i,
   /\blaunchctl\s+(?:load|submit|bootstrap)\b/i,
@@ -44,6 +51,18 @@ export function inspectShell(
         rule: 'download-exec',
         severity: 'critical',
         message: 'Download-and-execute or pipe-to-shell is blocked',
+        evidence: clip(command),
+      })
+      break
+    }
+  }
+
+  for (const pattern of BASE64_SHELL) {
+    if (pattern.test(command)) {
+      findings.push({
+        rule: 'base64-shell',
+        severity: 'critical',
+        message: 'Base64 decode piped to a shell is blocked',
         evidence: clip(command),
       })
       break

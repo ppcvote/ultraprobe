@@ -48,14 +48,16 @@ export function summarizeAudit(records: AuditRecord[]): {
   total: number
   allow: number
   warn: number
+  ask: number
   deny: number
   rules: Record<string, number>
   lastTs?: string
 } {
-  const summary = { total: records.length, allow: 0, warn: 0, deny: 0, rules: {} as Record<string, number>, lastTs: records.at(-1)?.ts }
+  const summary = { total: records.length, allow: 0, warn: 0, ask: 0, deny: 0, rules: {} as Record<string, number>, lastTs: records.at(-1)?.ts }
   for (const row of records) {
     if (row.action === 'allow') summary.allow++
     else if (row.action === 'warn') summary.warn++
+    else if (row.action === 'ask') summary.ask++
     else if (row.action === 'deny') summary.deny++
     for (const rule of row.rules) summary.rules[rule] = (summary.rules[rule] ?? 0) + 1
   }
@@ -67,7 +69,7 @@ export function formatAuditSummary(records: AuditRecord[]): string {
   const top = Object.entries(s.rules).sort((a, b) => b[1] - a[1]).slice(0, 8)
   const lines = [
     'UltraProbe guard audit / 防護稽核摘要',
-    `Decisions / 決策: ${s.total}  allow ${s.allow}  warn ${s.warn}  deny ${s.deny}`,
+    `Decisions / 決策: ${s.total}  allow ${s.allow}  warn ${s.warn}  ask ${s.ask}  deny ${s.deny}`,
     s.lastTs ? `Last / 最近一筆: ${s.lastTs}` : 'Last / 最近一筆: (none)',
     'Top rules / 常見規則:',
   ]

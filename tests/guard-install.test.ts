@@ -44,5 +44,6 @@ describe('guard log summary', () => {
     assert.match(text, /UltraProbe guard audit/)
     assert.match(text, /防護稽核摘要/)
     assert.match(text, /warn 1/)
+    assert.match(text, /ask 0/)
   })
 })

@@ -87,6 +87,53 @@ describe('guard hook protocol', () => {
     }
   })
 
+  it('asks Claude to confirm an ATR test-maturity hit', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-hook-'))
+    try {
+      const result = await runHook(JSON.stringify({
+        hook_event_name: 'PreToolUse',
+        tool_name: 'Bash',
+        tool_input: { command: 'npm test' },
+        cwd: '/tmp/project',
+      }), {
+        ...policy(dir, 'enforce'),
+        agent: 'claude',
+        atrInspect: async () => ({
+          status: 'used',
+          findings: [{ rule: 'atr:ATR-TEST-1', severity: 'high', message: 'test rule', source: 'atr', maturity: 'test' }],
+        }),
+      })
+      const body = JSON.parse(result.stdout)
+      assert.equal(body.hookSpecificOutput.permissionDecision, 'ask')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('maps a Codex ask to deny because Codex does not support ask', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-hook-'))
+    try {
+      const result = await runHook(JSON.stringify({
+        hook_event_name: 'PreToolUse',
+        turn_id: 'turn_ask',
+        tool_name: 'Bash',
+        tool_input: { command: 'npm test' },
+        cwd: '/tmp/project',
+      }), {
+        ...policy(dir, 'enforce'),
+        agent: 'codex',
+        atrInspect: async () => ({
+          status: 'used',
+          findings: [{ rule: 'atr:ATR-TEST-1', severity: 'high', message: 'test rule', source: 'atr', maturity: 'test' }],
+        }),
+      })
+      const body = JSON.parse(result.stdout)
+      assert.equal(body.hookSpecificOutput.permissionDecision, 'deny')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('accepts Codex turn_id input and uses the same deny shape', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-hook-'))
     try {

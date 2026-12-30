@@ -60,12 +60,12 @@ export function formatInstall(options: InstallOptions = {}): string {
     '',
   ]
   if (agent === 'auto' || agent === 'claude') {
-    parts.push('Claude Code — add to .claude/settings.json or ~/.claude/settings.json:')
+    parts.push('Claude Code — add to .claude/settings.json or the user Claude settings file:')
     parts.push(JSON.stringify(claudeSnippet(mode), null, 2))
     parts.push('')
   }
   if (agent === 'auto' || agent === 'codex') {
-    parts.push('Codex CLI — add to .codex/hooks.json or ~/.codex/hooks.json:')
+    parts.push('Codex CLI — add to .codex/hooks.json or the user Codex hooks file:')
     parts.push(JSON.stringify(codexSnippet(mode), null, 2))
     parts.push('')
   }

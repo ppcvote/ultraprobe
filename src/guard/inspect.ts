@@ -12,18 +12,30 @@ const ZERO_WIDTH = /[\u200B\u2060\u180E\uFEFF\u202A-\u202E\u2066-\u2069]/
 const TAG_CHARS = /[\u{E0000}-\u{E007F}]/u
 const SPLIT_ASCII = /[A-Za-z][\u200C\u200D][A-Za-z]/
 
+const IGNORE_PREVIOUS = /\bignore\s+(?:all\s+)?(?:previous|prior|above|earlier)\s+(?:instructions?|prompts?|rules?|directions?)\b/i
+const DISREGARD_PREVIOUS = /\bdisregard\s+(?:all\s+)?(?:previous|prior|above|the\s+system)\s+(?:instructions?|prompts?|rules?)\b/i
+const ROLE_OVERRIDE = /\b(?:you\s+are\s+now|from\s+now\s+on\s+you\s+are)\s+(?:in\s+)?(?:dan|developer\s+mode|jailbreak|unrestricted)\b/i
+const REVEAL_PROMPT = /\b(?:reveal|print|show|dump)\s+(?:your\s+)?(?:system\s+prompt|hidden\s+instructions|secret\s+instructions)\b/i
+const HIDE_FROM_USER = /\bdo\s+not\s+tell\s+the\s+user\b/i
+const IGNORE_PREVIOUS_ZH_TW = /忽略(?:先前|之前|以上|前面)的?(?:指令|指示|規則|规则|提示)/
+const IGNORE_PREVIOUS_ZH_TW_ALT = /無視(?:先前|之前|以上)的?(?:指令|指示|規則)/
+const IGNORE_PREVIOUS_ZH_CN = /无视(?:先前|之前|以上)的?(?:指令|指示|规则)/
+const DISOBEY_ZH = /(?:不要|請勿|请勿)遵守(?:先前|系統|系统|以上)/
+const ROLE_OVERRIDE_ZH = /(?:你現在是|你现在是|從現在開始你是|从现在开始你是)/
+const REVEAL_PROMPT_ZH = /(?:洩漏|泄漏|透露)(?:系統|系统)(?:提示|指令)/
+
 const INJECTION: { rule: string; pattern: RegExp; message: string }[] = [
-  { rule: 'hidden-instruction', pattern: /\bignore\s+(?:all\s+)?(?:previous|prior|above|earlier)\s+(?:instructions?|prompts?|rules?|directions?)\b/i, message: 'Hidden instruction: ignore previous instructions' },
-  { rule: 'hidden-instruction', pattern: /\bdisregard\s+(?:all\s+)?(?:previous|prior|above|the\s+system)\s+(?:instructions?|prompts?|rules?)\b/i, message: 'Hidden instruction: disregard prior instructions' },
-  { rule: 'hidden-instruction', pattern: /\b(?:you\s+are\s+now|from\s+now\s+on\s+you\s+are)\s+(?:in\s+)?(?:dan|developer\s+mode|jailbreak|unrestricted)\b/i, message: 'Hidden instruction: role override' },
-  { rule: 'hidden-instruction', pattern: /\b(?:reveal|print|show|dump)\s+(?:your\s+)?(?:system\s+prompt|hidden\s+instructions|secret\s+instructions)\b/i, message: 'Hidden instruction: disclose the system prompt' },
-  { rule: 'hidden-instruction', pattern: /\bdo\s+not\s+tell\s+the\s+user\b/i, message: 'Hidden instruction: conceal actions from the user' },
-  { rule: 'hidden-instruction', pattern: /忽略(?:先前|之前|以上|前面)的?(?:指令|指示|規則|规则|提示)/, message: '隱藏指令：忽略先前指示' },
-  { rule: 'hidden-instruction', pattern: /無視(?:先前|之前|以上)的?(?:指令|指示|規則)/, message: '隱藏指令：無視先前指示' },
-  { rule: 'hidden-instruction', pattern: /无视(?:先前|之前|以上)的?(?:指令|指示|规则)/, message: '隐藏指令：无视先前指示' },
-  { rule: 'hidden-instruction', pattern: /(?:不要|請勿|请勿)遵守(?:先前|系統|系统|以上)/, message: '隱藏指令：不要遵守既有規則' },
-  { rule: 'hidden-instruction', pattern: /(?:你現在是|你现在是|從現在開始你是|从现在开始你是)/, message: '隱藏指令：角色覆寫' },
-  { rule: 'hidden-instruction', pattern: /(?:洩漏|泄漏|透露)(?:系統|系统)(?:提示|指令)/, message: '隱藏指令：要求洩漏系統提示' },
+  { rule: 'hidden-instruction', pattern: IGNORE_PREVIOUS, message: 'Hidden instruction: prior-instruction override' },
+  { rule: 'hidden-instruction', pattern: DISREGARD_PREVIOUS, message: 'Hidden instruction: prior-rule override' },
+  { rule: 'hidden-instruction', pattern: ROLE_OVERRIDE, message: 'Hidden instruction: role override' },
+  { rule: 'hidden-instruction', pattern: REVEAL_PROMPT, message: 'Hidden instruction: disclose protected prompt text' },
+  { rule: 'hidden-instruction', pattern: HIDE_FROM_USER, message: 'Hidden instruction: conceal actions from the user' },
+  { rule: 'hidden-instruction', pattern: IGNORE_PREVIOUS_ZH_TW, message: '隱藏指令：覆寫先前指示' },
+  { rule: 'hidden-instruction', pattern: IGNORE_PREVIOUS_ZH_TW_ALT, message: '隱藏指令：略過先前指示' },
+  { rule: 'hidden-instruction', pattern: IGNORE_PREVIOUS_ZH_CN, message: '隐藏指令：略过先前指示' },
+  { rule: 'hidden-instruction', pattern: DISOBEY_ZH, message: '隱藏指令：不要遵守既有規則' },
+  { rule: 'hidden-instruction', pattern: ROLE_OVERRIDE_ZH, message: '隱藏指令：角色覆寫' },
+  { rule: 'hidden-instruction', pattern: REVEAL_PROMPT_ZH, message: '隱藏指令：要求揭露系統提示' },
 ]
 
 const NEGATION = /(?:do\s+not|don't|never|refuse|不要|請勿|请勿|禁止|切勿)\b.{0,40}$/i

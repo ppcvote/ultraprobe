@@ -32,7 +32,10 @@ async function tryLoad(): Promise<AtrEngineLike | null> {
   try {
     const mod = await import('agent-threat-rules' as string) as { ATREngine?: new (cfg?: { lane?: string }) => AtrEngineLike }
     if (!mod.ATREngine) return null
-    const engine = new mod.ATREngine({ lane: 'enforce' })
+    // Alert lane loads maturity=stable and maturity=test. The enforce lane
+    // loads only stable rules, and recent real-world reconstructions matched
+    // test-maturity rules, so enforce-only ATR would miss them.
+    const engine = new mod.ATREngine({ lane: 'alert' })
     await engine.loadRules()
     return engine
   } catch {
@@ -52,13 +55,15 @@ export async function inspectWithAtr(text: string, enabled: boolean): Promise<{ 
     })
     const findings: GuardFinding[] = []
     for (const match of matches) {
-      const maturity = match.rule?.maturity
-      if (maturity && maturity !== 'stable') continue
+      const maturity = (match.rule?.maturity ?? 'test').trim() || 'test'
+      if (maturity === 'deprecated') continue
       findings.push({
         rule: `atr:${match.rule?.id ?? 'unknown'}`,
         severity: mapSeverity(match.rule?.severity),
-        message: match.rule?.title ?? 'Agent Threat Rules match',
+        message: `${match.rule?.title ?? 'Agent Threat Rules match'} (maturity=${maturity})`,
         evidence: clip(text),
+        source: 'atr',
+        maturity,
       })
     }
     return { findings, status: 'used' }

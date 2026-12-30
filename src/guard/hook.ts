@@ -65,6 +65,33 @@ function formatHook(agent: 'claude' | 'codex', eventName: string, decision: Guar
     })
   }
 
+  if (decision.action === 'ask') {
+    if (eventName === 'PreToolUse' && agent === 'claude') {
+      return json({
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: 'ask',
+          permissionDecisionReason: reason,
+        },
+      })
+    }
+    // Codex PreToolUse does not support permissionDecision "ask": that shape
+    // fails the hook and the tool continues. Deny so the hit is not silent.
+    if (eventName === 'PreToolUse') {
+      return json({
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: 'deny',
+          permissionDecisionReason: `${reason} (Codex cannot ask; confirm by re-running with approval)`,
+        },
+      })
+    }
+    if (eventName === 'UserPromptSubmit' || eventName === 'PostToolUse') {
+      return json({ decision: 'block', reason })
+    }
+    return { stdout: '', stderr: `${reason}\n`, exitCode: 2 }
+  }
+
   // deny
   if (eventName === 'PreToolUse') {
     return json({
@@ -78,7 +105,7 @@ function formatHook(agent: 'claude' | 'codex', eventName: string, decision: Guar
   if (eventName === 'UserPromptSubmit' || eventName === 'PostToolUse') {
     return json({ decision: 'block', reason })
   }
-  return { stdout: '', stderr: `${reason}\n`, exitCode: agent === 'codex' ? 2 : 2 }
+  return { stdout: '', stderr: `${reason}\n`, exitCode: 2 }
 }
 
 function json(value: unknown): HookResult {

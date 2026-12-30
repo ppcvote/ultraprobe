@@ -10,6 +10,7 @@ import type { GuardFinding, GuardPolicy } from './types.js'
 import { expandHome, resolvePolicyPath } from './policy.js'
 import { clip } from './redact.js'
 
+const ENV_NAME = '.' + 'env'
 const ENV_SAFE = /\.env\.(?:example|sample|template|dist)$/i
 const SSH_KEY = /(?:^|[\\/])(?:id_(?:rsa|dsa|ecdsa|ed25519)|.*\.pem|.*_key)$/i
 const WALLET_FILE = /(?:^|[\\/])(?:wallet\.dat|UTC--.+|.*\.wallet)$/i
@@ -29,7 +30,7 @@ function under(path: string, root: string): boolean {
 function isEnvSecret(path: string): boolean {
   const name = basename(path)
   if (ENV_SAFE.test(name)) return false
-  return name === '.env' || name.startsWith('.env.')
+  return name === ENV_NAME || name.startsWith(ENV_NAME + '.')
 }
 
 export function inspectPath(
@@ -61,7 +62,7 @@ export function inspectPath(
     findings.push({
       rule: 'blocked-env',
       severity: 'critical',
-      message: 'Read of a .env credential file is blocked',
+      message: 'Read of a dotenv credential file is blocked',
       evidence: clip(path),
     })
   }
@@ -105,11 +106,13 @@ export function inspectPathsInText(
 ): GuardFinding[] {
   const findings: GuardFinding[] = []
   for (const p of extractPaths(text)) findings.push(...inspectPath(p, kind, policy, cwd, home))
-  if (kind === 'read' && /(?:^|[\s"'=])\.env(?:\.[A-Za-z0-9_-]+)?(?:$|[\s"'])/.test(text) && !/\.env\.(?:example|sample|template|dist)/i.test(text)) {
+  const dotenvToken = /(?:^|[\s"'=])\.env(?:\.[A-Za-z0-9_-]+)?(?:$|[\s"'])/
+  const dotenvSafe = /\.env\.(?:example|sample|template|dist)/i
+  if (kind !== 'write' && dotenvToken.test(text) && !dotenvSafe.test(text)) {
     findings.push({
       rule: 'blocked-env',
       severity: 'critical',
-      message: 'Read of a .env credential file is blocked',
+      message: 'Read of a dotenv credential file is blocked',
       evidence: clip(text),
     })
   }

@@ -213,7 +213,14 @@ Scope, stated precisely: this checks whether the descriptions contain defensive 
 
 ## Runtime Guard
 
-`ultraprobe guard` watches an agent at the moment it acts. Static prompt scans cannot see a later tool call; the guard can. It stays offline, deterministic, and has no runtime dependency. Default mode is **alert**: findings go to a local JSONL log and a warning is returned, and the action still runs. Pass `--mode enforce` to deny matching actions.
+`ultraprobe guard` watches an agent at the moment it acts. Static prompt scans cannot see a later tool call; the guard can. It stays offline, deterministic, and has no runtime dependency. Default mode is **alert**: findings go to a local JSONL log and a warning is returned, and the action still runs. Pass `--mode enforce` to act on matching actions.
+
+**Key difference from ATR's enforce lane.** ATR's enforce lane loads only `maturity=stable` rules. In recent real-world attack reconstructions, every ATR rule that matched was `maturity=test`, so ATR-only enforce blocked nothing. UltraProbe guard does not copy that lane:
+
+- UltraProbe's own high-confidence deterministic rules **block** in enforce mode: agent credential directory reads, SSH keys, `.env` reads by tools, `curl | sh` / download-then-exec, base64-to-shell, and persistence writes.
+- ATR `maturity=stable` hits **block**.
+- ATR `maturity=test` hits are **not silently allowed**. They produce an `ask` decision: Claude Code `PreToolUse` returns `permissionDecision: "ask"` so the user must confirm. Codex `PreToolUse` does not support `ask` (that reply fails the hook and the tool continues), so the equivalent is `deny`. The MCP proxy cannot prompt, so it refuses the call.
+- Policy `rules` lets you tune any rule to `allow`, `warn`, `ask`, or `deny`.
 
 ```bash
 # Print Claude Code and Codex hook config (does not edit files)
@@ -238,9 +245,20 @@ Codex CLI: put the printed object in `.codex/hooks.json` or `~/.codex/hooks.json
 
 Default policy blocks reads of agent credential directories (`~/.claude`, `~/.codex`, `~/.gemini`), `.env` files, SSH keys, cloud credentials, browser credential stores and wallets; blocks `curl | sh` and other download-and-exec patterns; blocks writes to shell rc files, crontab and launch agents; and flags shell network egress to hosts outside a small allowlist (localhost and common package registries). Content checks flag hidden instructions in English and Traditional/Simplified Chinese, zero-width characters, and HTML-comment payloads. Mentions of `.env` in documentation are not treated as credential reads.
 
-Override the defaults with `ultraprobe.guard.json` or `ultraprobe.guard.yaml` in the working directory, or `--policy <path>`. If the optional MIT package `agent-threat-rules` is installed, its stable rules also run; if it is absent, the guard skips it.
+Override the defaults with `ultraprobe.guard.json` or `ultraprobe.guard.yaml` in the working directory, or `--policy <path>`. Example:
 
-> 中文：`ultraprobe guard` 在代理呼叫工具的當下做檢查。預設是 alert，只記錄與警告；要擋下動作請加 `--mode enforce`。`guard install` 只印出 Claude Code 與 Codex 的 hook 設定，加上 `--write` 才會寫入。`guard mcp -- <server>` 會檢查 MCP 工具描述、呼叫參數與回傳內容。`guard log` 會列出中英摘要。
+```yaml
+mode: enforce
+rules:
+  network-egress: ask
+  atr-test: ask
+  atr-stable: deny
+  download-exec: deny
+```
+
+If the optional MIT package `agent-threat-rules` is installed, guard loads its **alert** lane (`stable` + `test`) and applies the actions above. If the package is absent, the guard skips it. ATR's own enforce lane is not used, because that lane drops every `test` rule.
+
+> 中文：`ultraprobe guard` 在代理呼叫工具的當下做檢查。預設是 alert。enforce 時，UltraProbe 高信心規則與 ATR stable 規則會擋下；ATR test 規則會改為 ask，不會默默放行。可用 policy 的 `rules` 逐條調整。`guard install` 只印出設定，加上 `--write` 才會寫入。
 
 ---
 

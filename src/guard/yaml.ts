@@ -52,7 +52,7 @@ function peekNext(lines: string[], from: number): string | undefined {
 }
 
 function splitKey(line: string): { key: string; rest: string } | null {
-  const m = line.match(/^([A-Za-z0-9_.-]+)\s*:\s*(.*)$/)
+  const m = line.match(/^([A-Za-z0-9_.:-]+)\s*:\s*(.*)$/)
   if (!m) return null
   return { key: m[1], rest: m[2] }
 }

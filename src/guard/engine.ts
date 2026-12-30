@@ -13,6 +13,7 @@ import { inspectShell } from './shell.js'
 import { inspectWithAtr } from './atr.js'
 import { writeAudit } from './audit.js'
 import { clip, redactSecrets } from './redact.js'
+import { decideFindings } from './decide.js'
 
 const READ_TOOLS = /^(?:Read|read_file|read|cat|Glob|Grep|NotebookRead)$/i
 const WRITE_TOOLS = /^(?:Write|Edit|MultiEdit|NotebookEdit|apply_patch|write_file|search_replace)$/i
@@ -25,16 +26,16 @@ export async function evaluateGuard(event: GuardEvent, options: GuardOptions = {
   const policy = options.policy ?? loadPolicy({ cwd, home, path: options.policyPath, mode: options.mode })
   if (options.mode) policy.mode = options.mode
 
-  const findings: GuardFinding[] = []
-  findings.push(...inspectEvent(event, policy, cwd, home))
+  const findings: GuardFinding[] = inspectEvent(event, policy, cwd, home).map(f => ({ ...f, source: f.source ?? 'ultraprobe' }))
 
   const atrText = [event.command, event.text, ...(event.paths ?? [])].filter(Boolean).join('\n')
-  const atr = await inspectWithAtr(atrText, options.atr ?? policy.atr)
+  const atr = options.atrInspect
+    ? await options.atrInspect(atrText)
+    : await inspectWithAtr(atrText, options.atr ?? policy.atr)
   findings.push(...atr.findings)
 
   const unique = dedupe(findings)
-  const blocking = unique.some(f => f.severity === 'high' || f.severity === 'critical')
-  const action = unique.length === 0 ? 'allow' : policy.mode === 'enforce' && blocking ? 'deny' : 'warn'
+  const action = decideFindings(unique, policy)
   const reason = unique.length === 0
     ? 'No guard findings'
     : unique.map(f => f.message).join('; ')

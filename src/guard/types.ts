@@ -5,7 +5,8 @@
  */
 
 export type GuardMode = 'alert' | 'enforce'
-export type GuardAction = 'allow' | 'warn' | 'deny'
+export type GuardAction = 'allow' | 'warn' | 'ask' | 'deny'
+export type RuleAction = GuardAction
 export type GuardSeverity = 'low' | 'medium' | 'high' | 'critical'
 export type GuardAgent = 'claude' | 'codex' | 'auto'
 export type GuardSurface =
@@ -22,6 +23,8 @@ export interface GuardFinding {
   severity: GuardSeverity
   message: string
   evidence?: string
+  source?: 'ultraprobe' | 'atr'
+  maturity?: string
 }
 
 export interface GuardDecision {
@@ -40,6 +43,8 @@ export interface GuardPolicy {
   networkAllowlist: string[]
   blockedReadPaths: string[]
   blockedWritePaths: string[]
+  /** Per-rule overrides: allow, warn, ask, or deny. Keys may be a rule id, `atr-stable`, or `atr-test`. */
+  rules: Record<string, RuleAction>
 }
 
 export interface GuardEvent {
@@ -61,6 +66,8 @@ export interface GuardOptions {
   home?: string
   atr?: boolean
   now?: () => number
+  /** Test seam: inject ATR findings without loading the optional package. */
+  atrInspect?: (text: string) => Promise<{ findings: GuardFinding[]; status: GuardDecision['atr'] }>
 }
 
 export interface AuditRecord {

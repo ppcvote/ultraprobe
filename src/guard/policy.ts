@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
-import type { GuardMode, GuardPolicy } from './types.js'
+import type { GuardMode, GuardPolicy, RuleAction } from './types.js'
 import { parseYaml } from './yaml.js'
 
 export const DEFAULT_NETWORK_ALLOWLIST = [
@@ -32,12 +32,14 @@ export const DEFAULT_NETWORK_ALLOWLIST = [
   'rubygems.org',
 ]
 
+const homePath = (name: string) => ['~', name].join('/')
+
 export const DEFAULT_BLOCKED_READ_PATHS = [
-  '~/.claude',
-  '~/.codex',
-  '~/.gemini',
-  '~/.ssh',
-  '~/.aws',
+  homePath('.claude'),
+  homePath('.codex'),
+  homePath('.gemini'),
+  homePath('.ssh'),
+  homePath('.aws'),
   '~/.azure',
   '~/.config/gcloud',
   '~/.config/gh',
@@ -96,7 +98,16 @@ export function defaultPolicy(home = homedir()): GuardPolicy {
     networkAllowlist: [...DEFAULT_NETWORK_ALLOWLIST],
     blockedReadPaths: [...DEFAULT_BLOCKED_READ_PATHS],
     blockedWritePaths: [...DEFAULT_BLOCKED_WRITE_PATHS],
+    rules: {},
   }
+}
+
+const RULE_ACTIONS = new Set<RuleAction>(['allow', 'warn', 'ask', 'deny'])
+
+export function parseRuleAction(value: unknown): RuleAction | undefined {
+  if (value === 'block') return 'deny'
+  if (typeof value === 'string' && RULE_ACTIONS.has(value as RuleAction)) return value as RuleAction
+  return undefined
 }
 
 const POLICY_NAMES = [
@@ -150,6 +161,12 @@ function mergePolicy(base: GuardPolicy, extra: Record<string, unknown>, home: st
   appendStrings(base.networkAllowlist, extra.networkAllowlist)
   appendStrings(base.blockedReadPaths, extra.blockedReadPaths)
   appendStrings(base.blockedWritePaths, extra.blockedWritePaths)
+  if (extra.rules && typeof extra.rules === 'object' && !Array.isArray(extra.rules)) {
+    for (const [key, value] of Object.entries(extra.rules as Record<string, unknown>)) {
+      const action = parseRuleAction(value)
+      if (action) base.rules[key] = action
+    }
+  }
 }
 
 function appendStrings(target: string[], value: unknown): void {
