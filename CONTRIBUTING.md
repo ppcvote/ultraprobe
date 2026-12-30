@@ -7,7 +7,7 @@ Thanks for your interest in contributing! Here's how to get started.
 ```bash
 git clone https://github.com/ppcvote/ultraprobe.git
 cd ultraprobe
-npm install   # dev tools only: TypeScript, tsx, esbuild
+npm ci        # lockfile install of dev tools: TypeScript, tsx, esbuild
 npm run build # TypeScript → dist/
 npm test      # starts the CLI repeatedly, so allow ~30 seconds
 ```
@@ -43,7 +43,7 @@ src/
 1. **Zero runtime dependencies** — the core MUST work without any npm packages
 2. **<5ms for local scans** — defense + PII scanning must be instant
 3. **Regex-first** — deterministic checks before any LLM analysis
-4. **Node.js 18.11+ built-ins only** — use `util.parseArgs()`, `fetch()`, `node:test`
+4. **Node.js 22.0+ built-ins only** — use `util.parseArgs()`, `fetch()`, `node:test`
 
 ## Adding a New Defense Vector
 

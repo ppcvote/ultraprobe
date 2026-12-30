@@ -29,7 +29,7 @@
 - **Multi-provider Router** -- Route LLM calls across OpenAI, Anthropic, Gemini with cost tracking
 - **SARIF Output** -- GitHub Code Scanning compatible output for CI/CD
 
-Zero dependencies. Works with Node.js 18.11+.
+Zero dependencies. Works with Node.js 22.0+.
 
 ---
 

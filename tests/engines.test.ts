@@ -1,9 +1,9 @@
 /**
  * ultraprobe — declared Node.js minimum
  *
- * The CLI gives util.parseArgs() a `default` for some options. Node added that option in
- * 18.11.0 (nodejs.org/docs/latest-v18.x/api/util.html, util.parseArgs history), so
- * `engines` must not promise an older Node.
+ * CI runs the suite on Node 22, 24, and 26. `engines` must not promise an older Node
+ * than that matrix, and must stay at or above 18.11.0 because the CLI uses
+ * util.parseArgs() `default`.
  *
  * MIT License — Copyright (c) 2026 Ultra Lab
  */
@@ -15,11 +15,11 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 describe('package.json engines', () => {
-  it('requires Node 18.11.0 or newer', () => {
+  it('requires Node 22.0.0 or newer, matching the CI matrix', () => {
     const pkg = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8'))
     const m = /^>=\s*(\d+)\.(\d+)\.(\d+)$/.exec(pkg.engines.node)
     assert.ok(m, `unexpected engines.node: ${pkg.engines.node}`)
-    const [major, minor] = [Number(m[1]), Number(m[2])]
-    assert.ok(major > 18 || (major === 18 && minor >= 11), `engines.node ${pkg.engines.node} is older than 18.11.0`)
+    const major = Number(m[1])
+    assert.ok(major >= 22, `engines.node ${pkg.engines.node} is older than the CI minimum 22.0.0`)
   })
 })
