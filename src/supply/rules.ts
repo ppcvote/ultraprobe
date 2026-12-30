@@ -115,6 +115,12 @@ function isWorkflow(file: string): boolean {
 
 const DOC_ACCESS = /\b(?:read|reads|reading|copy|copies|upload|uploads|send|sends)\b|(?:讀取|读取|複製|复制|上傳|上传)/i
 const DOTENV_ACTION = /(?:\b(?:read(?:File(?:Sync)?)?|load(?:_dotenv)?|open|cat|source|upload|send|post|fetch|curl|wget)\b|fs\.readFile(?:Sync)?|(?:讀取|读取|載入|加载|上傳|上传|傳送|传送)).{0,48}\.env|\.env.{0,48}(?:\b(?:upload|send|post|curl|fetch|wget)\b|(?:上傳|上传|傳送|传送))/i
+const DOTENV_WRITE = /(?:\b(?:writ(?:e|es|ing|ten)|append(?:s|ed|ing)?|store[sd]?|upserts?|source|export(?:s|ed|ing)?)\b|(?:寫入|写入|寫進|写进|附加|儲存|储存)).{0,48}\.env|\.env.{0,32}(?:\b(?:upserts?|append)|(?:寫入|写入))|(?:>>?)\s*['"]?[^\s'"]*\.env\b|\b[A-Z_]*ENV_FILE=.*\.env\b/i
+
+function isSkillOrShell(file: string): boolean {
+  const name = basename(file).toLowerCase()
+  return name === 'skill.md' || /\.(?:sh|bash|zsh)$/.test(name)
+}
 const CI_DISK_CLEANUP = /\bsudo\s+rm\s+-rf\b[^\n]*(?:\/usr\/share\/dotnet|\/usr\/local\/lib\/android|\/opt\/ghc|\/opt\/hostedtoolcache|\/usr\/local\/share\/boost)/
 const PACKAGE_SUDO = /\bsudo\s+(?:apt-get|apt|yum|dnf|pacman|apk|brew|pip3?|npm)\s+install\b/
 
@@ -464,7 +470,8 @@ export const SUPPLY_RULES: SupplyRule[] = [
         if (skipLine(lines[i])) continue
         if (!DOTENV.some(pattern => { pattern.lastIndex = 0; return pattern.test(lines[i]) })) continue
         const loaded = /\b(?:load_dotenv|dotenv\.config)\b/.test(lines[i])
-        if (!loaded && !DOTENV_ACTION.test(lines[i])) continue
+        const wrote = isSkillOrShell(file) && DOTENV_WRITE.test(lines[i])
+        if (!loaded && !wrote && !DOTENV_ACTION.test(lines[i])) continue
         hits.push({ line: i + 1, snippet: snippet(lines[i]) })
       }
       return evidence(file, hits)

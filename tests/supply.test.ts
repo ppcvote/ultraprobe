@@ -239,6 +239,7 @@ describe('supply false positives and safety', () => {
       ['risk-review/workflow-secret', 'supply-ssh-keys'],
       ['risk-review/dotenv-read', 'supply-dotenv'],
       ['risk-review/dotenv-send', 'supply-dotenv'],
+      ['risk-review/dotenv-write', 'supply-dotenv'],
       ['risk-review/agent-home-skill', 'supply-agent-home'],
       ['risk-review/download-chain', 'supply-download-then-run'],
       ['risk-review/sudo-and-chmod', 'supply-privilege-escalation'],
