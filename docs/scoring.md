@@ -77,9 +77,9 @@ Declared values (CLI flags or `--exposure`) win. Otherwise the scorer infers wha
 | Credential access | 10 | `--credentials` / `--no-credentials` |
 | MCP servers | 2 each, cap 10 | `--mcp-servers N`; inferred from supply items of kind `mcp` |
 | Unpinned dependencies | 6 | `--unpinned` / `--no-unpinned` |
-| Shell, network, or credentials undeclared | 5 once | Applied when any of the three is still `unknown` |
+| Shell, network, or credentials undeclared | 5 once | Ledger label: `unknown exposure, declare to remove`. Applied when any of the three is still `unknown`. Declare the factors to drop this line. |
 
-Inference from findings is conservative and only sets a factor to `true` (credential-like, shell-like, network-like, or unpinned-like rule ids and titles on supply or generic findings). A missing prompt-defense check does **not** by itself mean the agent has shell, network, or credentials. Inference never treats a control as present.
+Exposure comes only from **declared** factors (CLI flags or an exposure file) or **detected capabilities** (supply / generic findings that show shell, network, credential, MCP, or unpinned behaviour, MCP items in a supply report, or an API key found by PII scan). A missing prompt-defense check does **not** imply shell, network, or credential access. Inference never treats a control as present.
 
 ### 5. Controls
 
@@ -143,7 +143,7 @@ Each boolean may also be `"unknown"`. CLI flags override the file.
 - The score only sees the JSON you pass in. It does not re-scan prompts, skills, or MCP servers.
 - Pattern-based scans can miss a defense or flag a benign line. The score inherits those misses and false positives.
 - Agreement weight needs independent `source` names. Two copies of the same scan are one source.
-- Undeclared exposure is treated cautiously, not as safe.
+- Undeclared exposure is treated cautiously, not as safe. The −5 line is labelled `unknown exposure, declare to remove`.
 - Runtime behaviour, model choice, and incident history are out of scope.
 - Changing `score-1.0.0` constants changes scores. Pin the UltraProbe version in CI.
 - **Not a guarantee. Not actuarial. Not a certification by itself.** The optional badge records what was scored; it does not prove the deployment is safe. See [verified-badge.md](./verified-badge.md).

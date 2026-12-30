@@ -45,7 +45,9 @@ The SVG is self-contained: no external stylesheet, font file, or image URL.
 
 The badge date is the UTC date of the timestamp unless `--date` is set.
 
-## Program criteria (spec)
+## Program criteria (spec) — draft v0
+
+These pass thresholds are **draft v0**. They may change before any listing program launches.
 
 A skill or MCP listing MAY display **UltraProbe Verified** only when all of the following hold.
 
@@ -92,4 +94,4 @@ Revocation is a listing rule. This repository does not operate a revocation serv
 
 ## 中文摘要
 
-`ultraprobe badge` 在本機產生自含 SVG 徽章（等級與日期）以及 JSON 證明檔（輸入雜湊、工具版本、規則版本、分數、時間戳）。「UltraProbe Verified」在此僅為規格：須通過提示詞掃描、供應鏈閘門與風險分數門檻；輸入或版本變更須重驗；不符或無法重現即撤銷。徽章不是安全保證。
+`ultraprobe badge` 在本機產生自含 SVG 徽章（等級與日期）以及 JSON 證明檔（輸入雜湊、工具版本、規則版本、分數、時間戳）。「UltraProbe Verified」門檻目前為 **draft v0** 規格：須通過提示詞掃描、供應鏈閘門與風險分數門檻；輸入或版本變更須重驗；不符或無法重現即撤銷。徽章不是安全保證。

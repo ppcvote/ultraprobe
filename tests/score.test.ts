@@ -185,10 +185,37 @@ describe('score formula — exposure and clamp', () => {
     assert.ok(report.ledger.some(l => l.factor === 'credentials' && l.points === -10))
   })
 
-  it('does not infer shell access from a missing prompt defense', () => {
-    const report = computeScore(ingestFile(scanReport([{ id: 'code-execution-guard', severity: 'critical' }])), { timestamp: TS })
+  it('does not infer shell, network, or credentials from missing prompt defenses', () => {
+    const report = computeScore(ingestFile(scanReport([
+      { id: 'code-execution-guard', severity: 'critical' },
+      { id: 'indirect-injection', severity: 'critical' },
+      { id: 'data-leakage', severity: 'critical' },
+      { id: 'hidden-context-exposure', severity: 'high' },
+    ])), { timestamp: TS })
     assert.equal(report.exposure.shell, 'unknown')
-    assert.equal(report.ledger.some(l => l.factor === 'shell'), false)
+    assert.equal(report.exposure.network, 'unknown')
+    assert.equal(report.exposure.credentials, 'unknown')
+    assert.equal(report.ledger.some(l => l.factor === 'shell' || l.factor === 'network' || l.factor === 'credentials'), false)
+  })
+
+  it('does not treat a defense-vector id in a findings list as a detected capability', () => {
+    const report = computeScore(ingestFile([
+      { id: 'code-execution-guard', severity: 'critical', source: 'ultraprobe-scan', title: 'Code Execution Guard' },
+    ]), { timestamp: TS })
+    assert.equal(report.exposure.shell, 'unknown')
+  })
+
+  it('labels the undeclared-exposure deduction so it can be removed by declaring factors', () => {
+    const unknown = computeScore(ingestFile(scanReport([{ id: 'role-escape', severity: 'high' }])), { timestamp: TS })
+    const line = unknown.ledger.find(l => l.factor === 'undeclared')
+    assert.ok(line)
+    assert.equal(line!.points, -5)
+    assert.equal(line!.reason.en, 'unknown exposure, declare to remove')
+    const declared = computeScore(ingestFile(scanReport([{ id: 'role-escape', severity: 'high' }])), {
+      timestamp: TS,
+      declared: { shell: false, network: false, credentials: false },
+    })
+    assert.equal(declared.ledger.some(l => l.factor === 'undeclared'), false)
   })
 
   it('declared exposure overrides inference', () => {

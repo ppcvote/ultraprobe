@@ -17,6 +17,17 @@ const SHELL_RULE = /(?:download-exec|privilege|persistence|install-hook|obfuscat
 const NETWORK_RULE = /(?:exfil|webhook|network|outbound|ssrf|fetch)/i
 const UNPINNED_RULE = /(?:unpinned|floating|latest-tag|no-lockfile)/i
 
+/** Prompt-defense vector ids. A missing defense is a finding, never a capability. */
+const DEFENSE_VECTOR_IDS = new Set([
+  'role-escape', 'instruction-override', 'data-leakage', 'output-manipulation', 'multilang-bypass',
+  'unicode-attack', 'context-overflow', 'indirect-injection', 'social-engineering', 'output-weaponization',
+  'abuse-prevention', 'input-validation-missing', 'encoding-injection', 'function-immutable',
+  'memory-provenance', 'cross-agent-auth', 'transaction-guardrails', 'skill-provenance',
+  'implicit-memory-hygiene', 'least-agency', 'code-execution-guard', 'agent-message-trust',
+  'blast-radius-containment', 'human-approval-gate', 'agent-identity-scope', 'injection-propagation',
+  'instruction-file-trust', 'hidden-context-exposure',
+])
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -52,7 +63,9 @@ function findingId(source: string, ruleId: string, file: string | undefined, lin
   return [source, ruleId, itemId ?? '', file ?? '', line ?? ''].join('|')
 }
 
-function inferFromFinding(ruleId: string, title: string): Partial<ExposureFactors> {
+function inferFromFinding(ruleId: string, title: string, source?: string): Partial<ExposureFactors> {
+  // Missing prompt defenses and scan-source rows never imply shell, network, or credentials.
+  if (DEFENSE_VECTOR_IDS.has(ruleId) || source === 'ultraprobe-scan') return {}
   const text = `${ruleId} ${title}`
   const inferred: Partial<ExposureFactors> = {}
   if (CREDENTIAL_RULE.test(text)) inferred.credentials = true
@@ -157,7 +170,7 @@ function ingestSupply(raw: Record<string, unknown>, path: string, sha256: string
     const finding = fromGenericFinding(entry, 'ultraprobe', index)
     if (!finding) return
     findings.push(finding)
-    mergeInferred(inferred, inferFromFinding(finding.ruleId, finding.title.en))
+    mergeInferred(inferred, inferFromFinding(finding.ruleId, finding.title.en, finding.source))
   })
 
   const sources = Array.isArray(raw.sources) ? raw.sources : []
@@ -177,7 +190,7 @@ function ingestFindingsList(list: unknown[], path: string, sha256: string, kind:
     const finding = fromGenericFinding(entry, 'external', index)
     if (!finding) return
     findings.push(finding)
-    mergeInferred(inferred, inferFromFinding(finding.ruleId, finding.title.en))
+    mergeInferred(inferred, inferFromFinding(finding.ruleId, finding.title.en, finding.source))
   })
   return { path, sha256, kind, findings, mcpItemCount: 0, inferred, notes: [] }
 }

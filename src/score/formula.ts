@@ -152,8 +152,8 @@ function underwritingOf(
   const undeclared = (['shell', 'network', 'credentials'] as const).filter(k => exposure[k] === 'unknown')
   if (undeclared.length > 0) {
     keyExposures.push({
-      en: `Exposure not attested: ${undeclared.join(', ')}.`,
-      zhTW: `尚未聲明的曝險：${undeclared.join('、')}。`,
+      en: `unknown exposure, declare to remove: ${undeclared.join(', ')}.`,
+      zhTW: `未知曝險，聲明後即可移除此扣分：${undeclared.join('、')}。`,
     })
   }
   if (keyExposures.length === 0) {
@@ -211,8 +211,8 @@ function underwritingOf(
   }
   if (origin.shell === 'unknown' || origin.network === 'unknown') {
     recommendedControls.push({
-      en: 'Attest shell and network exposure in an exposure file so the score is not using the undeclared default.',
-      zhTW: '以曝險檔聲明 shell 與網路權限，避免分數套用未聲明的預設扣分。',
+      en: 'unknown exposure, declare to remove: attest shell, network, and credential access in an exposure file.',
+      zhTW: '未知曝險，聲明後即可移除此扣分：請在曝險檔聲明 shell、網路與憑證權限。',
     })
   }
 
@@ -304,7 +304,7 @@ export function computeScore(inputs: IngestedInput[], options: ScoreOptions): Sc
 
   const undeclaredCore = (['shell', 'network', 'credentials'] as const).some(k => exposure[k] === 'unknown')
   if (undeclaredCore) {
-    deductExposure('undeclared', EXPOSURE_POINTS.undeclared, 'Shell, network, or credential exposure was not attested.', '尚未聲明 shell、網路或憑證曝險。')
+    deductExposure('undeclared', EXPOSURE_POINTS.undeclared, 'unknown exposure, declare to remove', '未知曝險，聲明後即可移除此扣分')
   }
 
   if (exposure.guard === true) {
