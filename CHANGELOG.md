@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - `ultraprobe score` reads scan, supply, and findings JSON and writes a deterministic 0–100 risk score, grade A–F, a point-by-point ledger, and an underwriting summary in English and Traditional Chinese. See `docs/scoring.md`.
 - `ultraprobe badge` writes a self-contained SVG badge and an attestation JSON. The UltraProbe Verified program is a spec only (`docs/verified-badge.md`, draft v0).
+- **`ultraprobe guard`** — runtime defense for Claude Code / Codex hooks and an MCP stdio proxy. Default mode is alert. Enforce fails closed: invalid hook input exits 2, project policy files can only tighten, and ATR cache/load failures deny. Claude Code enforce installs set `onFailure: "block"`. Codex still fails open on hook timeout or crash; that limit is documented in the README.
 
 ## [2.4.0] - 2026-12-30
 

@@ -10,6 +10,15 @@ export { scanDefense, hasSuspiciousUnicode } from './core/defense.js'
 export { detectPii, redactText, createVault, restore } from './core/pii.js'
 export { guard, createGuard } from './core/guard.js'
 export { sanitizeInput, containsMaliciousPatterns } from './core/sanitize.js'
+export { evaluateGuard, loadGuardPolicy, defaultGuardPolicy, inspectContent, runHook, runMcpProxy } from './guard/sdk.js'
+export type {
+  GuardDecision,
+  GuardFinding,
+  GuardPolicy,
+  GuardEvent as RuntimeGuardEvent,
+  GuardMode,
+  GuardAction,
+} from './guard/index.js'
 
 // Router
 export { routeRequest } from './router/router.js'

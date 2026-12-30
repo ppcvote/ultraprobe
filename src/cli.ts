@@ -27,6 +27,7 @@ import { runMonitorCli } from './monitor/cli.js'
 import { runReportCli } from './report/cli.js'
 import { runScore } from './score/cli.js'
 import { runBadge } from './badge/cli.js'
+import { runGuard } from './guard/cli.js'
 
 const OUTPUT_FORMATS: readonly OutputFormat[] = ['table', 'json', 'sarif']
 
@@ -41,6 +42,7 @@ ${cyan('USAGE')}
   ultraprobe report monthly|compliance      Monthly or compliance mapping report
   ultraprobe score  <results.json...>  Risk score from scan/supply JSON
   ultraprobe badge  <results.json...>  SVG badge + attestation JSON
+  ultraprobe guard  <command>    Runtime defense for coding agents
   ultraprobe version             Print version
   ultraprobe help                Show this help
 
@@ -442,6 +444,9 @@ export function run(): void {
         process.stderr.write(`Error: ${err instanceof Error ? err.message : String(err)}\n`)
         process.exit(2)
       }
+      break
+    case 'guard':
+      handleAsync(runGuard(args.slice(1)))
       break
     case 'version':
     case '--version':
