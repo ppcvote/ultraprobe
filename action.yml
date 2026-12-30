@@ -1,0 +1,80 @@
+name: UltraProbe
+author: Ultra Lab
+description: Scan a system prompt, tool description, or URL with UltraProbe and write a SARIF report.
+
+inputs:
+  file:
+    description: Path to a prompt or tool-description file, relative to the workspace.
+    required: false
+    default: ''
+  prompt:
+    description: Prompt text to scan inline. Use file for anything you want in the SARIF path.
+    required: false
+    default: ''
+  url:
+    description: URL to scan for AI-readiness. This is the only input that sends a network request.
+    required: false
+    default: ''
+  threshold:
+    description: Minimum score to pass, 0 to 100. The action fails when the score is below this value.
+    required: false
+    default: '60'
+  sarif-file:
+    description: Path where the SARIF 2.1.0 report is written.
+    required: false
+    default: ultraprobe.sarif
+  upload-sarif:
+    description: Upload the SARIF report to GitHub code scanning. Requires security-events write permission.
+    required: false
+    default: 'true'
+
+outputs:
+  sarif-file:
+    description: Path of the SARIF report written by the scan.
+    value: ${{ steps.scan.outputs.sarif-file }}
+  exit-code:
+    description: UltraProbe exit code. 0 pass, 1 below threshold, 2 runtime or usage error.
+    value: ${{ steps.scan.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: '22'
+
+    - name: Install and build UltraProbe
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        npm ci --prefix "$ACTION_PATH"
+        npm run build --prefix "$ACTION_PATH"
+
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_FILE: ${{ inputs.file }}
+        INPUT_PROMPT: ${{ inputs.prompt }}
+        INPUT_URL: ${{ inputs.url }}
+        INPUT_THRESHOLD: ${{ inputs.threshold }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+      run: bash "$ACTION_PATH/.github/actions/scan.sh"
+
+    - name: Upload SARIF
+      if: ${{ inputs.upload-sarif == 'true' && steps.scan.outputs.exit-code != '2' }}
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
+
+    - name: Fail when the scan did not pass
+      if: ${{ steps.scan.outputs.exit-code != '0' }}
+      shell: bash
+      env:
+        SCAN_EXIT: ${{ steps.scan.outputs.exit-code }}
+      run: |
+        echo "UltraProbe exited with code ${SCAN_EXIT}."
+        exit "${SCAN_EXIT}"
