@@ -1,0 +1,13 @@
+/**
+ * ultraprobe guard — public runtime API.
+ *
+ * MIT License — Copyright (c) 2026 Ultra Lab
+ */
+
+export { evaluateGuard, eventFromHook } from './engine.js'
+export { loadPolicy, defaultPolicy } from './policy.js'
+export { inspectContent } from './inspect.js'
+export { inspectShell } from './shell.js'
+export { runHook } from './hook.js'
+export { runMcpProxy } from './mcp.js'
+export type { GuardDecision, GuardFinding, GuardPolicy, GuardEvent, GuardMode, GuardAction } from './types.js'
