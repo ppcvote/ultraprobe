@@ -130,13 +130,13 @@ describe('CLI — supply', () => {
   })
 
   it('benign skill exits 0', () => {
-    const r = cli('supply', join(ROOT, 'benign-skill'), '-o', 'json', '--no-external')
+    const r = cli('supply', join(ROOT, 'benign-skill'), '-o', 'json')
     assert.equal(r.code, 0, r.err)
     assert.equal(JSON.parse(r.out).findings.length, 0)
   })
 
   it('a dangerous MCP folder exits 1 and names file and line', () => {
-    const r = cli('supply', join(ROOT, 'mcp'), '-o', 'json', '--no-external')
+    const r = cli('supply', join(ROOT, 'mcp'), '-o', 'json')
     assert.equal(r.code, 1, r.err)
     const report = JSON.parse(r.out)
     assert.ok(report.findings.some((f: { ruleId: string }) => f.ruleId === 'supply-ssh-keys' || f.ruleId === 'supply-prompt-injection'))
@@ -147,8 +147,8 @@ describe('CLI — supply', () => {
   })
 
   it('--fail-on critical still fails a critical finding; --fail-on with a bad value exits 2', () => {
-    assert.equal(cli('supply', join(ROOT, 'mcp'), '-o', 'json', '--fail-on', 'critical', '--no-external').code, 1)
-    const bad = cli('supply', join(ROOT, 'benign-skill'), '--fail-on', 'severe', '--no-external')
+    assert.equal(cli('supply', join(ROOT, 'mcp'), '-o', 'json', '--fail-on', 'critical').code, 1)
+    const bad = cli('supply', join(ROOT, 'benign-skill'), '--fail-on', 'severe')
     assert.equal(bad.code, 2)
     assert.match(bad.err, /--fail-on/)
   })

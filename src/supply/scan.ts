@@ -91,3 +91,14 @@ export function findingsAtOrAbove(report: SupplyReport, failOn: Severity): Suppl
   const min = SEVERITY_RANK[failOn]
   return report.findings.filter(f => SEVERITY_RANK[f.severity] >= min)
 }
+
+/** Fail the gate on finding severity or on an aggregated dangerous item. */
+export function supplyGateFailed(report: SupplyReport, failOn: Severity): boolean {
+  if (findingsAtOrAbove(report, failOn).length > 0) return true
+  if (SEVERITY_RANK[failOn] <= SEVERITY_RANK.high && report.verdicts.some(v => v.verdict === 'dangerous')) return true
+  return false
+}
+
+export function adapterFailed(report: SupplyReport): boolean {
+  return report.sources.some(s => s.status === 'error')
+}

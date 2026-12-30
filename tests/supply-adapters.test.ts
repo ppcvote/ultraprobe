@@ -15,7 +15,7 @@ import { aggregateVerdicts } from '../src/supply/aggregate.js'
 import { runMcpScanner, toolsSnapshot } from '../src/supply/adapters/mcp-scanner.js'
 import { runSkillSpector } from '../src/supply/adapters/skillspector.js'
 import type { CommandRunner } from '../src/supply/adapters/run.js'
-import { scanSupply } from '../src/supply/scan.js'
+import { scanSupply, supplyGateFailed } from '../src/supply/scan.js'
 import { formatSupplyTable } from '../src/supply/report.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/supply')
@@ -154,8 +154,35 @@ describe('aggregator', () => {
   })
 
   it('scanSupply uses mocked adapters and reports skipped scanners', () => {
-    const report = scanSupply(join(ROOT, 'benign-skill'), { pathEnv: '' })
+    const report = scanSupply(join(ROOT, 'benign-skill'), { external: true, pathEnv: '' })
     assert.ok(report.sources.some(s => s.source === 'skillspector' && s.status === 'skipped'))
     assert.match(formatSupplyTable(report, 'en'), /skillspector: skipped/)
+  })
+
+  it('default scanSupply stays offline and does not list external scanners', () => {
+    const report = scanSupply(join(ROOT, 'benign-skill'))
+    assert.deepEqual(report.sources.map(s => s.source), ['ultraprobe'])
+  })
+
+  it('a dangerous aggregate verdict fails the default gate even with no high finding', () => {
+    const report = scanSupply(join(ROOT, 'benign-skill'))
+    report.verdicts[0].verdict = 'dangerous'
+    assert.equal(supplyGateFailed(report, 'high'), true)
+  })
+
+  it('SkillSpector scans a SKILL.md file root without doubling the path', () => {
+    const bins = fakePath(['skillspector'])
+    const calls: string[][] = []
+    const runner: CommandRunner = (_cmd, args) => {
+      calls.push(args)
+      return { code: 0, stdout: JSON.stringify({ risk_assessment: { recommendation: 'SAFE' }, issues: [] }), stderr: '', timedOut: false }
+    }
+    try {
+      const file = join(ROOT, 'benign-skill/SKILL.md')
+      runSkillSpector(file, [{ id: 'skill:SKILL.md', kind: 'skill', path: 'SKILL.md', files: ['SKILL.md'] }], runner, bins.dir)
+      assert.equal(calls[0][1], file)
+    } finally {
+      bins.cleanup()
+    }
   })
 })

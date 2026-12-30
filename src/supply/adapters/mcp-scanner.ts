@@ -101,9 +101,90 @@ export function runMcpScanner(
     }
   }
 
-  const mcpFiles = files.filter(f => mcpItems.some(item => item.files.includes(f.path)))
-  const snapshot = toolsSnapshot(mcpFiles)
-  if (snapshot.tools.length === 0) {
+  const findings: SupplyFinding[] = []
+  const itemVerdicts: Record<string, 'dangerous' | 'suspicious' | 'clean'> = {}
+  let scanned = 0
+
+  for (const item of mcpItems) {
+    const mcpFiles = files.filter(f => item.files.includes(f.path))
+    const snapshot = toolsSnapshot(mcpFiles)
+    if (snapshot.tools.length === 0) {
+      itemVerdicts[item.id] = 'clean'
+      continue
+    }
+    scanned++
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-'))
+    const toolsPath = join(dir, 'tools.json')
+    writeFileSync(toolsPath, JSON.stringify(snapshot, null, 2))
+    try {
+      const result = runner(bin, ['--analyzers', 'yara', '--format', 'raw', 'static', '--tools', toolsPath])
+      if (result.timedOut) {
+        return { status: 'error', note: 'mcp-scanner timed out', findings, itemVerdicts }
+      }
+      if (result.code !== 0 && result.code !== 1) {
+        return {
+          status: 'error',
+          note: `mcp-scanner exited ${result.code}: ${result.stderr.trim() || result.stdout.trim() || 'no output'}`,
+          findings,
+          itemVerdicts,
+        }
+      }
+      let data: unknown
+      try {
+        data = parseJson(result.stdout || result.stderr)
+      } catch (err) {
+        return {
+          status: 'error',
+          note: `mcp-scanner JSON could not be read: ${err instanceof Error ? err.message : String(err)}`,
+          findings,
+          itemVerdicts,
+        }
+      }
+
+      let unsafe = false
+      for (const row of collectResults(data)) {
+        const rowFindings = Array.isArray(row?.findings) ? row.findings : []
+        if (row?.is_safe === false || rowFindings.length > 0) unsafe = true
+        if (row?.is_safe === false && rowFindings.length === 0) {
+          findings.push({
+            ruleId: 'mcp-scanner:unsafe',
+            severity: 'high',
+            source: 'mcp-scanner',
+            title: { en: 'MCP Scanner marked a tool unsafe', zhTW: 'MCP Scanner 判定工具不安全' },
+            description: {
+              en: 'mcp-scanner reported is_safe: false with no detailed findings.',
+              zhTW: 'mcp-scanner 回報 is_safe: false，但沒有細部發現。',
+            },
+            evidence: { file: item.files[0] ?? item.path, line: 1, snippet: String(row?.tool_name ?? item.path) },
+            itemId: item.id,
+          })
+        }
+        for (const finding of rowFindings) {
+          findings.push({
+            ruleId: `mcp-scanner:${finding?.rule_name ?? finding?.id ?? finding?.category ?? 'yara'}`,
+            severity: mapSeverity(finding?.severity),
+            source: 'mcp-scanner',
+            title: { en: String(finding?.category ?? finding?.rule_name ?? 'MCP Scanner finding'), zhTW: 'MCP Scanner 發現項目' },
+            description: {
+              en: String(finding?.description ?? finding?.details ?? 'mcp-scanner YARA reported a finding.'),
+              zhTW: String(finding?.description ?? finding?.details ?? 'mcp-scanner YARA 回報了一項發現。'),
+            },
+            evidence: {
+              file: item.files[0] ?? item.path,
+              line: 1,
+              snippet: String(finding?.matched_text ?? finding?.snippet ?? row?.tool_name ?? '').slice(0, 200),
+            },
+            itemId: item.id,
+          })
+        }
+      }
+      itemVerdicts[item.id] = unsafe ? 'dangerous' : 'clean'
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  if (scanned === 0) {
     return {
       status: 'skipped',
       note: 'MCP files had no tool descriptions to scan offline',
@@ -112,70 +193,11 @@ export function runMcpScanner(
     }
   }
 
-  const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-'))
-  const toolsPath = join(dir, 'tools.json')
-  writeFileSync(toolsPath, JSON.stringify(snapshot, null, 2))
-
-  try {
-    const result = runner(bin, ['--analyzers', 'yara', '--format', 'raw', 'static', '--tools', toolsPath])
-    if (result.timedOut) {
-      return { status: 'error', note: 'mcp-scanner timed out', findings: [], itemVerdicts: {} }
-    }
-    if (result.code !== 0 && result.code !== 1) {
-      return {
-        status: 'error',
-        note: `mcp-scanner exited ${result.code}: ${result.stderr.trim() || result.stdout.trim() || 'no output'}`,
-        findings: [],
-        itemVerdicts: {},
-      }
-    }
-
-    let data: unknown
-    try {
-      data = parseJson(result.stdout || result.stderr)
-    } catch (err) {
-      return {
-        status: 'error',
-        note: `mcp-scanner JSON could not be read: ${err instanceof Error ? err.message : String(err)}`,
-        findings: [],
-        itemVerdicts: {},
-      }
-    }
-
-    const item = mcpItems[0]
-    const findings: SupplyFinding[] = []
-    let unsafe = false
-    for (const row of collectResults(data)) {
-      const rowFindings = Array.isArray(row?.findings) ? row.findings : []
-      if (row?.is_safe === false || rowFindings.length > 0) unsafe = true
-      for (const finding of rowFindings) {
-        findings.push({
-          ruleId: `mcp-scanner:${finding?.rule_name ?? finding?.id ?? finding?.category ?? 'yara'}`,
-          severity: mapSeverity(finding?.severity),
-          source: 'mcp-scanner',
-          title: { en: String(finding?.category ?? finding?.rule_name ?? 'MCP Scanner finding'), zhTW: 'MCP Scanner 發現項目' },
-          description: {
-            en: String(finding?.description ?? finding?.details ?? 'mcp-scanner YARA reported a finding.'),
-            zhTW: String(finding?.description ?? finding?.details ?? 'mcp-scanner YARA 回報了一項發現。'),
-          },
-          evidence: {
-            file: item.path,
-            line: 1,
-            snippet: String(finding?.matched_text ?? finding?.snippet ?? row?.tool_name ?? '').slice(0, 200),
-          },
-          itemId: item.id,
-        })
-      }
-    }
-
-    return {
-      status: 'ran',
-      version: TESTED_SCANNERS.mcpScanner.version,
-      note: `ran mcp-scanner --analyzers yara static (tested ${TESTED_SCANNERS.mcpScanner.version})`,
-      findings,
-      itemVerdicts: { [item.id]: unsafe || findings.length > 0 ? 'dangerous' : 'clean' },
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
+  return {
+    status: 'ran',
+    version: TESTED_SCANNERS.mcpScanner.version,
+    note: `ran mcp-scanner --analyzers yara static (tested ${TESTED_SCANNERS.mcpScanner.version})`,
+    findings,
+    itemVerdicts,
   }
 }

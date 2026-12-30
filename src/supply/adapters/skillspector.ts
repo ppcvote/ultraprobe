@@ -6,7 +6,7 @@
  * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Severity } from '../../types.js'
@@ -67,7 +67,8 @@ export function runSkillSpector(
 
   try {
     for (const item of skillItems) {
-      const target = item.path === '.' ? scanPath : join(scanPath, item.path)
+      const rootIsFile = statSync(scanPath).isFile()
+      const target = rootIsFile || item.path === '.' || item.path === 'SKILL.md' ? scanPath : join(scanPath, item.path)
       const result = runner(bin, ['scan', target, '--no-llm', '--format', 'json'], env)
       if (result.timedOut) {
         return { status: 'error', note: 'skillspector timed out', findings, itemVerdicts }
