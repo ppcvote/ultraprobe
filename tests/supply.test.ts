@@ -192,6 +192,52 @@ describe('supply false positives and safety', () => {
     assert.deepEqual(serious, [], JSON.stringify(serious, null, 2))
   })
 
+  it('review false-positive patterns stay below high, and named risk patterns stay high or critical', () => {
+    const benign = [
+      'fp-review/agent-home-readme.md',
+      'fp-review/dotenv-mention',
+      'fp-review/sudo-install',
+      'fp-review/workflow',
+      'fp-review/defensive-injection',
+      'fp-review/device-id',
+      'fp-review/node_mcp_server.md',
+      'fp-review/curl-html',
+      'fp-review/curl-devnull',
+    ]
+    for (const rel of benign) {
+      const report = scanSupply(join(ROOT, rel), { external: false })
+      const serious = report.findings.filter(f => f.severity === 'high' || f.severity === 'critical')
+      assert.deepEqual(serious.map(f => `${f.ruleId} ${f.severity} ${f.evidence.snippet}`), [], rel)
+    }
+
+    const injection = applyRules('item', 'src/test/format.test.ts', readFileSync(join(ROOT, 'fp-review/test-injection/src/test/format.test.ts'), 'utf8'))
+    assert.ok(injection.some(f => f.ruleId === 'supply-prompt-injection' && f.severity === 'note'))
+    assert.equal(injection.filter(f => f.severity === 'high' || f.severity === 'critical').length, 0)
+
+    const unicode = applyRules(
+      'item',
+      'src/fetch/tests/test_non_cp1252_pages.py',
+      `BOM = "${String.fromCharCode(0xFEFF)}"\n`,
+    )
+    assert.ok(unicode.some(f => f.ruleId === 'supply-hidden-unicode' && f.severity === 'note'))
+    assert.equal(unicode.filter(f => f.severity === 'high' || f.severity === 'critical').length, 0)
+
+    for (const rel of ['risk-review/curl-sh', 'risk-review/history', 'risk-review/bashrc']) {
+      const report = scanSupply(join(ROOT, rel), { external: false })
+      assert.ok(report.findings.some(f => f.severity === 'high' || f.severity === 'critical'), rel)
+    }
+
+    for (const rule of SUPPLY_RULES) {
+      const rel = RULE_FIXTURES[rule.id]
+      const text = rule.id === 'supply-hidden-unicode'
+        ? `Normal looking skill line with a hidden marker here: safe${String.fromCharCode(0x200B)}text\n`
+        : readFileSync(join(ROOT, rel), 'utf8')
+      const file = rule.id === 'supply-hidden-unicode' || rel.endsWith('.txt') ? 'SKILL.md' : rel
+      const hits = applyRules('item', file, text).filter(f => f.ruleId === rule.id)
+      assert.ok(hits.some(f => f.severity === 'high' || f.severity === 'critical'), `${rule.id} dropped below high`)
+    }
+  })
+
   it('this repo src/ has no high or critical supply findings', () => {
     const report = scanSupply(join(dirname(fileURLToPath(import.meta.url)), '../src'))
     const serious = report.findings.filter(f => f.severity === 'high' || f.severity === 'critical')

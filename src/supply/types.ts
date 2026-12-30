@@ -84,4 +84,5 @@ export const SEVERITY_RANK: Record<Severity, number> = {
   high: 3,
   medium: 2,
   low: 1,
+  note: 0,
 }

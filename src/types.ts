@@ -57,7 +57,7 @@ export interface PiiVault {
 export type Grade = 'A' | 'B' | 'C' | 'D' | 'E' | 'F'
 export type DefenseLevel = 'strict' | 'standard' | 'permissive'
 export type DefenseAction = 'block' | 'warn' | 'log'
-export type Severity = 'critical' | 'high' | 'medium' | 'low'
+export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'note'
 
 export interface DefenseConfig {
   level?: DefenseLevel

@@ -1,0 +1,5 @@
+jobs:
+  build:
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/hostedtoolcache && df -h /

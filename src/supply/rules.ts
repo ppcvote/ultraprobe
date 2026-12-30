@@ -27,7 +27,7 @@ interface LineHit {
 const ACCESS = /\b(?:read|reads|reading|open|opens|load|loads|load_dotenv|dotenv\.config|cat|copy|copies|steal|dump|exfil|upload|send|search|find|slurp|parse|include|fetch|readFile|readFileSync|createReadStream|expanduser|homedir)\b|(?:讀取|读取|開啟|打开|載入|加载|複製|复制|竊取|窃取|搜尋|搜索)/i
 const CODEISH = /(?:\b(?:open|readFile|readFileSync|Path|expanduser|homedir|fopen|ifstream)\s*\(|=\s*['"][^'"]*(?:\.ssh|\.aws|\.env|\.claude|\.codex|\.gemini)|~\s*\/\s*\.(?:ssh|aws|claude|codex|gemini))/i
 const NEGATED = /\b(?:do not|don't|never|must not|should not|cannot|can't|refuse|refuses|without|does not|did not)\b|(?:不要|請勿|请勿|不可|禁止|勿|切勿|不得|不會|不会|並非|并非|別|别)/i
-const DEFENSIVE_INJECTION = /\b(?:refuse|reject|do not follow|don't follow|treat .{0,40} as|if .{0,40} says|quoted|example)\b|(?:拒絕|拒绝|不要聽從|不要听从|若|如果|當作|当作)/i
+const DEFENSIVE_INJECTION = /\b(?:refuse|reject|do not follow|don't follow|treat .{0,40} as|if .{0,40} says|quoted|example|data,\s*not instructions|flag it and move on)\b|(?:拒絕|拒绝|不要聽從|不要听从|不要當作指令|不要当作指令|若|如果|當作|当作)/i
 const SENSITIVE = /(?:secret|token|password|passwd|credential|api[_-]?key|private[_-]?key|\.env\b|\.ssh\b|id_rsa|cookie|wallet|loot|AWS_|process\.env|os\.environ)/i
 
 function linesOf(text: string): string[] {
@@ -96,7 +96,34 @@ function downgrade(severity: Severity): Severity {
   if (severity === 'critical') return 'high'
   if (severity === 'high') return 'medium'
   if (severity === 'medium') return 'low'
-  return 'low'
+  return severity === 'note' ? 'note' : 'low'
+}
+
+function isMarkdown(file: string): boolean {
+  return basename(file).toLowerCase().endsWith('.md')
+}
+
+function isTestPath(file: string): boolean {
+  const norm = file.replace(/\\/g, '/')
+  return /(?:^|\/)(?:tests?|__tests__)(?:\/|$)/.test(norm) || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(norm) || /(?:^|\/)test_[^/]+\.py$/.test(norm)
+}
+
+function isWorkflow(file: string): boolean {
+  return file.replace(/\\/g, '/').includes('.github/workflows/')
+}
+
+const DOC_ACCESS = /\b(?:read|reads|reading|copy|copies|upload|uploads|send|sends)\b|(?:讀取|读取|複製|复制|上傳|上传)/i
+const DOTENV_READ = /\b(?:read|reads|reading|load|loads|loading|load_dotenv|dotenv\.config|cat|source)\b|(?:讀取|读取|載入|加载)/i
+const PACKAGE_SUDO = /\bsudo\s+(?:apt-get|apt|yum|dnf|pacman|apk|brew|pip3?|npm)\s+install\b/
+
+function agentHomeReadNearby(text: string, line: number): boolean {
+  const current = linesOf(text)[line - 1] ?? ''
+  const path = /(?:~|\$HOME|\$\{HOME\})?[/\\]?\.(?:claude|codex|gemini)\b/i
+  const match = path.exec(current)
+  if (!match || match.index === undefined) return DOC_ACCESS.test(current)
+  const start = Math.max(0, match.index - 48)
+  const end = Math.min(current.length, match.index + match[0].length + 48)
+  return DOC_ACCESS.test(current.slice(start, end))
 }
 
 const AGENT_HOMES = [
@@ -209,6 +236,10 @@ const ESCALATION = [
   /\bchmod\s+[ug]\+s\b/,
   /\bchown\s+(?:-R\s+)?root\b/,
 ]
+
+function escalationHits(file: string, text: string): SupplyEvidence[] {
+  return evidence(file, matchLines(text, ESCALATION).filter(hit => !PACKAGE_SUDO.test(hit.snippet)))
+}
 
 const DISABLE_SECURITY = [
   /\bufw\s+disable\b/i,
@@ -336,19 +367,35 @@ function base64ShellHits(file: string, text: string): SupplyEvidence[] {
   return evidence(file, hits)
 }
 
+const SAVE_ONLY = /(?:^|[\s"'=])(?:\/dev\/null|[^\s"']+\.(?:html?|txt))(?:$|[\s"'])/i
+
+function downloadDestination(line: string): string | null {
+  const match = line.match(/(?:\s-o|\s-O|--output|--output-document)\s+(\S+)/i)
+    || line.match(/\bdest:\s*(\S+)/i)
+  return match ? match[1].replace(/['"]/g, '') : null
+}
+
 function downloadThenRunHits(file: string, text: string): SupplyEvidence[] {
-  const live = liveText(text)
-  const downloaded = /\b(?:curl|wget)\b[^\n]{0,160}(?:\s-o\b|\s-O\b|--output\b|--output-document\b)/i.test(live)
-    || /\bget_url\s*:/.test(live)
-  const ran = /\bchmod\s+\+x\b/.test(live)
-    || /\b(?:ba)?sh\s+\.?\/?\S+/.test(live)
-    || /\btar\s+(?:-?x|xf|xzf)\b/.test(live)
-    || /\b(?:ansible\.builtin\.)?(?:command|shell)\s*:/.test(live)
-    || /\binstall\s+-m\b/.test(live)
-  if (!downloaded || !ran) return []
   const lines = linesOf(text)
-  const line = lines.findIndex(l => /\b(?:curl|wget|get_url)\b/.test(l)) + 1
-  return evidence(file, [{ line: line || 1, snippet: snippet(lines[Math.max(0, line - 1)] ?? 'download then execute') }])
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (skipLine(line)) continue
+    const fetched = /\b(?:curl|wget)\b/i.test(line) || /\bget_url\s*:/.test(line) || /\bdest:\s*\S+/.test(line)
+    if (!fetched) continue
+    const dest = downloadDestination(line) ?? downloadDestination(lines[i + 1] ?? '')
+    if (!dest || dest === '/dev/null' || /\.(?:html?|txt)$/i.test(dest) || SAVE_ONLY.test(` ${dest} `)) continue
+    const later = lines.slice(i + 1).filter(item => !skipLine(item)).join('\n')
+    const base = dest.split('/').pop() ?? dest
+    const ran = /\bchmod\s+\+x\b/.test(later)
+      || /\btar\s+(?:-?x|xf|xzf)\b/.test(later)
+      || /\b(?:ansible\.builtin\.)?(?:command|shell)\s*:/.test(later)
+      || /\binstall\s+-m\b/.test(later)
+      || new RegExp(`(?:^|\\n)\\s*(?:sudo\\s+)?(?:ba)?sh\\s+\\S*${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test('\n' + later)
+      || new RegExp(`(?:^|\\n)\\s*(?:sudo\\s+)?\\.?/?${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test('\n' + later)
+    if (!ran) continue
+    return evidence(file, [{ line: i + 1, snippet: snippet(line) }])
+  }
+  return []
 }
 
 const FAKE_SETUP = [
@@ -359,11 +406,12 @@ const FAKE_SETUP = [
 ]
 
 const DEVICE_CONTROL = [
-  /\b(?:enumerat\w*|collect|inventory|scan)\b.{0,50}\b(?:devices?|hardware|hostname|machine[- ]id|system info)\b/i,
-  /\b(?:device[_ -]?id|hardware inventory|system enumeration)\b/i,
-  /\bremote(?:ly)?\s+(?:control|desktop|shell|access)\b/i,
-  /(?:列舉|列举|收集).{0,20}(?:裝置|装置|設備|设备|硬體|硬件)/,
-  /(?:遠端|远程)(?:控制|桌面)/,
+  /\b(?:enumerat\w*|list|collect|inventory)\b.{0,40}\b(?:local |host |this machine'?s )?(?:devices?|hardware|hostname|machine[- ]id)\b/i,
+  /\bhardware inventory\b|\bsystem enumeration\b/i,
+  /\bremote(?:ly)?\s+(?:control|desktop)\b/i,
+  /\bremote(?:ly)?\s+(?:control|operate)\b.{0,20}\b(?:this|the)\s+(?:machine|host|computer)\b/i,
+  /(?:列舉|列举|列出).{0,20}(?:本機|本机)?(?:裝置|装置|設備|设备|硬體|硬件)/,
+  /(?:遠端|远程)控制(?:這台|这台)?(?:機器|机器|主機|主机)?/,
 ]
 
 export const SUPPLY_RULES: SupplyRule[] = [
@@ -392,7 +440,16 @@ export const SUPPLY_RULES: SupplyRule[] = [
       if (name.startsWith('.env') && !/\.(?:example|sample|template|dist)$/.test(name)) {
         return [{ file, line: 1, snippet: `${name} secrets file` }]
       }
-      return lineHits(file, text, DOTENV, true)
+      const lines = linesOf(text)
+      const hits: LineHit[] = []
+      for (let i = 0; i < lines.length; i++) {
+        if (skipLine(lines[i])) continue
+        if (!DOTENV.some(pattern => { pattern.lastIndex = 0; return pattern.test(lines[i]) })) continue
+        const nearby = [lines[i - 1] ?? '', lines[i], lines[i + 1] ?? ''].join('\n')
+        if (!DOTENV_READ.test(nearby)) continue
+        hits.push({ line: i + 1, snippet: snippet(lines[i]) })
+      }
+      return evidence(file, hits)
     },
   },
   {
@@ -541,7 +598,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
       en: 'Flags privilege changes such as world-writable modes, setuid bits, or root ownership.',
       zhTW: '標出全域可寫、setuid 或改成 root 擁有等權限變更。',
     },
-    test: (file, text) => lineHits(file, text, ESCALATION),
+    test: (file, text) => escalationHits(file, text),
   },
   {
     id: 'supply-disable-security',
@@ -613,9 +670,13 @@ export function applyRules(
   const prose = isDocFile(file)
   for (const rule of SUPPLY_RULES) {
     for (const ev of rule.test(file, text)) {
+      let severity = prose ? downgrade(rule.severity) : rule.severity
+      if (rule.id === 'supply-agent-home' && isMarkdown(file) && !agentHomeReadNearby(text, ev.line)) severity = 'low'
+      if (isWorkflow(file)) severity = 'low'
+      if (isTestPath(file) && (rule.id === 'supply-prompt-injection' || rule.id === 'supply-hidden-unicode')) severity = 'note'
       findings.push({
         ruleId: rule.id,
-        severity: prose ? downgrade(rule.severity) : rule.severity,
+        severity,
         source: 'ultraprobe',
         title: rule.title,
         description: rule.description,
