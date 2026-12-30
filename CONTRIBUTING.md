@@ -34,6 +34,8 @@ src/
 │   └── chatbot.ts  # Chatbot widget detection (24 platforms)
 ├── router/         # Multi-provider AI routing
 ├── supply/         # Agent supply-chain scan (skills, MCP, packages)
+├── score/          # Explainable risk score from scan/supply JSON
+├── badge/          # Offline SVG badge and attestation JSON
 ├── output/         # Formatters (table, JSON, SARIF)
 ├── cli.ts          # CLI entry point
 └── types.ts        # All type definitions
