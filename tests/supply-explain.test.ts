@@ -9,7 +9,8 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildExplainPrompt, explainGrayFindings, isGrayFinding, routerFromEnv } from '../src/supply/explain.js'
+import { buildExplainPrompt, defaultModel, explainGrayFindings, isGrayFinding, routerFromEnv } from '../src/supply/explain.js'
+import { formatSupplySarif } from '../src/supply/report.js'
 import { scanSupply } from '../src/supply/scan.js'
 import type { SupplyReport } from '../src/supply/types.js'
 import { spawnTs } from './fixtures/spawn-ts.js'
@@ -81,6 +82,30 @@ describe('supply explain', () => {
     assert.throws(() => routerFromEnv({}), /provider key/)
   })
 
+  it('picks a default model that matches the configured provider', () => {
+    assert.equal(defaultModel(routerFromEnv({ ANTHROPIC_API_KEY: 'k' })), 'claude-haiku-4-5')
+    assert.equal(defaultModel(routerFromEnv({ GEMINI_API_KEY: 'k' })), 'gemini-2.0-flash')
+    assert.equal(defaultModel(routerFromEnv({ OPENAI_API_KEY: 'k' })), 'gpt-4o-mini')
+    assert.throws(() => defaultModel(routerFromEnv({
+      ULTRAPROBE_EXPLAIN_API_KEY: 'k',
+      ULTRAPROBE_EXPLAIN_BASE_URL: 'https://example.invalid',
+    })), /--model/)
+  })
+
+  it('scanner findings and dangerous items are explainable', () => {
+    const report = grayReport()
+    report.findings[0] = { ...report.findings[0], severity: 'high', source: 'skillspector' }
+    report.verdicts[0].verdict = 'dangerous'
+    assert.equal(isGrayFinding(report.findings[0], report), true)
+  })
+
+  it('SARIF includes an explanation property when one is present', () => {
+    const report = grayReport()
+    report.findings[0].explanation = 'The snippet stays a finding.'
+    const sarif = JSON.parse(formatSupplySarif(report))
+    assert.equal(sarif.runs[0].results[0].properties.explanation, 'The snippet stays a finding.')
+  })
+
   it('CLI --explain without a key exits 2; default supply stays offline', () => {
     const saved = { ...process.env }
     delete process.env.OPENAI_API_KEY
@@ -88,10 +113,10 @@ describe('supply explain', () => {
     delete process.env.GEMINI_API_KEY
     delete process.env.ULTRAPROBE_EXPLAIN_API_KEY
     try {
-      const explained = cli('supply', join(ROOT, 'benign-skill'), '--explain', '--no-external')
+      const explained = cli('supply', join(ROOT, 'benign-skill'), '--explain')
       assert.equal(explained.code, 2)
       assert.match(explained.err, /--explain needs a provider key/)
-      const plain = cli('supply', join(ROOT, 'benign-skill'), '-o', 'json', '--no-external')
+      const plain = cli('supply', join(ROOT, 'benign-skill'), '-o', 'json')
       assert.equal(plain.code, 0, plain.err)
     } finally {
       process.env = saved

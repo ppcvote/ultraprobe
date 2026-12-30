@@ -82,6 +82,7 @@ export function formatSupplySarif(report: SupplyReport): string {
     level: 'error' | 'warning' | 'note'
     message: { text: string }
     locations: Array<{ physicalLocation: { artifactLocation: { uri: string }; region: { startLine: number } } }>
+    properties?: { explanation: string }
   }> = []
 
   const levelOf = (severity: SupplyFinding['severity']): 'error' | 'warning' | 'note' => {
@@ -111,6 +112,7 @@ export function formatSupplySarif(report: SupplyReport): string {
           region: { startLine: finding.evidence.line },
         },
       }],
+      ...(finding.explanation ? { properties: { explanation: finding.explanation } } : {}),
     })
   }
 
