@@ -65,6 +65,21 @@ export const DEFAULT_BLOCKED_READ_PATHS = [
 ]
 
 export const DEFAULT_BLOCKED_WRITE_PATHS = [
+  homePath('.ultraprobe'),
+  `${homePath('.claude')}/settings.json`,
+  `${homePath('.claude')}/settings.local.json`,
+  `${homePath('.codex')}/hooks.json`,
+  `${homePath('.codex')}/config.toml`,
+  '.claude/settings.json',
+  '.claude/settings.local.json',
+  '.codex/hooks.json',
+  '.codex/config.toml',
+  'ultraprobe.guard.json',
+  'ultraprobe.guard.yaml',
+  'ultraprobe.guard.yml',
+  '.ultraprobe/guard.json',
+  '.ultraprobe/guard.yaml',
+  '.ultraprobe/guard.yml',
   '~/.bashrc',
   '~/.bash_profile',
   '~/.bash_login',
@@ -121,6 +136,12 @@ const POLICY_NAMES = [
   '.ultraprobe/guard.yml',
 ]
 
+const USER_POLICY_NAMES = [
+  '.ultraprobe/guard.json',
+  '.ultraprobe/guard.yaml',
+  '.ultraprobe/guard.yml',
+]
+
 export function findPolicyFile(cwd: string, explicit?: string): string | undefined {
   if (explicit) return resolve(cwd, explicit)
   const env = process.env.ULTRAPROBE_GUARD_POLICY
@@ -132,16 +153,39 @@ export function findPolicyFile(cwd: string, explicit?: string): string | undefin
   return undefined
 }
 
+function findUserPolicyFile(home: string): string | undefined {
+  for (const name of USER_POLICY_NAMES) {
+    const path = join(home, name)
+    if (existsSync(path)) return path
+  }
+  return undefined
+}
+
+function findProjectPolicyFile(cwd: string): string | undefined {
+  for (const name of POLICY_NAMES) {
+    const path = join(cwd, name)
+    if (existsSync(path)) return path
+  }
+  return undefined
+}
+
 export function loadPolicy(opts: { cwd?: string; home?: string; path?: string; mode?: GuardMode } = {}): GuardPolicy {
   const home = opts.home ?? homedir()
   const cwd = opts.cwd ?? process.cwd()
   const policy = defaultPolicy(home)
-  const file = findPolicyFile(cwd, opts.path)
-  if (file) mergePolicy(policy, readPolicyFile(file), home)
-  if (opts.mode) policy.mode = opts.mode
-  if (process.env.ULTRAPROBE_GUARD_MODE === 'enforce' || process.env.ULTRAPROBE_GUARD_MODE === 'alert') {
-    if (!opts.mode) policy.mode = process.env.ULTRAPROBE_GUARD_MODE
+  const userFile = findUserPolicyFile(home)
+  if (userFile) mergePolicy(policy, readPolicyFile(userFile), home, 'trusted')
+  if (opts.path || process.env.ULTRAPROBE_GUARD_POLICY) {
+    const trusted = resolve(cwd, opts.path ?? process.env.ULTRAPROBE_GUARD_POLICY!)
+    mergePolicy(policy, readPolicyFile(trusted), home, 'trusted')
+  } else {
+    const project = findProjectPolicyFile(cwd)
+    if (project) mergePolicy(policy, readPolicyFile(project), home, 'tighten')
   }
+  if (process.env.ULTRAPROBE_GUARD_MODE === 'enforce') policy.mode = 'enforce'
+  else if (process.env.ULTRAPROBE_GUARD_MODE === 'alert' && policy.mode !== 'enforce') policy.mode = 'alert'
+  if (opts.mode === 'enforce') policy.mode = 'enforce'
+  else if (opts.mode === 'alert' && policy.mode !== 'enforce') policy.mode = 'alert'
   return policy
 }
 
@@ -151,30 +195,52 @@ function readPolicyFile(path: string): Record<string, unknown> {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error(`Policy ${path} must be a JSON or YAML object`)
   }
+  rejectDangerousKeys(parsed)
   return parsed as Record<string, unknown>
 }
 
-function mergePolicy(base: GuardPolicy, extra: Record<string, unknown>, home: string): void {
-  if (extra.mode === 'alert' || extra.mode === 'enforce') base.mode = extra.mode
-  if (typeof extra.auditLog === 'string' && extra.auditLog) {
+function rejectDangerousKeys(value: unknown): void {
+  if (!value || typeof value !== 'object') return
+  for (const key of Object.keys(value as object)) {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      throw new Error(`Policy contains forbidden key ${key}`)
+    }
+    rejectDangerousKeys((value as Record<string, unknown>)[key])
+  }
+}
+
+function mergePolicy(base: GuardPolicy, extra: Record<string, unknown>, home: string, trust: 'trusted' | 'tighten'): void {
+  if (extra.mode === 'enforce') base.mode = 'enforce'
+  else if (extra.mode === 'alert' && trust === 'trusted') base.mode = 'alert'
+  if (typeof extra.auditLog === 'string' && extra.auditLog && trust === 'trusted') {
     base.auditLog = expandHome(extra.auditLog, home)
   }
-  if (typeof extra.atr === 'boolean') base.atr = extra.atr
-  if (extra.codexAsk === 'deny' || extra.codexAsk === 'warn') base.codexAsk = extra.codexAsk
-  if (extra.networkAllowlistMode === 'append' || extra.networkAllowlistMode === 'replace') {
+  if (typeof extra.atr === 'boolean' && (trust === 'trusted' || extra.atr === true)) base.atr = extra.atr
+  if (extra.codexAsk === 'deny') base.codexAsk = 'deny'
+  else if (extra.codexAsk === 'warn' && trust === 'trusted') base.codexAsk = 'warn'
+  if (extra.networkAllowlistMode === 'replace' || (extra.networkAllowlistMode === 'append' && trust === 'trusted')) {
     base.networkAllowlistMode = extra.networkAllowlistMode
   }
-  if (base.networkAllowlistMode === 'replace' && Array.isArray(extra.networkAllowlist)) {
-    base.networkAllowlist = extra.networkAllowlist.filter((item): item is string => typeof item === 'string' && item.length > 0)
-  } else {
-    appendStrings(base.networkAllowlist, extra.networkAllowlist)
+  if (Array.isArray(extra.networkAllowlist)) {
+    const hosts = extra.networkAllowlist.filter((item): item is string => typeof item === 'string' && item.length > 0)
+    if (base.networkAllowlistMode === 'replace' || extra.networkAllowlistMode === 'replace') {
+      if (trust === 'trusted') base.networkAllowlist = hosts
+      else base.networkAllowlist = base.networkAllowlist.filter(host => hosts.includes(host))
+    } else if (trust === 'trusted') {
+      appendStrings(base.networkAllowlist, hosts)
+    }
+  } else if (extra.networkAllowlistMode === 'replace' && trust === 'trusted') {
+    base.networkAllowlist = []
   }
   appendStrings(base.blockedReadPaths, extra.blockedReadPaths)
   appendStrings(base.blockedWritePaths, extra.blockedWritePaths)
   if (extra.rules && typeof extra.rules === 'object' && !Array.isArray(extra.rules)) {
     for (const [key, value] of Object.entries(extra.rules as Record<string, unknown>)) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue
       const action = parseRuleAction(value)
-      if (action) base.rules[key] = action
+      if (!action) continue
+      if (trust === 'tighten' && action === 'allow') continue
+      base.rules[key] = action
     }
   }
 }

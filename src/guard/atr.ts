@@ -10,7 +10,8 @@
  * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -18,7 +19,7 @@ import { fileURLToPath } from 'node:url'
 import type { GuardEvent, GuardFinding } from './types.js'
 import { clip } from './redact.js'
 
-export type AtrStatus = 'used' | 'skipped' | 'absent'
+export type AtrStatus = 'used' | 'skipped' | 'absent' | 'failed'
 
 interface AtrMatch {
   rule?: { id?: string; title?: string; severity?: string; maturity?: string }
@@ -27,6 +28,10 @@ interface AtrMatch {
 
 interface AtrRuleLike {
   id?: string
+  title?: string
+  severity?: string
+  maturity?: string
+  detection?: unknown
 }
 
 interface AtrEngineLike {
@@ -54,14 +59,24 @@ export function shouldScanAtr(event: GuardEvent): boolean {
 }
 
 export async function loadAtrEngine(home = homedir()): Promise<AtrEngineLike | null> {
-  if (!cached) cached = tryLoad(home)
+  if (!cached) {
+    cached = tryLoad(home).catch(err => {
+      cached = undefined
+      throw err
+    })
+  }
   return cached
 }
 
 async function tryLoad(home: string): Promise<AtrEngineLike | null> {
+  let mod: AtrModule
   try {
-    const mod = await import('agent-threat-rules' as string) as AtrModule
-    if (!mod.ATREngine) return null
+    mod = await import('agent-threat-rules' as string) as AtrModule
+  } catch {
+    return null
+  }
+  try {
+    if (!mod.ATREngine) throw new Error('ATREngine missing')
     const version = readAtrVersion()
     const cachePath = atrCachePath(home, version)
     const cachedRules = readRuleCache(cachePath, version)
@@ -82,8 +97,10 @@ async function tryLoad(home: string): Promise<AtrEngineLike | null> {
     await engine.loadRules()
     writeRuleCache(cachePath, version, engine.getRules())
     return engine
-  } catch {
-    return null
+  } catch (err) {
+    const failure = new Error(err instanceof Error ? err.message : 'ATR load failed')
+    ;(failure as Error & { atrFailed?: boolean }).atrFailed = true
+    throw failure
   }
 }
 
@@ -117,33 +134,55 @@ function readAtrVersion(): string {
   return 'unknown'
 }
 
-function readRuleCache(path: string, version: string): AtrRuleLike[] | null {
-  try {
-    if (!existsSync(path)) return null
-    const parsed = JSON.parse(readFileSync(path, 'utf8')) as { version?: string; rules?: AtrRuleLike[] }
-    if (parsed.version !== version || !Array.isArray(parsed.rules) || parsed.rules.length === 0) return null
-    return parsed.rules
-  } catch {
-    return null
+export function hashAtrRules(rules: readonly AtrRuleLike[]): string {
+  return createHash('sha256').update(JSON.stringify(rules)).digest('hex')
+}
+
+export function validateAtrRules(rules: unknown): rules is AtrRuleLike[] {
+  if (!Array.isArray(rules) || rules.length === 0) return false
+  return rules.every(rule => {
+    if (!rule || typeof rule !== 'object') return false
+    const item = rule as AtrRuleLike
+    return typeof item.id === 'string' && item.id.length > 0
+  })
+}
+
+export function readRuleCache(path: string, version: string): AtrRuleLike[] | null {
+  if (!existsSync(path)) return null
+  const parsed = JSON.parse(readFileSync(path, 'utf8')) as { version?: string; sha256?: string; rules?: unknown }
+  if (parsed.version !== version || !validateAtrRules(parsed.rules)) {
+    throw new Error('ATR cache failed schema validation')
   }
+  if (parsed.sha256 !== hashAtrRules(parsed.rules)) {
+    throw new Error('ATR cache failed integrity check')
+  }
+  return parsed.rules
 }
 
 function writeRuleCache(path: string, version: string, rules: readonly AtrRuleLike[]): void {
-  try {
-    mkdirSync(dirname(path), { recursive: true })
-    writeFileSync(path, JSON.stringify({ version, lane: 'alert', rules }), 'utf8')
-  } catch {
-    // Cache is an optimization; a failed write must not break the hook.
-  }
+  if (!validateAtrRules(rules)) throw new Error('ATR rules failed schema validation')
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+  const tmp = `${path}.${process.pid}.tmp`
+  const body = JSON.stringify({ version, lane: 'alert', sha256: hashAtrRules(rules), rules })
+  writeFileSync(tmp, body, { encoding: 'utf8', mode: 0o600 })
+  chmodSync(tmp, 0o600)
+  renameSync(tmp, path)
+  chmodSync(path, 0o600)
 }
 
 export async function inspectWithAtr(
   text: string,
   enabled: boolean,
   home = homedir(),
+  mode: 'alert' | 'enforce' = 'alert',
 ): Promise<{ findings: GuardFinding[]; status: AtrStatus }> {
   if (!enabled || !text) return { findings: [], status: 'skipped' }
-  const engine = await loadAtrEngine(home)
+  let engine: AtrEngineLike | null
+  try {
+    engine = await loadAtrEngine(home)
+  } catch {
+    return { findings: [], status: mode === 'enforce' ? 'failed' : 'skipped' }
+  }
   if (!engine) return { findings: [], status: 'absent' }
   try {
     const matches = engine.evaluate({
@@ -166,7 +205,7 @@ export async function inspectWithAtr(
     }
     return { findings, status: 'used' }
   } catch {
-    return { findings: [], status: 'skipped' }
+    return { findings: [], status: mode === 'enforce' ? 'failed' : 'skipped' }
   }
 }
 

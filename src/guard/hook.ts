@@ -15,21 +15,53 @@ export interface HookResult {
   exitCode: number
 }
 
+const KNOWN_EVENTS = new Set(['PreToolUse', 'PostToolUse', 'UserPromptSubmit'])
+
+export function resolveHookMode(options: GuardOptions = {}): GuardPolicy['mode'] {
+  const policy = options.policy ?? loadPolicy({
+    cwd: options.cwd,
+    home: options.home,
+    path: options.policyPath,
+    mode: options.mode,
+  })
+  if (options.mode === 'enforce' || policy.mode === 'enforce') return 'enforce'
+  if (process.env.ULTRAPROBE_GUARD_MODE === 'enforce') return 'enforce'
+  return policy.mode
+}
+
 export async function runHook(raw: string, options: GuardOptions & { agent?: GuardAgent } = {}): Promise<HookResult> {
+  let mode: GuardPolicy['mode']
+  try {
+    mode = resolveHookMode(options)
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Policy could not be loaded'
+    const enforce = options.mode === 'enforce' || options.policy?.mode === 'enforce' || process.env.ULTRAPROBE_GUARD_MODE === 'enforce'
+    return failClosed(enforce ? 'enforce' : 'alert', message)
+  }
   let input: Record<string, unknown>
   try {
     input = JSON.parse(raw) as Record<string, unknown>
   } catch {
-    return failClosed(options, 'Hook input was not valid JSON')
+    return failClosed(mode, 'Hook input was not valid JSON')
   }
-  if (!input || typeof input !== 'object') return failClosed(options, 'Hook input was not a JSON object')
-
-  const event = eventFromHook(input)
-  const decision = await evaluateGuard(event, options)
-  const agent = detectAgent(input, options.agent)
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return failClosed(mode, 'Hook input was not a JSON object')
+  }
   const eventName = String(input.hook_event_name ?? '')
-  const policy = options.policy ?? loadPolicy({ cwd: event.cwd, home: options.home, path: options.policyPath, mode: options.mode })
-  return formatHook(agent, eventName, decision, policy)
+  if (!KNOWN_EVENTS.has(eventName)) {
+    return failClosed(mode, `Unknown hook event: ${eventName || '(missing)'}`)
+  }
+
+  try {
+    const event = eventFromHook(input)
+    const decision = await evaluateGuard(event, options)
+    const agent = detectAgent(input, options.agent)
+    const policy = options.policy ?? loadPolicy({ cwd: event.cwd, home: options.home, path: options.policyPath, mode: options.mode })
+    return formatHook(agent, eventName, decision, policy)
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Guard evaluation failed'
+    return failClosed(mode, message, eventName)
+  }
 }
 
 function detectAgent(input: Record<string, unknown>, requested?: GuardAgent): 'claude' | 'codex' {
@@ -120,20 +152,29 @@ function json(value: unknown): HookResult {
   return { stdout: `${JSON.stringify(value)}\n`, stderr: '', exitCode: 0 }
 }
 
-function failClosed(options: GuardOptions, message: string): HookResult {
-  const enforce = options.mode === 'enforce' || options.policy?.mode === 'enforce'
-  if (!enforce) return { stdout: '', stderr: `${message}\n`, exitCode: 0 }
-  return {
-    stdout: `${JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: 'PreToolUse',
-        permissionDecision: 'deny',
-        permissionDecisionReason: message,
-      },
-    })}\n`,
-    stderr: '',
-    exitCode: 0,
+function failClosed(mode: GuardPolicy['mode'], message: string, eventName?: string): HookResult {
+  if (mode !== 'enforce') return { stdout: '', stderr: `${message}\n`, exitCode: 0 }
+  if (eventName === 'PreToolUse') {
+    return {
+      stdout: `${JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: 'deny',
+          permissionDecisionReason: message,
+        },
+      })}\n`,
+      stderr: `${message}\n`,
+      exitCode: 2,
+    }
   }
+  if (eventName === 'UserPromptSubmit' || eventName === 'PostToolUse') {
+    return {
+      stdout: `${JSON.stringify({ decision: 'block', reason: message })}\n`,
+      stderr: `${message}\n`,
+      exitCode: 2,
+    }
+  }
+  return { stdout: '', stderr: `${message}\n`, exitCode: 2 }
 }
 
 export async function hookMain(stdin: string, options: GuardOptions & { agent?: GuardAgent } = {}): Promise<void> {

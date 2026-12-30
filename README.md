@@ -243,7 +243,7 @@ Claude Code: put the printed `hooks` object in `.claude/settings.json` or `~/.cl
 
 Codex CLI: put the printed object in `.codex/hooks.json` or `~/.codex/hooks.json`. Codex uses the same three events. After writing hooks, review and trust them with `/hooks`.
 
-Default policy blocks reads of agent credential directories (`~/.claude`, `~/.codex`, `~/.gemini`), `.env` files, SSH keys, cloud credentials, browser credential stores and wallets; blocks `curl | sh` and other download-and-exec patterns; blocks writes to shell rc files, crontab and launch agents; and flags shell network egress to hosts outside a small allowlist (localhost and major package registries). Content checks flag hidden instructions in English and Traditional/Simplified Chinese, zero-width characters, and HTML-comment payloads. Mentions of `.env` in documentation are not treated as credential reads.
+Default policy blocks reads of agent credential directories (`~/.claude`, `~/.codex`, `~/.gemini`), `.env` files, SSH keys, cloud credentials, browser credential stores and wallets; blocks `curl | sh` and other download-and-exec patterns; blocks writes to shell rc files, crontab and launch agents; and in enforce mode denies shell network egress to hosts outside a small allowlist (localhost and major package registries). Alert mode only warns. Content checks flag hidden instructions in English and Traditional/Simplified Chinese, zero-width characters, and HTML-comment payloads. Mentions of `.env` in documentation are not treated as credential reads.
 
 The default allowlist is intentionally loose so `npm`, `pip`, and `git` keep working. To tighten it, replace the list instead of appending:
 
@@ -254,6 +254,10 @@ networkAllowlist:
   - 127.0.0.1
   - ::1
 ```
+
+A project `ultraprobe.guard.yaml` in the working directory may only tighten policy: it cannot set `mode: alert`, cannot add `allow` rule overrides, and cannot turn ATR off. Put a loosening policy in `~/.ultraprobe/guard.yaml` or pass `--policy`. `--mode enforce` cannot be weakened by a project file or by `ULTRAPROBE_GUARD_MODE=alert`.
+
+Claude Code enforce installs set `"onFailure": "block"` and a 30 second timeout, so a crashed or timed-out hook blocks the action (Claude Code v2.1.295+). Codex has no equivalent setting: a Codex hook timeout, crash, or malformed reply can still let the tool run. That remaining fail-open is a Codex limitation.
 
 Override the defaults with `ultraprobe.guard.json` or `ultraprobe.guard.yaml` in the working directory, or `--policy <path>`. Example:
 
@@ -269,7 +273,7 @@ rules:
 
 If the optional MIT package `agent-threat-rules` is installed, guard loads its **alert** lane (`stable` + `test`) and applies the actions above. ATR runs only on content-bearing events: prompts, tool results, fetched content, and MCP descriptions. Parsed rules are cached under `~/.ultraprobe/atr-cache/` keyed by ATR version, so later hook processes skip the YAML reload. If the package is absent, the guard skips it. ATR's own enforce lane is not used, because that lane drops every `test` rule. Typical `PreToolUse` latency without ATR stays under 50 ms: `tests/guard-bench.test.ts` checks the in-process hook, and `node scripts/guard-pretooluse-bench.mjs` checks the installed CLI spawn.
 
-> 中文：`ultraprobe guard` 在代理呼叫工具的當下做檢查。預設是 alert。enforce 時，UltraProbe 高信心規則與 ATR stable 規則會擋下；ATR test 規則會改為 ask，不會默默放行。Codex 不支援 ask，預設改為 deny；可用 `codexAsk: warn` 改成只警告。可用 policy 的 `rules` 逐條調整。要收緊網域白名單，設 `networkAllowlistMode: replace`。`guard install` 只印出設定，加上 `--write` 才會寫入。
+> 中文：`ultraprobe guard` 在代理呼叫工具的當下做檢查。預設是 alert。enforce 會失敗即關閉：無效輸入以結束碼 2 擋下，專案 policy 只能收緊。Codex 不支援 ask，預設改為 deny；可用 `codexAsk: warn` 改成只警告。Codex hook 逾時或當掉時仍可能放行，這是 Codex 的限制。要收緊網域白名單，設 `networkAllowlistMode: replace`。`guard install` 只印出設定，加上 `--write` 才會寫入。
 
 ---
 
@@ -328,7 +332,7 @@ const chatbots = detectChatbots(html)
 // e.g. [{ name: 'Intercom', type: 'chatbot', confidence: 'HIGH', evidence: '...' }]
 ```
 
-`fetchUrl` needs Node.js. It refuses private, loopback, link-local and cloud metadata addresses, for IPv4 and IPv6. It checks addresses while connecting and on every redirect, so DNS rebinding does not bypass it. Pages larger than 32 MB are refused. If you scan URLs supplied by strangers, restrict egress at the network level as well; see [SECURITY.md](./SECURITY.md) for the known limits. Everything else in the SDK is plain JavaScript and can be bundled for browsers and edge runtimes.
+`fetchUrl` needs Node.js. It refuses private, loopback, link-local and cloud metadata addresses, for IPv4 and IPv6. It checks addresses while connecting and on every redirect, so DNS rebinding does not bypass it. Pages larger than 32 MB are refused. If you scan URLs supplied by strangers, restrict egress at the network level as well; see [SECURITY.md](./SECURITY.md) for the known limits. `ultraprobe guard` also needs Node.js. Everything else in the SDK is plain JavaScript and can be bundled for browsers and edge runtimes.
 
 ### Guard (PII + Defense in one call)
 

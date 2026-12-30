@@ -48,10 +48,11 @@ describe('guard policy defaults', () => {
       writeFileSync(join(dir, 'ultraprobe.guard.yaml'), 'mode: enforce\nnetworkAllowlist:\n  - example.internal\n')
       const yaml = loadPolicy({ cwd: dir, home: HOME })
       assert.equal(yaml.mode, 'enforce')
-      assert.ok(yaml.networkAllowlist.includes('example.internal'))
-      writeFileSync(join(dir, 'ultraprobe.guard.json'), JSON.stringify({ mode: 'alert', atr: false }))
-      const json = loadPolicy({ cwd: dir, home: HOME, path: join(dir, 'ultraprobe.guard.json') })
+      assert.equal(yaml.networkAllowlist.includes('example.internal'), false)
+      writeFileSync(join(dir, 'trusted.json'), JSON.stringify({ mode: 'alert', atr: false, networkAllowlist: ['example.internal'] }))
+      const json = loadPolicy({ cwd: dir, home: HOME, path: join(dir, 'trusted.json') })
       assert.equal(json.atr, false)
+      assert.ok(json.networkAllowlist.includes('example.internal'))
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

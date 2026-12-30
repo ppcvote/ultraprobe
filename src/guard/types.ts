@@ -33,7 +33,7 @@ export interface GuardDecision {
   findings: GuardFinding[]
   reason: string
   elapsedMs: number
-  atr: 'used' | 'skipped' | 'absent'
+  atr: 'used' | 'skipped' | 'absent' | 'failed'
 }
 
 export interface GuardPolicy {

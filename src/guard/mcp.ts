@@ -11,6 +11,7 @@ import { createInterface } from 'node:readline'
 import type { GuardDecision, GuardOptions } from './types.js'
 import { evaluateGuard } from './engine.js'
 import { findingSummary } from './engine.js'
+import { loadPolicy } from './policy.js'
 
 interface JsonRpc {
   jsonrpc?: string
@@ -54,11 +55,17 @@ export async function runMcpProxy(options: McpProxyOptions): Promise<number> {
     })
   })
 
+  const enforce = () => (options.mode ?? options.policy?.mode ?? loadPolicy({ cwd: options.cwd, home: options.home, path: options.policyPath, mode: options.mode }).mode) === 'enforce'
+
   clientLines.on('line', line => {
-    void handleClientLine(line, child, pending, stdout, options)
+    void handleClientLine(line, child, pending, stdout, options).catch(err => {
+      failMcp(err, enforce(), stderr, stdout)
+    })
   })
   serverLines.on('line', line => {
-    void handleServerLine(line, pending, stdout, options)
+    void handleServerLine(line, pending, stdout, options).catch(err => {
+      failMcp(err, enforce(), stderr, stdout)
+    })
   })
 
   stdin.on('end', () => child.stdin.end())
@@ -174,6 +181,14 @@ function extractPaths(args: unknown): string[] {
   if (!args || typeof args !== 'object') return []
   const obj = args as Record<string, unknown>
   return ['path', 'file_path', 'filename', 'target'].flatMap(k => typeof obj[k] === 'string' ? [obj[k] as string] : [])
+}
+
+function failMcp(err: unknown, enforce: boolean, stderr: NodeJS.WritableStream, stdout: NodeJS.WritableStream): void {
+  const message = err instanceof Error ? err.message : String(err)
+  stderr.write(`ultraprobe guard mcp: ${message}\n`)
+  if (enforce) {
+    stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32001, message: `UltraProbe guard failed closed: ${message}` } })}\n`)
+  }
 }
 
 function parseLine(line: string): JsonRpc | null {

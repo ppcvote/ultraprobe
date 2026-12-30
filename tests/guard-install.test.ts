@@ -30,6 +30,8 @@ describe('guard install', () => {
       assert.equal(written.length, 1)
       const settings = JSON.parse(readFileSync(join(dir, '.claude', 'settings.json'), 'utf8'))
       assert.equal(settings.hooks.PreToolUse[0].hooks[0].command.includes('--mode enforce'), true)
+      assert.equal(settings.hooks.PreToolUse[0].hooks[0].timeout, 30)
+      assert.equal(settings.hooks.PreToolUse[0].hooks[0].onFailure, 'block')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

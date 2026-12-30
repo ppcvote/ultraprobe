@@ -31,6 +31,9 @@ export function parseYaml(text: string): unknown {
     if (!colon) throw new Error(`YAML line ${n + 1}: expected key: value`)
     if (Array.isArray(parent)) throw new Error(`YAML line ${n + 1}: map entry inside a list`)
     const { key, rest } = colon
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      throw new Error(`YAML line ${n + 1}: forbidden key ${key}`)
+    }
     if (rest === '') {
       const next = peekNext(lines, n)
       const child: Record<string, unknown> | unknown[] = next?.startsWith('- ') ? [] : {}

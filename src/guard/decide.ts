@@ -21,6 +21,8 @@ export const BLOCK_RULES = new Set([
   'blocked-ssh-key',
   'blocked-wallet',
   'blocked-write',
+  'blocked-nul',
+  'atr-failure',
   'download-exec',
   'base64-shell',
   'persistence-write',

@@ -27,7 +27,9 @@ export function hookCommand(mode: GuardMode = 'alert', agent: 'claude' | 'codex'
 
 export function claudeSnippet(mode: GuardMode = 'alert'): Record<string, unknown> {
   const command = hookCommand(mode, 'claude')
-  const handler = { type: 'command', command, timeout: 10 }
+  const handler = mode === 'enforce'
+    ? { type: 'command', command, timeout: 30, onFailure: 'block' }
+    : { type: 'command', command, timeout: 30 }
   return {
     hooks: {
       PreToolUse: [{ matcher: '*', hooks: [handler] }],
@@ -39,7 +41,7 @@ export function claudeSnippet(mode: GuardMode = 'alert'): Record<string, unknown
 
 export function codexSnippet(mode: GuardMode = 'alert'): Record<string, unknown> {
   const command = hookCommand(mode, 'codex')
-  const handler = { type: 'command', command, timeout: 10, statusMessage: 'UltraProbe guard' }
+  const handler = { type: 'command', command, timeout: 30, statusMessage: 'UltraProbe guard' }
   return {
     description: 'UltraProbe guard runtime checks',
     hooks: {

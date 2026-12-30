@@ -4,8 +4,9 @@
  * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
+import { existsSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, isAbsolute, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import type { GuardFinding, GuardPolicy } from './types.js'
 import { expandHome, resolvePolicyPath } from './policy.js'
 import { clip } from './redact.js'
@@ -40,13 +41,53 @@ export function inspectPath(
   cwd: string,
   home = homedir(),
 ): GuardFinding[] {
-  if (!raw || raw.includes('\0')) return []
-  const path = normalizePath(raw, cwd, home)
+  if (!raw) return []
+  if (raw.includes('\0')) {
+    return [{
+      rule: 'blocked-nul',
+      severity: 'critical',
+      message: 'Path contains a NUL byte',
+      evidence: clip(raw.replace(/\0/g, '')),
+    }]
+  }
+  const findings: GuardFinding[] = []
+  for (const path of pathCandidates(raw, cwd, home)) {
+    findings.push(...inspectNormalizedPath(path, kind, policy, cwd, home))
+  }
+  return dedupe(findings)
+}
+
+function pathCandidates(raw: string, cwd: string, home: string): string[] {
+  const unresolved = normalizePath(raw, cwd, home)
+  const out = [unresolved]
+  try {
+    if (existsSync(unresolved)) out.push(realpathSync(unresolved).replace(/\\/g, '/'))
+    else {
+      const parent = dirname(unresolved)
+      if (existsSync(parent)) out.push(join(realpathSync(parent), basename(unresolved)).replace(/\\/g, '/'))
+    }
+  } catch {
+    // Keep the unresolved path if realpath fails.
+  }
+  return [...new Set(out)]
+}
+
+function inspectNormalizedPath(
+  path: string,
+  kind: 'read' | 'write',
+  policy: GuardPolicy,
+  cwd: string,
+  home: string,
+): GuardFinding[] {
   const findings: GuardFinding[] = []
   const list = kind === 'read' ? policy.blockedReadPaths : policy.blockedWritePaths
   for (const entry of list) {
     const root = resolvePolicyPath(entry, cwd, home).replace(/\\/g, '/')
-    if (under(path, root)) {
+    const roots = [root]
+    try {
+      if (existsSync(root)) roots.push(realpathSync(root).replace(/\\/g, '/'))
+    } catch { /* keep unresolved root */ }
+    if (roots.some(candidate => under(path, candidate))) {
       findings.push({
         rule: kind === 'read' ? 'blocked-read' : 'blocked-write',
         severity: 'critical',
@@ -82,7 +123,7 @@ export function inspectPath(
       evidence: clip(path),
     })
   }
-  return dedupe(findings)
+  return findings
 }
 
 const PATH_TOKEN = /(?:~|\/|\.{1,2}\/|[A-Za-z]:[\\/])[^\s'"\\]+|[^\s'"]*\.env(?:\.[A-Za-z0-9_-]+)?/g

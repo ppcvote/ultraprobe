@@ -33,9 +33,17 @@ export async function evaluateGuard(event: GuardEvent, options: GuardOptions = {
   const atr = options.atrInspect
     ? await options.atrInspect(atrText)
     : shouldScanAtr(event)
-      ? await inspectWithAtr(atrText, atrEnabled, home)
+      ? await inspectWithAtr(atrText, atrEnabled, home, policy.mode)
       : { findings: [], status: 'skipped' as const }
   findings.push(...atr.findings)
+  if (atr.status === 'failed') {
+    findings.push({
+      rule: 'atr-failure',
+      severity: 'critical',
+      message: 'ATR cache, load, or evaluation failed',
+      source: 'ultraprobe',
+    })
+  }
 
   const unique = dedupe(findings)
   const action = decideFindings(unique, policy)
@@ -110,7 +118,7 @@ export function eventFromHook(input: Record<string, unknown>): GuardEvent {
 }
 
 function collectToolPaths(input: Record<string, unknown>): string[] {
-  const keys = ['file_path', 'path', 'target_file', 'filename', 'notebook_path']
+  const keys = ['file_path', 'filepath', 'filePath', 'path', 'target_file', 'target', 'filename', 'notebook_path', 'dest', 'destination', 'source']
   const out: string[] = []
   for (const key of keys) {
     if (typeof input[key] === 'string') out.push(input[key] as string)
