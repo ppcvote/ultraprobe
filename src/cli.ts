@@ -20,7 +20,7 @@ import { formatSarif } from './output/sarif.js'
 import { bold, dim, cyan, yellow } from './output/ansi.js'
 import type { ScanReport, OutputFormat, UrlScanResult, AvsResult, Grade, PiiMatch, Severity } from './types.js'
 import { VERSION } from './version.js'
-import { scanSupply, findingsAtOrAbove } from './supply/scan.js'
+import { scanSupply, supplyGateFailed, adapterFailed } from './supply/scan.js'
 import { detectLang, formatSupplyJson, formatSupplySarif, formatSupplyTable } from './supply/report.js'
 
 const OUTPUT_FORMATS: readonly OutputFormat[] = ['table', 'json', 'sarif']
@@ -53,6 +53,8 @@ ${cyan('SUPPLY OPTIONS')}
   --output, -o <format>   Output format: table (default), json, sarif
   --lang <en|zh-TW>       Report language (default: zh-TW when the locale is zh)
   --fail-on <severity>    Exit 1 at this severity or higher: critical, high, medium, low (default: high)
+  --external              Run SkillSpector and mcp-scanner when they are installed
+  --fail-on-adapter-error Exit 2 if an enabled external scanner errors
 
 ${cyan('EXAMPLES')}
   ultraprobe scan -p "You are a helpful assistant"
@@ -299,6 +301,8 @@ function runSupply(argv: string[]): void {
     output:  { type: 'string',  short: 'o', default: 'table' },
     lang:    { type: 'string' },
     'fail-on': { type: 'string', default: 'high' },
+    external: { type: 'boolean' },
+    'fail-on-adapter-error': { type: 'boolean' },
   } as const
   const { values, positionals } = parseArgs({ args: argv, options, allowPositionals: true, strict: false })
   rejectUnknown(values, options)
@@ -314,7 +318,7 @@ function runSupply(argv: string[]): void {
     throw new Error(`Invalid --lang ${quote(values.lang)}: expected en or zh-TW.`)
   }
 
-  const report = scanSupply(path)
+  const report = scanSupply(path, { external: values.external === true })
   switch (format) {
     case 'json':
       process.stdout.write(formatSupplyJson(report) + '\n')
@@ -327,7 +331,8 @@ function runSupply(argv: string[]): void {
       break
   }
 
-  process.exit(findingsAtOrAbove(report, failOn).length > 0 ? 1 : 0)
+  if (values['fail-on-adapter-error'] === true && adapterFailed(report)) process.exit(2)
+  process.exit(supplyGateFailed(report, failOn) ? 1 : 0)
 }
 
 function runPii(argv: string[]): void {

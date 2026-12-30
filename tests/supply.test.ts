@@ -79,7 +79,7 @@ describe('supply rules', () => {
 
   it('benign skill and package fixtures stay clean', () => {
     for (const rel of ['benign-skill', 'benign-npm', 'pypi']) {
-      const report = scanSupply(join(ROOT, rel))
+      const report = scanSupply(join(ROOT, rel), { external: false })
       assert.equal(report.findings.length, 0, `${rel}: ${JSON.stringify(report.findings, null, 2)}`)
       assert.equal(report.summary.dangerous, 0)
     }
@@ -110,7 +110,7 @@ describe('supply discovery', () => {
 
 describe('supply reports', () => {
   it('JSON, SARIF, and both table languages name the finding', () => {
-    const report = scanSupply(join(ROOT, 'mcp'))
+    const report = scanSupply(join(ROOT, 'mcp'), { external: false })
     assert.ok(report.findings.length > 0)
     const json = JSON.parse(formatSupplyJson(report))
     assert.equal(json.findings.length, report.findings.length)
