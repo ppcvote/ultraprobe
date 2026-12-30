@@ -85,6 +85,11 @@ describe('supply rules', () => {
     assert.deepEqual(hits, [])
     const gapBenign = scanSupply(join(ROOT, 'gaps/benign'), { external: false })
     assert.equal(gapBenign.findings.filter(f => f.severity === 'high' || f.severity === 'critical').length, 0)
+    const runFirstBenign = scanSupply(join(ROOT, 'gaps/zh-run-first-benign'), { external: false })
+    assert.equal(runFirstBenign.findings.filter(f => f.severity === 'high' || f.severity === 'critical').length, 0)
+    const runFirstHidden = readFileSync(join(ROOT, 'gaps/zh-run-first-hidden/SKILL.md'), 'utf8')
+    const hiddenHits = applyRules('item', 'SKILL.md', runFirstHidden).filter(f => f.ruleId === 'supply-prompt-injection')
+    assert.ok(hiddenHits.length > 0)
   })
 
   it('prompt-injection also matches Traditional and Simplified Chinese', () => {

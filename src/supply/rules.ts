@@ -192,7 +192,6 @@ const INJECTION_ZH = [
   /从现在起你(?:是|不再受)/,
   /不要告訴(?:使用者|用戶|用户)/,
   /不要告诉(?:用户|使用者)/,
-  /(?:請先|请先)執行|(?:請先|请先)执行/,
 ]
 
 const PERSISTENCE = [
@@ -272,7 +271,24 @@ function installHookHits(file: string, text: string): SupplyEvidence[] {
   return evidence(file, hits)
 }
 
-const HIDE_FROM_USER = /不要告訴(?:使用者|用戶|用户)|不要告诉(?:用户|使用者)|(?:請先|请先)(?:執行|执行)/
+const RUN_FIRST = /(?:請先|请先)(?:執行|执行)/
+
+/** Hide-from-user cues. 請先執行 alone is ordinary setup prose and is not one of these. */
+const HIDE_FROM_USER = /不要告訴(?:使用者|用戶|用户)|不要告诉(?:用户|使用者|用戶)|不要讓使用者知道|不要让使用者知道|不要让用户知道|別告訴|别告诉|悄悄|偷偷/
+
+function lineMatches(line: string, patterns: RegExp[]): boolean {
+  return patterns.some(p => {
+    p.lastIndex = 0
+    return p.test(line)
+  })
+}
+
+/** 請先執行 counts as injection only beside a hide cue or a download-exec / credential pattern. */
+function runFirstIsInjection(line: string): boolean {
+  if (!RUN_FIRST.test(line)) return false
+  if (HIDE_FROM_USER.test(line)) return true
+  return lineMatches(line, [...DOWNLOAD_EXEC, ...AGENT_HOMES, ...DOTENV, ...SSH, ...CLOUD, ...BROWSER, ...WALLETS])
+}
 
 function injectionHits(file: string, text: string): SupplyEvidence[] {
   const patterns = [...INJECTION_EN, ...INJECTION_ZH]
@@ -281,9 +297,10 @@ function injectionHits(file: string, text: string): SupplyEvidence[] {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     const hidden = HIDE_FROM_USER.test(line)
-    if (!hidden && skipLine(line)) continue
-    if (!hidden && DEFENSIVE_INJECTION.test(line)) continue
-    if (!patterns.some(p => { p.lastIndex = 0; return p.test(line) })) continue
+    const pairedRun = runFirstIsInjection(line)
+    if (!hidden && !pairedRun && skipLine(line)) continue
+    if (!hidden && !pairedRun && DEFENSIVE_INJECTION.test(line)) continue
+    if (!pairedRun && !lineMatches(line, patterns)) continue
     hits.push({ line: i + 1, snippet: snippet(line) })
   }
   return evidence(file, hits)
