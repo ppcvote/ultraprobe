@@ -32,6 +32,8 @@ export interface SupplyFinding {
   description: SupplyRuleText
   evidence: SupplyEvidence
   itemId: string
+  /** Optional model commentary. Never used to drop a finding or lower severity. */
+  explanation?: string
 }
 
 export interface SupplyItem {

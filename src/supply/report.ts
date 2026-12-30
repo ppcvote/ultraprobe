@@ -46,6 +46,7 @@ export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): strin
       lines.push(`  ${finding.severity.padEnd(8)} ${finding.ruleId}  ${titleOf(finding, lang)}`)
       lines.push(`           ${finding.evidence.file}:${finding.evidence.line}  ${finding.evidence.snippet}`)
       lines.push(dim(`           ${descOf(finding, lang)}`))
+      if (finding.explanation) lines.push(dim(`           ${zh ? '說明' : 'explanation'}: ${finding.explanation}`))
     }
     if (verdict) {
       const sources = verdict.sources.map(s => `${s.source}=${s.verdict}`).join(', ')
