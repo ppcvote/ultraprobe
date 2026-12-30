@@ -172,6 +172,19 @@ The default supply scan stays offline and makes no model calls. `--explain` is t
 
 > 中文：`ultraprobe supply` 只讀技能、MCP 與套件資料夾，不安裝也不執行內容。內建 20 條規則，報告可用繁體中文、英文、JSON 或 SARIF。`--fail-on` 決定 CI 何時失敗。
 
+### Docker image
+
+The repository Dockerfile builds a local image. It compiles the CLI from this source tree and installs the tested scanner versions: `agent-threat-rules` 4.4.0, SkillSpector 2.14.0, and `cisco-ai-mcp-scanner` 4.8.9. The image runs as a non-root user. The base image is pinned by digest. CI builds the image and smoke-scans the fixtures. Nothing in this repository publishes the image to a registry.
+
+```bash
+docker build -t ultraprobe:local .
+docker run --rm --network none -v "$PWD:/scan:ro" ultraprobe:local supply /scan --external
+```
+
+`--network none` is enough at scan time. SkillSpector runs with the LLM off, mcp-scanner runs YARA static analysis, and ATR runs its stable rules locally. Mount the directory you want scanned at `/scan`.
+
+> 中文：可用 Dockerfile 在本機建置映像，內含 CLI 與上述三個已測版本的掃描器。掃描時加上 `--network none` 即可離線執行。此儲存庫不會把映像推到任何 registry。
+
 ---
 
 ## Auditing agent tool descriptions (MCP)
