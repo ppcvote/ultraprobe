@@ -126,11 +126,23 @@ ultraprobe supply ./packages/helper -o sarif --fail-on high
 
 Sixteen built-in rules look for credential reads (`~/.claude`, `~/.codex`, `~/.gemini`, `.env`, SSH keys, cloud credentials, browser stores, crypto wallets), outbound exfiltration, download-and-execute, install hooks, obfuscation, hidden Unicode, prompt-injection in English and Chinese, persistence, privilege escalation, and disabled security tools. Each finding has an id, severity, English and Traditional Chinese description, file, and line.
 
+When they are already installed, UltraProbe also runs two optional local scanners and skips them with a note when they are missing:
+
+| Scanner | Tested version | How it is called |
+|---------|----------------|------------------|
+| [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector) | 2.14.0 | `skillspector scan <skill> --no-llm --format json` |
+| [Cisco MCP Scanner](https://github.com/cisco-ai-defense/mcp-scanner) | 4.8.9 | `mcp-scanner --analyzers yara --format raw static --tools <snapshot>` |
+
+UltraProbe does not install these tools and does not add them as npm dependencies. SkillSpector is started with the LLM off. If `SKILLSPECTOR_OSV_DB_PATH` is unset, the adapter points it at an empty directory so SkillSpector does not query OSV.dev. mcp-scanner runs in YARA static mode on a tools snapshot built from files already on disk; it does not connect to a live server and does not download packages. Pass `--no-external` to skip both.
+
+Findings from every source are normalized. If any scanner or rule says an item is dangerous, the item is flagged dangerous. The report lists each source verdict and whether they agreed.
+
 | Flag | Default | Meaning |
 |------|---------|---------|
 | `--output`, `-o` | `table` | `table`, `json`, or `sarif` |
 | `--lang` | locale | `zh-TW` when `LANG` / `LC_ALL` starts with `zh`, otherwise English |
 | `--fail-on` | `high` | Exit `1` when any finding is at this severity or higher |
+| `--no-external` | off | Do not run SkillSpector or mcp-scanner |
 
 Exit codes: `0` below `--fail-on`, `1` at or above it, `2` for a usage or runtime error. Existing `scan` and `pii` commands are unchanged.
 

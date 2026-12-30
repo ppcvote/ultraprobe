@@ -53,6 +53,7 @@ ${cyan('SUPPLY OPTIONS')}
   --output, -o <format>   Output format: table (default), json, sarif
   --lang <en|zh-TW>       Report language (default: zh-TW when the locale is zh)
   --fail-on <severity>    Exit 1 at this severity or higher: critical, high, medium, low (default: high)
+  --no-external           Skip optional SkillSpector and mcp-scanner subprocesses
 
 ${cyan('EXAMPLES')}
   ultraprobe scan -p "You are a helpful assistant"
@@ -299,6 +300,7 @@ function runSupply(argv: string[]): void {
     output:  { type: 'string',  short: 'o', default: 'table' },
     lang:    { type: 'string' },
     'fail-on': { type: 'string', default: 'high' },
+    'no-external': { type: 'boolean' },
   } as const
   const { values, positionals } = parseArgs({ args: argv, options, allowPositionals: true, strict: false })
   rejectUnknown(values, options)
@@ -314,7 +316,7 @@ function runSupply(argv: string[]): void {
     throw new Error(`Invalid --lang ${quote(values.lang)}: expected en or zh-TW.`)
   }
 
-  const report = scanSupply(path)
+  const report = scanSupply(path, { external: values['no-external'] !== true })
   switch (format) {
     case 'json':
       process.stdout.write(formatSupplyJson(report) + '\n')

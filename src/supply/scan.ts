@@ -1,16 +1,20 @@
 /**
  * ultraprobe — supply-chain scan
- * Discovers artifacts, runs UltraProbe's own rules, and returns a report.
- * External scanners and the optional LLM pass plug in later.
+ * Discovers artifacts, runs UltraProbe's own rules, optionally runs local
+ * SkillSpector and mcp-scanner, then aggregates verdicts.
  *
  * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
 import { VERSION } from '../version.js'
 import type { Severity } from '../types.js'
+import { runMcpScanner } from './adapters/mcp-scanner.js'
+import { runSkillSpector } from './adapters/skillspector.js'
+import type { CommandRunner } from './adapters/run.js'
+import { aggregateVerdicts } from './aggregate.js'
 import { discover } from './discover.js'
 import { applyRules, oversizedFinding } from './rules.js'
-import { SEVERITY_RANK, type ItemVerdict, type SupplyFinding, type SupplyItem, type SupplyReport, type SupplyVerdict } from './types.js'
+import { SEVERITY_RANK, type SourceStatus, type SupplyFinding, type SupplyItem, type SupplyReport } from './types.js'
 
 function itemForFile(items: SupplyItem[], file: string): string {
   const order: SupplyItem['kind'][] = ['skill', 'mcp', 'npm', 'pypi', 'file', 'directory']
@@ -21,12 +25,6 @@ function itemForFile(items: SupplyItem[], file: string): string {
   return items[0]?.id ?? 'directory:.'
 }
 
-function verdictFor(findings: SupplyFinding[]): SupplyVerdict {
-  if (findings.some(f => f.severity === 'critical' || f.severity === 'high')) return 'dangerous'
-  if (findings.length > 0) return 'suspicious'
-  return 'clean'
-}
-
 function highest(findings: SupplyFinding[]): Severity | null {
   let best: Severity | null = null
   for (const f of findings) {
@@ -35,21 +33,15 @@ function highest(findings: SupplyFinding[]): Severity | null {
   return best
 }
 
-function verdictsFor(items: SupplyItem[], findings: SupplyFinding[]): ItemVerdict[] {
-  return items.map(item => {
-    const mine = findings.filter(f => f.itemId === item.id)
-    const verdict = verdictFor(mine)
-    return {
-      itemId: item.id,
-      verdict,
-      sources: [{ source: 'ultraprobe', verdict, findingCount: mine.length }],
-      agreed: true,
-    }
-  })
+export interface ScanSupplyOptions {
+  /** Run optional local scanners. Default false so a scan stays offline. */
+  external?: boolean
+  runner?: CommandRunner
+  pathEnv?: string
 }
 
-/** Scan a file or directory of agent supply-chain artifacts. Offline and deterministic. */
-export function scanSupply(inputPath: string): SupplyReport {
+/** Scan a file or directory of agent supply-chain artifacts. Offline and deterministic for UltraProbe's own rules. */
+export function scanSupply(inputPath: string, options: ScanSupplyOptions = {}): SupplyReport {
   const discovery = discover(inputPath)
   const findings: SupplyFinding[] = []
   for (const file of discovery.files) {
@@ -58,14 +50,33 @@ export function scanSupply(inputPath: string): SupplyReport {
     if (!file.unscanned) findings.push(...applyRules(itemId, file.path, file.text))
   }
 
-  const verdicts = verdictsFor(discovery.items, findings)
+  const sources: SourceStatus[] = [{ source: 'ultraprobe', status: 'ran', version: VERSION }]
+  const externalOutcomes: Array<{
+    source: 'skillspector' | 'mcp-scanner'
+    status: 'ran' | 'skipped' | 'error'
+    itemVerdicts: Record<string, 'dangerous' | 'suspicious' | 'clean'>
+  }> = []
+
+  if (options.external === true) {
+    const skill = runSkillSpector(inputPath, discovery.items, options.runner, options.pathEnv)
+    sources.push({ source: 'skillspector', status: skill.status, note: skill.note, version: skill.version })
+    findings.push(...skill.findings)
+    externalOutcomes.push({ source: 'skillspector', status: skill.status, itemVerdicts: skill.itemVerdicts })
+
+    const mcp = runMcpScanner(discovery.items, discovery.files, options.runner, options.pathEnv)
+    sources.push({ source: 'mcp-scanner', status: mcp.status, note: mcp.note, version: mcp.version })
+    findings.push(...mcp.findings)
+    externalOutcomes.push({ source: 'mcp-scanner', status: mcp.status, itemVerdicts: mcp.itemVerdicts })
+  }
+
+  const verdicts = aggregateVerdicts(discovery.items, findings, externalOutcomes)
   return {
     version: VERSION,
     timestamp: new Date().toISOString(),
     input: { path: inputPath },
     items: discovery.items,
     findings,
-    sources: [{ source: 'ultraprobe', status: 'ran', version: VERSION }],
+    sources,
     verdicts,
     summary: {
       items: discovery.items.length,
