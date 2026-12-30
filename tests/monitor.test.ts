@@ -30,6 +30,18 @@ describe('ingest scan, supply, and SARIF JSON', () => {
     assert.deepEqual(findings.map(f => f.id).sort(), ['pii-email', 'role-escape'])
   })
 
+  it('keeps a note severity from a supply report', () => {
+    const findings = ingestReport({
+      findings: [{
+        ruleId: 'supply-hidden-unicode',
+        severity: 'note',
+        title: { en: 'Hidden Unicode characters' },
+        evidence: { file: 'tests/test_pages.py', line: 1, snippet: 'BOM' },
+      }],
+    })
+    assert.equal(findings[0].severity, 'note')
+  })
+
   it('reads supply findings by ruleId', () => {
     const findings = ingestReport(fixture('supply.json'))
     assert.equal(findings[0].id, 'supply-prompt-injection')

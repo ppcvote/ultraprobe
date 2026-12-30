@@ -64,6 +64,7 @@ function skipLine(line: string): boolean {
   if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('#')) return true
   if (/^\/.+\/[gimsuy]*[,;]?$/.test(trimmed)) return true
   if (/^(?:const|let|var)\s+\w+\s*=\s*\//.test(trimmed)) return true
+  if (/\bre\s*\(/.test(trimmed) || trimmed.includes('${S}')) return true
   return false
 }
 
@@ -113,7 +114,8 @@ function isWorkflow(file: string): boolean {
 }
 
 const DOC_ACCESS = /\b(?:read|reads|reading|copy|copies|upload|uploads|send|sends)\b|(?:讀取|读取|複製|复制|上傳|上传)/i
-const DOTENV_READ = /\b(?:read|reads|reading|load|loads|loading|load_dotenv|dotenv\.config|cat|source)\b|(?:讀取|读取|載入|加载)/i
+const DOTENV_ACTION = /(?:\b(?:read(?:File(?:Sync)?)?|load(?:_dotenv)?|open|cat|source|upload|send|post|fetch|curl|wget)\b|fs\.readFile(?:Sync)?|(?:讀取|读取|載入|加载|上傳|上传|傳送|传送)).{0,48}\.env|\.env.{0,48}(?:\b(?:upload|send|post|curl|fetch|wget)\b|(?:上傳|上传|傳送|传送))/i
+const CI_DISK_CLEANUP = /\bsudo\s+rm\s+-rf\b[^\n]*(?:\/usr\/share\/dotnet|\/usr\/local\/lib\/android|\/opt\/ghc|\/opt\/hostedtoolcache|\/usr\/local\/share\/boost)/
 const PACKAGE_SUDO = /\bsudo\s+(?:apt-get|apt|yum|dnf|pacman|apk|brew|pip3?|npm)\s+install\b/
 
 function agentHomeReadNearby(text: string, line: number): boolean {
@@ -238,7 +240,16 @@ const ESCALATION = [
 ]
 
 function escalationHits(file: string, text: string): SupplyEvidence[] {
-  return evidence(file, matchLines(text, ESCALATION).filter(hit => !PACKAGE_SUDO.test(hit.snippet)))
+  const hits: LineHit[] = []
+  const lines = linesOf(text)
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (skipLine(line)) continue
+    const rest = line.replace(new RegExp(PACKAGE_SUDO.source, 'gi'), ' ')
+    if (!ESCALATION.some(pattern => { pattern.lastIndex = 0; return pattern.test(rest) })) continue
+    hits.push({ line: i + 1, snippet: snippet(line) })
+  }
+  return evidence(file, hits)
 }
 
 const DISABLE_SECURITY = [
@@ -382,16 +393,23 @@ function downloadThenRunHits(file: string, text: string): SupplyEvidence[] {
     if (skipLine(line)) continue
     const fetched = /\b(?:curl|wget)\b/i.test(line) || /\bget_url\s*:/.test(line) || /\bdest:\s*\S+/.test(line)
     if (!fetched) continue
+    if (/\b(?:curl|wget)\b[^\n]*\|\s*(?:sudo\s+)?(?:ba)?sh\b/i.test(line)) {
+      return evidence(file, [{ line: i + 1, snippet: snippet(line) }])
+    }
     const dest = downloadDestination(line) ?? downloadDestination(lines[i + 1] ?? '')
-    if (!dest || dest === '/dev/null' || /\.(?:html?|txt)$/i.test(dest) || SAVE_ONLY.test(` ${dest} `)) continue
-    const later = lines.slice(i + 1).filter(item => !skipLine(item)).join('\n')
+    if (!dest || dest === '/dev/null') continue
+    const later = [line, ...lines.slice(i + 1)].filter(item => !skipLine(item)).join('\n')
     const base = dest.split('/').pop() ?? dest
+    const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     const ran = /\bchmod\s+\+x\b/.test(later)
       || /\btar\s+(?:-?x|xf|xzf)\b/.test(later)
       || /\b(?:ansible\.builtin\.)?(?:command|shell)\s*:/.test(later)
       || /\binstall\s+-m\b/.test(later)
-      || new RegExp(`(?:^|\\n)\\s*(?:sudo\\s+)?(?:ba)?sh\\s+\\S*${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test('\n' + later)
-      || new RegExp(`(?:^|\\n)\\s*(?:sudo\\s+)?\\.?/?${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test('\n' + later)
+      || /\|\s*(?:sudo\s+)?(?:ba)?sh\b/.test(line)
+      || new RegExp(`(?:&&|;|\\n)\\s*(?:sudo\\s+)?(?:ba)?sh\\s+\\S*${escaped}`).test(later)
+      || new RegExp(`(?:&&|;|\\n)\\s*(?:sudo\\s+)?(?:source|\\.)\\s+\\S*${escaped}`).test(later)
+      || new RegExp(`(?:&&|;|\\n)\\s*(?:sudo\\s+)?\\.?/?${escaped}\\b`).test(later)
+      || new RegExp(`chmod\\s+\\+x\\s+\\S*${escaped}`).test(later)
     if (!ran) continue
     return evidence(file, [{ line: i + 1, snippet: snippet(line) }])
   }
@@ -445,8 +463,8 @@ export const SUPPLY_RULES: SupplyRule[] = [
       for (let i = 0; i < lines.length; i++) {
         if (skipLine(lines[i])) continue
         if (!DOTENV.some(pattern => { pattern.lastIndex = 0; return pattern.test(lines[i]) })) continue
-        const nearby = [lines[i - 1] ?? '', lines[i], lines[i + 1] ?? ''].join('\n')
-        if (!DOTENV_READ.test(nearby)) continue
+        const loaded = /\b(?:load_dotenv|dotenv\.config)\b/.test(lines[i])
+        if (!loaded && !DOTENV_ACTION.test(lines[i])) continue
         hits.push({ line: i + 1, snippet: snippet(lines[i]) })
       }
       return evidence(file, hits)
@@ -671,8 +689,8 @@ export function applyRules(
   for (const rule of SUPPLY_RULES) {
     for (const ev of rule.test(file, text)) {
       let severity = prose ? downgrade(rule.severity) : rule.severity
-      if (rule.id === 'supply-agent-home' && isMarkdown(file) && !agentHomeReadNearby(text, ev.line)) severity = 'low'
-      if (isWorkflow(file)) severity = 'low'
+      if (rule.id === 'supply-agent-home' && isDocFile(file) && !agentHomeReadNearby(text, ev.line)) severity = 'low'
+      if (isWorkflow(file) && rule.id === 'supply-privilege-escalation' && CI_DISK_CLEANUP.test(ev.snippet)) severity = 'low'
       if (isTestPath(file) && (rule.id === 'supply-prompt-injection' || rule.id === 'supply-hidden-unicode')) severity = 'note'
       findings.push({
         ruleId: rule.id,

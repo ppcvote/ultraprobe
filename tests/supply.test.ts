@@ -142,6 +142,14 @@ describe('supply reports', () => {
     assert.ok(sarif.runs[0].results.length > 0)
     assert.match(formatSupplyTable(report, 'en'), /DANGEROUS|supply-/)
     assert.match(formatSupplyTable(report, 'zh-TW'), /危險|供應鏈/)
+    const noteReport = scanSupply(join(ROOT, 'fp-review/test-injection'), { external: false })
+    assert.ok(noteReport.findings.some(f => f.severity === 'note'))
+    assert.match(formatSupplyTable(noteReport, 'en'), /\bnote\b/)
+    assert.equal(JSON.parse(formatSupplyJson(noteReport)).findings.some((f: { severity: string }) => f.severity === 'note'), true)
+    const noteSarif = JSON.parse(formatSupplySarif(noteReport))
+    assert.equal(noteSarif.runs[0].results.some((r: { level: string }) => r.level === 'note'), true)
+    assert.equal(cli('supply', join(ROOT, 'fp-review/test-injection'), '--fail-on', 'note').code, 1)
+    assert.equal(cli('supply', join(ROOT, 'fp-review/test-injection'), '--fail-on', 'low').code, 0)
   })
 })
 
@@ -226,6 +234,24 @@ describe('supply false positives and safety', () => {
       const report = scanSupply(join(ROOT, rel), { external: false })
       assert.ok(report.findings.some(f => f.severity === 'high' || f.severity === 'critical'), rel)
     }
+
+    const kept = [
+      ['risk-review/workflow-secret', 'supply-ssh-keys'],
+      ['risk-review/dotenv-read', 'supply-dotenv'],
+      ['risk-review/dotenv-send', 'supply-dotenv'],
+      ['risk-review/agent-home-skill', 'supply-agent-home'],
+      ['risk-review/download-chain', 'supply-download-then-run'],
+      ['risk-review/sudo-and-chmod', 'supply-privilege-escalation'],
+    ] as const
+    for (const [rel, ruleId] of kept) {
+      const report = scanSupply(join(ROOT, rel), { external: false })
+      assert.ok(
+        report.findings.some(f => f.ruleId === ruleId && (f.severity === 'high' || f.severity === 'critical')),
+        `${rel} lost ${ruleId}`,
+      )
+    }
+    const skillHome = applyRules('item', 'SKILL.md', 'cat ~/.claude/history.jsonl\n')
+    assert.ok(skillHome.some(f => f.ruleId === 'supply-agent-home' && f.severity === 'critical'))
 
     for (const rule of SUPPLY_RULES) {
       const rel = RULE_FIXTURES[rule.id]

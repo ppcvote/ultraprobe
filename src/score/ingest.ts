@@ -11,7 +11,7 @@ import type { Severity } from '../types.js'
 import { defenseCatalogSeverity } from '../core/defense.js'
 import type { ExposureFactors, IngestedInput, NormalizedFinding, TriState } from './types.js'
 
-const SEVERITIES: readonly Severity[] = ['critical', 'high', 'medium', 'low']
+const SEVERITIES: readonly Severity[] = ['critical', 'high', 'medium', 'low', 'note']
 
 const CREDENTIAL_RULE = /(?:credential|secret|ssh|dotenv|wallet|token|api[_-]?key|password|cloud-cred|browser-cred|agent-home)/i
 const SHELL_RULE = /(?:download-exec|privilege|persistence|install-hook|obfuscat|code-execution|shell|exec)/i

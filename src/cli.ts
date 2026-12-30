@@ -63,7 +63,7 @@ ${cyan('PII OPTIONS')}
 ${cyan('SUPPLY OPTIONS')}
   --output, -o <format>   Output format: table (default), json, sarif
   --lang <en|zh-TW>       Report language (default: zh-TW when the locale is zh)
-  --fail-on <severity>    Exit 1 at this severity or higher: critical, high, medium, low (default: high)
+  --fail-on <severity>    Exit 1 at this severity or higher: critical, high, medium, low, note (default: high)
   --external              Run SkillSpector, mcp-scanner, and ATR when they are installed
   --fail-on-adapter-error Exit 2 if an enabled external scanner errors
   --explain               Ask a configured model to explain gray-area findings (off by default)
@@ -307,7 +307,7 @@ async function runScan(argv: string[]): Promise<void> {
   process.exit(report.pass ? 0 : 1)
 }
 
-const FAIL_ON: readonly Severity[] = ['critical', 'high', 'medium', 'low']
+const FAIL_ON: readonly Severity[] = ['critical', 'high', 'medium', 'low', 'note']
 
 function parseFailOn(value: OptionValue): Severity {
   const found = FAIL_ON.find(level => level === value)
