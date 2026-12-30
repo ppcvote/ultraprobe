@@ -144,8 +144,12 @@ Findings from every source are normalized. If any scanner or rule says an item i
 | `--fail-on` | `high` | Exit `1` when any finding is at this severity or higher |
 | `--external` | off | Run SkillSpector and mcp-scanner when installed |
 | `--fail-on-adapter-error` | off | Exit `2` if an enabled external scanner errors |
+| `--explain` | off | Ask a configured model to explain gray-area findings. Needs a provider key. The model cannot drop a finding or lower a severity |
+| `--model` | provider default | Model name used with `--explain` |
 
 Exit codes: `0` below `--fail-on`, `1` at or above it, `2` for a usage or runtime error. Existing `scan` and `pii` commands are unchanged.
+
+The default supply scan stays offline and makes no model calls. `--explain` is the exception: it sends gray-area findings and their snippets to the provider router (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, or a custom `ULTRAPROBE_EXPLAIN_BASE_URL`). Snippets are treated as untrusted. The reply may add an explanation only.
 
 > 中文：`ultraprobe supply` 只讀技能、MCP 與套件資料夾，不安裝也不執行內容。內建 16 條規則，報告可用繁體中文、英文、JSON 或 SARIF。`--fail-on` 決定 CI 何時失敗。
 

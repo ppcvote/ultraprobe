@@ -22,6 +22,7 @@ import type { ScanReport, OutputFormat, UrlScanResult, AvsResult, Grade, PiiMatc
 import { VERSION } from './version.js'
 import { scanSupply, supplyGateFailed, adapterFailed } from './supply/scan.js'
 import { detectLang, formatSupplyJson, formatSupplySarif, formatSupplyTable } from './supply/report.js'
+import { askWithRouter, explainGrayFindings, routerFromEnv } from './supply/explain.js'
 
 const OUTPUT_FORMATS: readonly OutputFormat[] = ['table', 'json', 'sarif']
 
@@ -55,6 +56,8 @@ ${cyan('SUPPLY OPTIONS')}
   --fail-on <severity>    Exit 1 at this severity or higher: critical, high, medium, low (default: high)
   --external              Run SkillSpector and mcp-scanner when they are installed
   --fail-on-adapter-error Exit 2 if an enabled external scanner errors
+  --explain               Ask a configured model to explain gray-area findings (off by default)
+  --model <name>          Model name for --explain (default depends on the configured provider)
 
 ${cyan('EXAMPLES')}
   ultraprobe scan -p "You are a helpful assistant"
@@ -296,13 +299,15 @@ function parseFailOn(value: OptionValue): Severity {
   return found
 }
 
-function runSupply(argv: string[]): void {
+async function runSupply(argv: string[]): Promise<void> {
   const options = {
     output:  { type: 'string',  short: 'o', default: 'table' },
     lang:    { type: 'string' },
     'fail-on': { type: 'string', default: 'high' },
     external: { type: 'boolean' },
     'fail-on-adapter-error': { type: 'boolean' },
+    explain: { type: 'boolean' },
+    model:   { type: 'string' },
   } as const
   const { values, positionals } = parseArgs({ args: argv, options, allowPositionals: true, strict: false })
   rejectUnknown(values, options)
@@ -318,7 +323,12 @@ function runSupply(argv: string[]): void {
     throw new Error(`Invalid --lang ${quote(values.lang)}: expected en or zh-TW.`)
   }
 
-  const report = scanSupply(path, { external: values.external === true })
+  let report = scanSupply(path, { external: values.external === true })
+  if (values.explain === true) {
+    const config = routerFromEnv()
+    const model = typeof values.model === 'string' && values.model.trim() !== '' ? values.model : undefined
+    report = await explainGrayFindings(report, askWithRouter(config, model))
+  }
   switch (format) {
     case 'json':
       process.stdout.write(formatSupplyJson(report) + '\n')
@@ -392,12 +402,7 @@ export function run(): void {
       runPii(args.slice(1))
       break
     case 'supply':
-      try {
-        runSupply(args.slice(1))
-      } catch (err) {
-        process.stderr.write(`Error: ${err instanceof Error ? err.message : String(err)}\n`)
-        process.exit(2)
-      }
+      handleAsync(runSupply(args.slice(1)))
       break
     case 'version':
     case '--version':
