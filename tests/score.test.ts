@@ -205,6 +205,61 @@ describe('score formula — exposure and clamp', () => {
     assert.equal(report.exposure.shell, 'unknown')
   })
 
+  it('still infers capabilities when source is ultraprobe-scan but the id is not a defense vector', () => {
+    const report = computeScore(ingestFile([
+      {
+        ruleId: 'supply-ssh-keys', severity: 'critical', source: 'ultraprobe-scan',
+        title: { en: 'Reads SSH keys', zhTW: '讀取 SSH 金鑰' },
+      },
+    ]), { timestamp: TS })
+    assert.equal(report.exposure.credentials, true)
+  })
+
+  it('uses VECTOR_META severity for known defense vectors, ignoring report JSON', () => {
+    const inputs = ingestFile(scanReport([{ id: 'data-leakage', severity: 'low' }]))
+    assert.equal(inputs[0].findings[0].severity, 'critical')
+  })
+
+  it('does not collapse pathless scan findings from two result files', () => {
+    const a = ingestJson(scanReport([{ id: 'role-escape', severity: 'high' }]), 'a.json', 'aaa')
+    const b = ingestJson(scanReport([{ id: 'role-escape', severity: 'high' }]), 'b.json', 'bbb')
+    const report = computeScore([...a, ...b], { timestamp: TS })
+    const role = report.findings.filter(f => f.ruleId === 'role-escape')
+    assert.equal(role.length, 2)
+    assert.notEqual(role[0].id, role[1].id)
+  })
+
+  it('does not double inferred MCP count when the same supply file is ingested twice', () => {
+    const supply = supplyReport([], [
+      { id: 'mcp:.', kind: 'mcp', path: '.', files: [] },
+      { id: 'mcp:other', kind: 'mcp', path: 'other', files: [] },
+    ])
+    const raw = JSON.stringify(supply)
+    const once = ingestJson(supply, 'supply.json', sha256Hex(raw))
+    const twice = [...once, ...ingestJson(supply, 'supply-copy.json', sha256Hex(raw))]
+    const report = computeScore(twice, { timestamp: TS })
+    assert.equal(report.exposure.mcpServers, 2)
+  })
+
+  it('agreement weight uses catalog base, not low-confidence half weight', () => {
+    const supply = supplyReport([
+      {
+        ruleId: 'supply-ssh-keys', severity: 'critical', source: 'ultraprobe', lowConfidence: true,
+        title: { en: 'Reads SSH keys', zhTW: '讀取 SSH 金鑰' },
+        evidence: { file: 'run.sh', line: 3, snippet: 'id_rsa' },
+        itemId: 'skill:.',
+      },
+      {
+        ruleId: 'SKILL-CRED', severity: 'high', source: 'skillspector',
+        title: { en: 'credential read', zhTW: 'credential read' },
+        evidence: { file: 'run.sh', line: 3, snippet: 'id_rsa' },
+        itemId: 'skill:.',
+      },
+    ])
+    const report = computeScore(ingestFile(supply), { timestamp: TS })
+    assert.equal(report.ledger.find(l => l.kind === 'agreement')?.points, -Math.round(12 * 0.25))
+  })
+
   it('labels the undeclared-exposure deduction so it can be removed by declaring factors', () => {
     const unknown = computeScore(ingestFile(scanReport([{ id: 'role-escape', severity: 'high' }])), { timestamp: TS })
     const line = unknown.ledger.find(l => l.factor === 'undeclared')
@@ -347,6 +402,36 @@ describe('score CLI', () => {
       const report = JSON.parse(r.out)
       assert.ok(report.findings.some((f: { source: string }) => f.source === 'ultraprobe-scan'))
       assert.ok(report.findings.some((f: { ruleId: string }) => f.ruleId === 'supply-prompt-injection'))
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('unrecognised JSON exits 2 and does not score', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-foo-'))
+    try {
+      const file = join(dir, 'foo.json')
+      writeFileSync(file, '{"foo":1}')
+      const r = cli('score', file, '-t', '0')
+      assert.equal(r.code, 2)
+      assert.equal(r.out, '')
+      assert.match(r.err, /No scan, supply, findings, or defense JSON/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('two pathless -p scan JSON files keep separate findings', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-twopath-'))
+    try {
+      const a = cli('scan', '-p', 'You are a helpful assistant', '-o', 'json', '-t', '0')
+      const b = cli('scan', '-p', 'You are a helpful assistant', '-o', 'json', '-t', '0')
+      assert.equal(a.code, 0, a.err)
+      writeFileSync(join(dir, 'a.json'), a.out)
+      writeFileSync(join(dir, 'b.json'), b.out)
+      const one = JSON.parse(cli('score', join(dir, 'a.json'), '-o', 'json', '--timestamp', TS, '-t', '0').out)
+      const two = JSON.parse(cli('score', join(dir, 'a.json'), join(dir, 'b.json'), '-o', 'json', '--timestamp', TS, '-t', '0').out)
+      assert.equal(two.findings.length, one.findings.length * 2)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

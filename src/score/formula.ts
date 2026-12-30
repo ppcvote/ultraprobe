@@ -83,8 +83,11 @@ function resolveExposure(
   }
 
   const inferred: Partial<ExposureFactors> = {}
+  const seenInputs = new Set<string>()
   let mcp = 0
   for (const input of inputs) {
+    if (seenInputs.has(input.sha256)) continue
+    seenInputs.add(input.sha256)
     mcp += input.mcpItemCount
     for (const [key, value] of Object.entries(input.inferred) as Array<[keyof ExposureFactors, ExposureFactors[keyof ExposureFactors]]>) {
       if (key === 'mcpServers') continue
@@ -259,7 +262,7 @@ export function computeScore(inputs: IngestedInput[], options: ScoreOptions): Sc
     const sources = [...new Set(group.map(f => f.source))].sort()
     if (sources.length < 2) continue
     const top = [...group].sort((a, b) => rank(b.severity) - rank(a.severity) || a.id.localeCompare(b.id))[0]
-    const extra = Math.round(findingPoints(top) * (agreementMultiplier(sources.length) - 1))
+    const extra = Math.round(FINDING_BASE[top.severity] * (agreementMultiplier(sources.length) - 1))
     if (extra <= 0) continue
     findingDeduction += extra
     ledger.push({

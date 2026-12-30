@@ -39,8 +39,8 @@ describe('badge SVG', () => {
   })
 
   it('escapes XML in the label', () => {
-    const svg = renderBadgeSvg({ grade: 'A', date: '2026-12-30', label: 'a<b>&c' })
-    assert.match(svg, /a&lt;b&gt;&amp;c/)
+    const svg = renderBadgeSvg({ grade: 'A', date: '2026-12-30', label: 'a<b>&c\'d' })
+    assert.match(svg, /a&lt;b&gt;&amp;c&apos;d/)
     assert.equal(svg.includes('a<b>'), false)
   })
 })
@@ -102,6 +102,22 @@ describe('badge CLI', () => {
       assert.equal(cli(...args).code, 0)
       assert.equal(readFileSync(join(dir, 'ultraprobe-attestation.json'), 'utf8'), first)
       assert.equal(readFileSync(join(dir, 'ultraprobe-badge.svg'), 'utf8'), svg1)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('--date is written to both the SVG and the attestation', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-badge-date-'))
+    try {
+      const scan = join(dir, 'scan.json')
+      writeFileSync(scan, JSON.stringify(CLEAN))
+      const r = cli('badge', scan, '--out-dir', dir, '--timestamp', TS, '--date', '2026-01-15')
+      assert.equal(r.code, 0, r.err)
+      const svg = readFileSync(join(dir, 'ultraprobe-badge.svg'), 'utf8')
+      const att = JSON.parse(readFileSync(join(dir, 'ultraprobe-attestation.json'), 'utf8'))
+      assert.equal(att.date, '2026-01-15')
+      assert.match(svg, new RegExp(`>${att.grade} ${att.date}<`))
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

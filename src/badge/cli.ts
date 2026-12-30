@@ -97,7 +97,7 @@ export function runBadge(argv: string[]): void {
   const report = computeScore(loaded.inputs, { timestamp, declared })
   const scoreJson = formatScoreJson(report)
   const svg = renderBadgeSvg({ grade: report.grade, date })
-  const attestation = buildAttestation(report, loaded.fileHashes, scoreJson)
+  const attestation = buildAttestation(report, loaded.fileHashes, scoreJson, date)
   const attestationJson = JSON.stringify(attestation, null, 2) + '\n'
 
   if (values.stdout === true) {

@@ -66,8 +66,9 @@ export function loadResultFiles(paths: string[], exposurePath?: string): LoadedR
     })
   }
 
-  if (inputs.filter(i => i.kind !== 'exposure').length === 0 && Object.keys(declared).length === 0) {
-    throw new Error('No scan, supply, or findings JSON was recognised in the given files.')
+  const scoreable = inputs.filter(i => i.kind === 'scan' || i.kind === 'supply' || i.kind === 'findings' || i.kind === 'defense')
+  if (scoreable.length === 0 && Object.keys(declared).length === 0) {
+    throw new Error('No scan, supply, findings, or defense JSON was recognised, and no exposure was declared.')
   }
 
   return { inputs, declared, fileHashes }

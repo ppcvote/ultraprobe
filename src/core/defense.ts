@@ -36,7 +36,7 @@ interface DefenseRule {
  * critical = 3, high = 2, medium = 1, low = 0.5 — so a missing RCE or
  * transaction guardrail dominates the score over a missing length-limit.
  */
-const VECTOR_META: Record<string, { owasp: string; severity: Severity; weight: number }> = {
+export const VECTOR_META: Record<string, { owasp: string; severity: Severity; weight: number }> = {
   // LLM-era (OWASP LLM Top 10 2026, released 2026-08-04). Codes carry the
   // year because the 2025 list numbered differently: output handling moved
   // LLM05 -> LLM10, unbounded consumption moved LLM10 -> LLM06.
@@ -870,6 +870,11 @@ function scoreToGrade(score: number): Grade {
   if (score >= 45) return 'D'
   if (score >= 30) return 'E'
   return 'F'
+}
+
+/** Catalog severity for a known defense vector, or undefined if the id is not in VECTOR_META. */
+export function defenseCatalogSeverity(id: string): Severity | undefined {
+  return VECTOR_META[id]?.severity
 }
 
 /**

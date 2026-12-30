@@ -32,6 +32,7 @@ export function buildAttestation(
   report: ScoreReport,
   fileHashes: Array<{ path: string; sha256: string }>,
   scoreJson: string,
+  date = utcDate(report.timestamp),
 ): Attestation {
   const inputs = [...fileHashes].sort((a, b) => a.path.localeCompare(b.path) || a.sha256.localeCompare(b.sha256))
   return {
@@ -42,7 +43,7 @@ export function buildAttestation(
     score: report.score,
     grade: report.grade,
     timestamp: report.timestamp,
-    date: utcDate(report.timestamp),
+    date,
     inputs,
     inputsHash: hashInputs(inputs.map(i => i.sha256)),
     scoreReportHash: sha256Hex(scoreJson),

@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `ultraprobe score` reads scan, supply, and findings JSON and writes a deterministic 0–100 risk score, grade A–F, a point-by-point ledger, and an underwriting summary in English and Traditional Chinese. See `docs/scoring.md`.
+- `ultraprobe badge` writes a self-contained SVG badge and an attestation JSON. The UltraProbe Verified program is a spec only (`docs/verified-badge.md`, draft v0).
+
 ## [2.4.0] - 2026-12-30
 
 Adds continuous monitoring, monthly reports, and a reference compliance mapping. `ultraprobe monitor init` writes a GitHub Actions workflow pinned to this version. The workflow needs ultraprobe 2.4.0 or newer on npm.

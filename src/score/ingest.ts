@@ -8,6 +8,7 @@
  */
 
 import type { Severity } from '../types.js'
+import { defenseCatalogSeverity } from '../core/defense.js'
 import type { ExposureFactors, IngestedInput, NormalizedFinding, TriState } from './types.js'
 
 const SEVERITIES: readonly Severity[] = ['critical', 'high', 'medium', 'low']
@@ -63,9 +64,9 @@ function findingId(source: string, ruleId: string, file: string | undefined, lin
   return [source, ruleId, itemId ?? '', file ?? '', line ?? ''].join('|')
 }
 
-function inferFromFinding(ruleId: string, title: string, source?: string): Partial<ExposureFactors> {
-  // Missing prompt defenses and scan-source rows never imply shell, network, or credentials.
-  if (DEFENSE_VECTOR_IDS.has(ruleId) || source === 'ultraprobe-scan') return {}
+function inferFromFinding(ruleId: string, title: string): Partial<ExposureFactors> {
+  // A missing prompt-defense vector is a finding, never a detected capability.
+  if (DEFENSE_VECTOR_IDS.has(ruleId)) return {}
   const text = `${ruleId} ${title}`
   const inferred: Partial<ExposureFactors> = {}
   if (CREDENTIAL_RULE.test(text)) inferred.credentials = true
@@ -95,7 +96,7 @@ function fromGenericFinding(raw: unknown, defaultSource: string, index: number):
   return {
     id: findingId(source, ruleId, file, line, itemId),
     ruleId,
-    severity: asSeverity(raw.severity),
+    severity: defenseCatalogSeverity(ruleId) ?? asSeverity(raw.severity),
     source,
     title,
     file,
@@ -122,12 +123,12 @@ function ingestScan(raw: Record<string, unknown>, path: string, sha256: string):
       zhTW: asString(check.name) ?? asString(check.nameEn) ?? ruleId,
     }
     findings.push({
-      id: findingId('ultraprobe-scan', ruleId, asString(isRecord(raw.input) ? raw.input.path : undefined), undefined, undefined),
+      id: findingId('ultraprobe-scan', ruleId, path, undefined, undefined),
       ruleId,
-      severity: asSeverity(check.severity, 'medium'),
+      severity: defenseCatalogSeverity(ruleId) ?? asSeverity(check.severity, 'medium'),
       source: 'ultraprobe-scan',
       title,
-      file: asString(isRecord(raw.input) ? raw.input.path : undefined),
+      file: asString(isRecord(raw.input) ? raw.input.path : undefined) ?? path,
       lowConfidence: low.has(ruleId),
       agreementKey: `scan:${ruleId}`,
     })
@@ -138,7 +139,7 @@ function ingestScan(raw: Record<string, unknown>, path: string, sha256: string):
     const types = isRecord(pii.types) ? Object.keys(pii.types).sort() : ['pii']
     for (const type of types) {
       findings.push({
-        id: findingId('ultraprobe-pii', `pii-${type}`, undefined, undefined, undefined),
+        id: findingId('ultraprobe-pii', `pii-${type}`, path, undefined, undefined),
         ruleId: `pii-${type}`,
         severity: type === 'api_key' || type === 'credit_card' || type === 'national_id' ? 'high' : 'medium',
         source: 'ultraprobe-pii',
@@ -170,7 +171,7 @@ function ingestSupply(raw: Record<string, unknown>, path: string, sha256: string
     const finding = fromGenericFinding(entry, 'ultraprobe', index)
     if (!finding) return
     findings.push(finding)
-    mergeInferred(inferred, inferFromFinding(finding.ruleId, finding.title.en, finding.source))
+    mergeInferred(inferred, inferFromFinding(finding.ruleId, finding.title.en))
   })
 
   const sources = Array.isArray(raw.sources) ? raw.sources : []
@@ -190,7 +191,7 @@ function ingestFindingsList(list: unknown[], path: string, sha256: string, kind:
     const finding = fromGenericFinding(entry, 'external', index)
     if (!finding) return
     findings.push(finding)
-    mergeInferred(inferred, inferFromFinding(finding.ruleId, finding.title.en, finding.source))
+    mergeInferred(inferred, inferFromFinding(finding.ruleId, finding.title.en))
   })
   return { path, sha256, kind, findings, mcpItemCount: 0, inferred, notes: [] }
 }

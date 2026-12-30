@@ -49,7 +49,9 @@ Each distinct finding deducts a base amount by severity:
 
 A scan check marked `lowConfidence` deducts half the base, minimum 1.
 
-Findings are identified by source, rule id, item, file, and line. The same identity from the same source is counted once.
+Findings are identified by source, rule id, item, results-file path, file, and line. The same identity from the same source is counted once. Pathless `-p` / `--stdin` scan reports stay distinct because the results-file path is part of the id.
+
+Known defense-vector ids use catalog severity from `VECTOR_META`, not the severity field in the report JSON.
 
 ### 2. Independent sources agreeing
 
@@ -60,7 +62,7 @@ Findings are grouped by agreement key:
 - scan checks group by check id
 - PII groups by type
 
-If **two** distinct `source` values appear in a group, add `round(base × 0.25)` using the highest severity in the group. If **three or more** sources agree, add `round(base × 0.50)`. One source never gets this extra weight.
+If **two** distinct `source` values appear in a group, add `round(base × 0.25)` using the catalog/base severity of the highest-severity finding in the group (low-confidence half-weight is not applied to this extra). If **three or more** sources agree, add `round(base × 0.50)`. One source never gets this extra weight. Duplicate copies of the same input file (same SHA-256) do not double inferred MCP counts.
 
 ### 3. Finding cap
 
