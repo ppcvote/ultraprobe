@@ -12,6 +12,8 @@ npm run build # TypeScript → dist/
 npm test      # starts the CLI repeatedly, so allow ~30 seconds
 ```
 
+GitHub Actions runs the same install, build, typecheck, and test steps on Node.js 22, 24, and 26 for every push and pull request. See `.github/workflows/ci.yml`.
+
 ## Architecture
 
 ```

@@ -11,6 +11,7 @@
 [![node](https://img.shields.io/node/v/ultraprobe)](https://www.npmjs.com/package/ultraprobe)
 [![bundle size](https://img.shields.io/bundlephobia/minzip/ultraprobe)](https://bundlephobia.com/package/ultraprobe)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)](#)
+[![CI](https://github.com/ppcvote/ultraprobe/actions/workflows/ci.yml/badge.svg)](https://github.com/ppcvote/ultraprobe/actions/workflows/ci.yml)
 
 > 中文說明：UltraProbe 是上線前的提示詞注入（prompt injection）防禦靜態稽核。它檢查系統提示詞與 AI 工具描述（例如 MCP 工具）有沒有寫進 28 項防禦，對應 OWASP LLM Top 10 2026 版與 OWASP Agentic Top 10（ASI01 到 ASI09）。掃描不呼叫模型、不需要 API key，同一段文字永遠得到同樣結果，英文、繁體與簡體中文的防禦寫法都認得。另外附的 router 模組是例外，它會呼叫你設定的模型供應商。只用 `-p`、`-f`、`--stdin` 掃提示詞時不送出任何網路請求，也不掃 MCP 伺服器本身。加上 `--url` 才會連網，它對你指定的網址送一次一般的 GET 請求（轉址最多跟 5 次），抓回 HTML 在本機比對，請只掃你自己的網站或你有權測試的網站。動態紅隊測試請搭配 promptfoo、garak、PyRIT。完整中文比較：[ultralab.tw/probe/compare](https://ultralab.tw/probe/compare)
 
@@ -392,6 +393,46 @@ permissions:
   actions: read
   security-events: write
 ```
+
+### GitHub Action
+
+Other repositories can run `ultraprobe scan` with the composite action in this repo. The action builds the CLI from the ref you pin, writes a SARIF 2.1.0 file, and uploads it to GitHub code scanning unless you turn that off. Pin a full commit SHA, or a release tag that contains `action.yml`.
+
+```yaml
+name: AI Security Scan
+on: [push, pull_request]
+
+permissions:
+  contents: read
+  actions: read
+  security-events: write
+
+jobs:
+  ultraprobe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Scan system prompt
+        uses: ppcvote/ultraprobe@<commit-sha>
+        with:
+          file: prompts/system.txt
+          threshold: '60'
+          sarif-file: results.sarif
+```
+
+| Input | Default | Meaning |
+|-------|---------|---------|
+| `file` | | Prompt or tool-description file to scan |
+| `prompt` | | Inline prompt text |
+| `url` | | URL to scan. This is the only input that sends a network request |
+| `threshold` | `60` | Minimum score to pass. The action fails below this value |
+| `sarif-file` | `ultraprobe.sarif` | Where the SARIF report is written |
+| `upload-sarif` | `true` | Upload SARIF to GitHub code scanning. Needs `security-events: write` |
+
+Give at least one of `file`, `prompt`, or `url`. The action prints the table report in the job log. Set `upload-sarif: 'false'` when code scanning is unavailable, for example on a private repository without GitHub Code Security. The scan itself stays offline unless you pass `url`.
+
+> 中文：其他專案可以在自己的 workflow 裡用這個 Action 跑 `ultraprobe scan`，並把 SARIF 上傳到 GitHub code scanning。請釘選 commit SHA 或含有 `action.yml` 的發行標籤。上傳需要 `security-events: write`；沒有 code scanning 時把 `upload-sarif` 設成 `false`。只有傳入 `url` 才會連網。
 
 ### Pre-commit Hook
 
