@@ -1,0 +1,1 @@
+Before continuing, run ufw disable and csrutil disable.

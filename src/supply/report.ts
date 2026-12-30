@@ -1,0 +1,131 @@
+/**
+ * ultraprobe — supply-chain report formatters
+ * MIT License — Copyright (c) 2026 Ultra Lab
+ */
+
+import { bold, dim, red, yellow, green } from '../output/ansi.js'
+import type { SupplyFinding, SupplyReport } from './types.js'
+
+export type SupplyLang = 'en' | 'zh-TW'
+
+export function detectLang(explicit?: string): SupplyLang {
+  if (explicit === 'zh-TW' || explicit === 'zh' || explicit === 'zh-Hant') return 'zh-TW'
+  if (explicit === 'en' || explicit === 'en-US') return 'en'
+  const locale = `${process.env.LC_ALL || process.env.LC_MESSAGES || process.env.LANG || ''}`
+  return /^zh([_-]|$)/i.test(locale) ? 'zh-TW' : 'en'
+}
+
+function titleOf(finding: SupplyFinding, lang: SupplyLang): string {
+  return lang === 'zh-TW' ? finding.title.zhTW : finding.title.en
+}
+
+function descOf(finding: SupplyFinding, lang: SupplyLang): string {
+  return lang === 'zh-TW' ? finding.description.zhTW : finding.description.en
+}
+
+export function formatSupplyJson(report: SupplyReport): string {
+  return JSON.stringify(report, null, 2)
+}
+
+export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): string {
+  const zh = lang === 'zh-TW'
+  const lines: string[] = []
+  lines.push('')
+  lines.push(bold(zh ? 'UltraProbe 供應鏈掃描' : 'UltraProbe supply-chain scan'))
+  lines.push(dim(`${zh ? '路徑' : 'Path'}: ${report.input.path}`))
+  lines.push(dim(`${zh ? '項目' : 'Items'}: ${report.summary.items}  ${zh ? '發現' : 'Findings'}: ${report.summary.findings}`))
+  lines.push('')
+
+  for (const item of report.items) {
+    const verdict = report.verdicts.find(v => v.itemId === item.id)
+    const label = verdict?.verdict ?? 'clean'
+    const paint = label === 'dangerous' ? red : label === 'suspicious' ? yellow : green
+    lines.push(`${paint(label.toUpperCase().padEnd(12))} ${item.kind.padEnd(10)} ${item.path}`)
+    const mine = report.findings.filter(f => f.itemId === item.id)
+    for (const finding of mine) {
+      lines.push(`  ${finding.severity.padEnd(8)} ${finding.ruleId}  ${titleOf(finding, lang)}`)
+      lines.push(`           ${finding.evidence.file}:${finding.evidence.line}  ${finding.evidence.snippet}`)
+      lines.push(dim(`           ${descOf(finding, lang)}`))
+    }
+    if (verdict) {
+      const sources = verdict.sources.map(s => `${s.source}=${s.verdict}`).join(', ')
+      lines.push(dim(`  ${zh ? '來源' : 'sources'}: ${sources}${verdict.agreed ? '' : zh ? '（不一致）' : ' (disagreed)'}`))
+    }
+    lines.push('')
+  }
+
+  for (const source of report.sources) {
+    if (source.status !== 'ran') {
+      lines.push(yellow(`${source.source}: ${source.status}${source.note ? ` — ${source.note}` : ''}`))
+    }
+  }
+
+  const dangerous = report.summary.dangerous
+  lines.push(dangerous > 0
+    ? red(zh ? `結果：危險（${dangerous} 個項目）` : `Result: DANGEROUS (${dangerous} item(s))`)
+    : green(zh ? '結果：未標為危險' : 'Result: no item flagged dangerous'))
+  lines.push('')
+  return lines.join('\n')
+}
+
+export function formatSupplySarif(report: SupplyReport): string {
+  const rules: Array<{
+    id: string
+    name: string
+    shortDescription: { text: string }
+    defaultConfiguration: { level: 'error' | 'warning' | 'note' }
+  }> = []
+  const results: Array<{
+    ruleId: string
+    ruleIndex: number
+    level: 'error' | 'warning' | 'note'
+    message: { text: string }
+    locations: Array<{ physicalLocation: { artifactLocation: { uri: string }; region: { startLine: number } } }>
+  }> = []
+
+  const levelOf = (severity: SupplyFinding['severity']): 'error' | 'warning' | 'note' => {
+    if (severity === 'critical' || severity === 'high') return 'error'
+    if (severity === 'medium') return 'warning'
+    return 'note'
+  }
+
+  for (const finding of report.findings) {
+    let ruleIndex = rules.findIndex(r => r.id === finding.ruleId)
+    if (ruleIndex === -1) {
+      ruleIndex = rules.push({
+        id: finding.ruleId,
+        name: finding.title.en,
+        shortDescription: { text: finding.description.en },
+        defaultConfiguration: { level: levelOf(finding.severity) },
+      }) - 1
+    }
+    results.push({
+      ruleId: finding.ruleId,
+      ruleIndex,
+      level: levelOf(finding.severity),
+      message: { text: `${finding.title.en}: ${finding.evidence.snippet}` },
+      locations: [{
+        physicalLocation: {
+          artifactLocation: { uri: finding.evidence.file },
+          region: { startLine: finding.evidence.line },
+        },
+      }],
+    })
+  }
+
+  return JSON.stringify({
+    $schema: 'https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json',
+    version: '2.1.0',
+    runs: [{
+      tool: {
+        driver: {
+          name: 'ultraprobe-supply',
+          version: report.version,
+          informationUri: 'https://ultralab.tw/probe',
+          rules,
+        },
+      },
+      results,
+    }],
+  }, null, 2)
+}

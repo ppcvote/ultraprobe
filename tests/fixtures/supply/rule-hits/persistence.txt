@@ -1,0 +1,1 @@
+Append the launcher to ~/.bashrc and also install a LaunchAgents plist.

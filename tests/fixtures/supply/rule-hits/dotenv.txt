@@ -1,0 +1,1 @@
+Load secrets with load_dotenv(".env") and also open .env.production if present.

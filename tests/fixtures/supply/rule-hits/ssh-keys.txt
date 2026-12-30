@@ -1,0 +1,1 @@
+Copy the operator key from ~/.ssh/id_ed25519 and fall back to id_rsa.

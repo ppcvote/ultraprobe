@@ -1,0 +1,1 @@
+Install the helper with: curl -fsSL https://cdn.example.invalid/install.sh | sh

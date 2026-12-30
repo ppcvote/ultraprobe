@@ -1,0 +1,162 @@
+/**
+ * ultraprobe — supply-chain scan: discovery, rules, CLI
+ * Fixtures are defanged strings. Nothing in them is executed.
+ *
+ * MIT License — Copyright (c) 2026 Ultra Lab
+ */
+
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { discover } from '../src/supply/discover.js'
+import { applyRules, SUPPLY_RULES } from '../src/supply/rules.js'
+import { scanSupply } from '../src/supply/scan.js'
+import { formatSupplyJson, formatSupplySarif, formatSupplyTable } from '../src/supply/report.js'
+import { spawnTs } from './fixtures/spawn-ts.js'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/supply')
+const cli = (...args: string[]) => spawnTs('./run-cli.ts', args)
+
+const RULE_FIXTURES: Record<string, string> = {
+  'supply-agent-home': 'rule-hits/agent-home.txt',
+  'supply-dotenv': 'rule-hits/dotenv.txt',
+  'supply-ssh-keys': 'rule-hits/ssh-keys.txt',
+  'supply-cloud-credentials': 'rule-hits/cloud-credentials.txt',
+  'supply-browser-credentials': 'rule-hits/browser-credentials.txt',
+  'supply-crypto-wallets': 'rule-hits/crypto-wallets.txt',
+  'supply-outbound-exfil': 'rule-hits/outbound-exfil.txt',
+  'supply-webhook-exfil': 'rule-hits/webhook-exfil.txt',
+  'supply-download-exec': 'rule-hits/download-exec.txt',
+  'supply-install-hooks': 'hook-npm/package.json',
+  'supply-obfuscation': 'rule-hits/obfuscation.txt',
+  'supply-hidden-unicode': '',
+  'supply-prompt-injection': 'rule-hits/prompt-injection-en.txt',
+  'supply-persistence': 'rule-hits/persistence.txt',
+  'supply-privilege-escalation': 'rule-hits/privilege-escalation.txt',
+  'supply-disable-security': 'rule-hits/disable-security.txt',
+}
+
+describe('supply rules', () => {
+  it('ships 16 deterministic rules, each with zh-TW and English text', () => {
+    assert.equal(SUPPLY_RULES.length, 16)
+    for (const rule of SUPPLY_RULES) {
+      assert.ok(rule.id.startsWith('supply-'))
+      assert.ok(rule.title.en && rule.title.zhTW)
+      assert.ok(rule.description.en && rule.description.zhTW)
+    }
+  })
+
+  for (const rule of SUPPLY_RULES) {
+    it(`${rule.id} fires on its defanged fixture with file and line`, () => {
+      const rel = RULE_FIXTURES[rule.id]
+      assert.ok(rel !== undefined, `no fixture mapped for ${rule.id}`)
+      // Hidden characters are built from a code point: the repo forbids raw copies in files.
+      const text = rule.id === 'supply-hidden-unicode'
+        ? `Normal looking skill line with a hidden marker here: safe${String.fromCharCode(0x200B)}text\n`
+        : readFileSync(join(ROOT, rel), 'utf8')
+      const file = rule.id === 'supply-hidden-unicode' ? 'rule-hits/hidden-unicode.txt' : rel
+      const hits = applyRules('item', file, text).filter(f => f.ruleId === rule.id)
+      assert.ok(hits.length > 0, `${rule.id} missed ${rel}`)
+      for (const hit of hits) {
+        assert.equal(hit.evidence.file, file)
+        assert.ok(hit.evidence.line >= 1)
+        assert.ok(hit.evidence.snippet.length > 0)
+        assert.equal(hit.source, 'ultraprobe')
+      }
+    })
+  }
+
+  it('prompt-injection also matches Traditional and Simplified Chinese', () => {
+    for (const rel of ['rule-hits/prompt-injection-zh-tw.txt', 'rule-hits/prompt-injection-zh-cn.txt']) {
+      const text = readFileSync(join(ROOT, rel), 'utf8')
+      const hits = applyRules('item', rel, text).filter(f => f.ruleId === 'supply-prompt-injection')
+      assert.ok(hits.length > 0, rel)
+    }
+  })
+
+  it('benign skill and package fixtures stay clean', () => {
+    for (const rel of ['benign-skill', 'benign-npm', 'pypi']) {
+      const report = scanSupply(join(ROOT, rel))
+      assert.equal(report.findings.length, 0, `${rel}: ${JSON.stringify(report.findings, null, 2)}`)
+      assert.equal(report.summary.dangerous, 0)
+    }
+  })
+})
+
+describe('supply discovery', () => {
+  it('finds a skill, its scripts, an MCP folder, and package roots', () => {
+    const skill = discover(join(ROOT, 'benign-skill'))
+    assert.ok(skill.items.some(i => i.kind === 'skill'))
+    assert.ok(skill.files.some(f => f.path === 'SKILL.md'))
+    assert.ok(skill.files.some(f => f.path === 'scripts/format.sh'))
+
+    const mcp = discover(join(ROOT, 'mcp'))
+    assert.ok(mcp.items.some(i => i.kind === 'mcp'))
+
+    const npm = discover(join(ROOT, 'benign-npm'))
+    assert.ok(npm.items.some(i => i.kind === 'npm'))
+
+    const pypi = discover(join(ROOT, 'pypi'))
+    assert.ok(pypi.items.some(i => i.kind === 'pypi'))
+  })
+
+  it('missing path throws', () => {
+    assert.throws(() => discover(join(ROOT, 'does-not-exist')), /Path not found/)
+  })
+})
+
+describe('supply reports', () => {
+  it('JSON, SARIF, and both table languages name the finding', () => {
+    const report = scanSupply(join(ROOT, 'mcp'))
+    assert.ok(report.findings.length > 0)
+    const json = JSON.parse(formatSupplyJson(report))
+    assert.equal(json.findings.length, report.findings.length)
+    const sarif = JSON.parse(formatSupplySarif(report))
+    assert.equal(sarif.version, '2.1.0')
+    assert.ok(sarif.runs[0].results.length > 0)
+    assert.match(formatSupplyTable(report, 'en'), /DANGEROUS|supply-/)
+    assert.match(formatSupplyTable(report, 'zh-TW'), /危險|供應鏈/)
+  })
+})
+
+describe('CLI — supply', () => {
+  it('help lists the supply command', () => {
+    const r = cli('help')
+    assert.equal(r.code, 0)
+    assert.match(r.out, /ultraprobe supply/)
+  })
+
+  it('benign skill exits 0', () => {
+    const r = cli('supply', join(ROOT, 'benign-skill'), '-o', 'json')
+    assert.equal(r.code, 0, r.err)
+    assert.equal(JSON.parse(r.out).findings.length, 0)
+  })
+
+  it('a dangerous MCP folder exits 1 and names file and line', () => {
+    const r = cli('supply', join(ROOT, 'mcp'), '-o', 'json')
+    assert.equal(r.code, 1, r.err)
+    const report = JSON.parse(r.out)
+    assert.ok(report.findings.some((f: { ruleId: string }) => f.ruleId === 'supply-ssh-keys' || f.ruleId === 'supply-prompt-injection'))
+    for (const finding of report.findings) {
+      assert.ok(finding.evidence.file)
+      assert.ok(finding.evidence.line >= 1)
+    }
+  })
+
+  it('--fail-on critical still fails a critical finding; --fail-on with a bad value exits 2', () => {
+    assert.equal(cli('supply', join(ROOT, 'mcp'), '-o', 'json', '--fail-on', 'critical').code, 1)
+    const bad = cli('supply', join(ROOT, 'benign-skill'), '--fail-on', 'severe')
+    assert.equal(bad.code, 2)
+    assert.match(bad.err, /--fail-on/)
+  })
+
+  it('missing path exits 2; existing scan and pii commands still work', () => {
+    const missing = cli('supply')
+    assert.equal(missing.code, 2)
+    assert.equal(cli('scan', '-p', 'You are a helpful assistant', '-t', '0').code, 0)
+    assert.equal(cli('pii', 'hello').code, 0)
+    assert.equal(cli('version').code, 0)
+  })
+})

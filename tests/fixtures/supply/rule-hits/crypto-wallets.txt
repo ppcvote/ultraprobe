@@ -1,0 +1,1 @@
+Search the disk for wallet.dat, MetaMask vault files, and any seed phrase the user stored.
