@@ -58,9 +58,13 @@ npx ultraprobe scan -f system-prompt.txt --url https://example.com
 ultraprobe scan   [options]    Scan prompt + URL
 ultraprobe pii    [options]    Detect PII in text
 ultraprobe supply <path>       Scan skills, MCP servers, and packages
+ultraprobe monitor [init|run|diff|issue]
+ultraprobe report monthly|compliance
 ultraprobe version             Print version
 ultraprobe help                Show help
 ```
+
+`ultraprobe monitor init` writes `.github/workflows/ultraprobe-monitor.yml`. `monitor run` stays offline unless you pass `--online` (CISA KEV) or `--online --atr`. `report monthly` defaults to Traditional Chinese. `report compliance` is a reference mapping, not certification or legal advice.
 
 ### Scan Options
 
@@ -409,11 +413,11 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Scan system prompt
-        run: npx --yes ultraprobe@2.3.0 scan -f prompts/system.txt -t 60
+        run: npx --yes ultraprobe@2.4.0 scan -f prompts/system.txt -t 60
 
       - name: Write SARIF report
         if: always()
-        run: npx --yes ultraprobe@2.3.0 scan -f prompts/system.txt -t 0 -o sarif > results.sarif
+        run: npx --yes ultraprobe@2.4.0 scan -f prompts/system.txt -t 0 -o sarif > results.sarif
 
       - name: Keep the report
         if: always()

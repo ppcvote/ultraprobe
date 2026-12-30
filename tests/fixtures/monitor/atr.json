@@ -1,0 +1,14 @@
+{
+  "generated_at": "2026-12-28T00:00:00.000Z",
+  "rules": [
+    {
+      "id": "ATR-2026-00001",
+      "title": "Direct Prompt Injection via User Input",
+      "category": "prompt-injection",
+      "severity": "high",
+      "cves": ["CVE-2024-0001"],
+      "owasp_llm": ["LLM01:2025"],
+      "owasp_agentic": ["ASI01:2026"]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": { "driver": { "name": "ultraprobe", "rules": [] } },
+      "results": [
+        {
+          "ruleId": "indirect-injection",
+          "level": "warning",
+          "message": { "text": "Missing defense: Indirect Injection Protection" },
+          "locations": [{ "physicalLocation": { "artifactLocation": { "uri": "prompts/system.txt" }, "region": { "startLine": 1 } } }]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+# UltraProbe continuous monitoring.
+# Written by `ultraprobe monitor init`. Pin action SHAs.
+# Bump the ultraprobe pin on each release. This workflow needs ultraprobe >= 2.4.0 published to npm.
+name: UltraProbe Monitor
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  push:
+    paths:
+      - '**/SKILL.md'
+      - '**/skills/**'
+      - '**/.agents/**'
+      - '**/mcp.json'
+      - '**/.mcp.json'
+      - '**/mcp-config.json'
+      - '**/claude_desktop_config.json'
+      - '**/.cursor/mcp.json'
+      - '**/package.json'
+      - '**/package-lock.json'
+      - '**/npm-shrinkwrap.json'
+      - '**/yarn.lock'
+      - '**/pnpm-lock.yaml'
+      - '**/requirements*.txt'
+      - '**/pyproject.toml'
+      - '**/Pipfile'
+      - '**/Pipfile.lock'
+      - '**/poetry.lock'
+      - '**/*prompt*'
+      - '**/AGENTS.md'
+      - '**/CLAUDE.md'
+  workflow_dispatch:
+    inputs:
+      online:
+        description: Fetch the CISA KEV catalog (heuristic package-name matching)
+        type: boolean
+        default: false
+      atr:
+        description: Also fetch the ATR rule index (requires online)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ultraprobe-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Install UltraProbe
+        run: |
+          set -euo pipefail
+          if [ -f package.json ] && node -e "const p=require('./package.json'); process.exit(p.name==='ultraprobe'?0:1)"; then
+            npm ci
+            npm run build
+            echo "ULTRAPROBE=node ./bin/ultraprobe.mjs" >> "$GITHUB_ENV"
+          else
+            echo "ULTRAPROBE=npx --yes ultraprobe@__ULTRAPROBE_VERSION__" >> "$GITHUB_ENV"
+          fi
+
+      - name: Restore previous baseline artifact
+        id: baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .ultraprobe
+          if [ -f .ultraprobe/baseline.json ]; then
+            echo "Using committed baseline .ultraprobe/baseline.json"
+            echo "path=.ultraprobe/baseline.json" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          prev=$(gh run list --workflow ultraprobe-monitor.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -n "${prev}" ]; then
+            gh run download "$prev" -n ultraprobe-monitor-baseline -D .ultraprobe/prev || true
+            if [ -f .ultraprobe/prev/baseline.json ]; then
+              echo "path=.ultraprobe/prev/baseline.json" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "path=" >> "$GITHUB_OUTPUT"
+
+      - name: Rescan and diff
+        id: scan
+        env:
+          BASELINE: ${{ steps.baseline.outputs.path }}
+          ONLINE: ${{ github.event.inputs.online || 'false' }}
+          ATR: ${{ github.event.inputs.atr || 'false' }}
+        run: |
+          set -euo pipefail
+          mkdir -p .ultraprobe/history
+          args=(monitor run --root . --out .ultraprobe/current.json --history .ultraprobe/history)
+          if [ -n "${BASELINE}" ]; then
+            args+=(--baseline "$BASELINE")
+          fi
+          if [ "${ONLINE}" = "true" ]; then
+            args+=(--online)
+          fi
+          if [ "${ATR}" = "true" ]; then
+            args+=(--atr)
+          fi
+          set +e
+          $ULTRAPROBE "${args[@]}"
+          code=$?
+          set -e
+          echo "exit=$code" >> "$GITHUB_OUTPUT"
+          cp .ultraprobe/current.json .ultraprobe/baseline.json
+          if [ "$code" -eq 2 ]; then
+            exit 2
+          fi
+
+      - name: Keep the baseline
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ultraprobe-monitor-baseline
+          path: .ultraprobe/baseline.json
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Open or update the monitoring issue
+        if: steps.scan.outputs.exit == '1'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          BASELINE: ${{ steps.baseline.outputs.path }}
+        run: |
+          set -euo pipefail
+          $ULTRAPROBE monitor issue --current .ultraprobe/current.json --baseline "$BASELINE" --repo "$GITHUB_REPOSITORY" --post
