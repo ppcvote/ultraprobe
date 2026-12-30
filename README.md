@@ -124,14 +124,17 @@ ultraprobe supply ./mcp-server -o json
 ultraprobe supply ./packages/helper -o sarif --fail-on high
 ```
 
-Sixteen built-in rules look for credential reads (`~/.claude`, `~/.codex`, `~/.gemini`, `.env`, SSH keys, cloud credentials, browser stores, crypto wallets), outbound exfiltration, download-and-execute, install hooks, obfuscation, hidden Unicode, prompt-injection in English and Chinese, persistence, privilege escalation, and disabled security tools. Each finding has an id, severity, English and Traditional Chinese description, file, and line.
+Twenty built-in rules look for credential reads (`~/.claude`, `~/.codex`, `~/.gemini`, `.env`, SSH keys, cloud credentials, browser stores, crypto wallets), outbound exfiltration, download-and-execute, two-step download-then-run, base64 decoded into a shell, install hooks, fake setup lures, obfuscation, hidden Unicode, prompt-injection in English and Chinese, MCP device enumeration or remote control, persistence, privilege escalation, and disabled security tools. Each finding has an id, severity, English and Traditional Chinese description, file, line, and related ATR rule IDs.
 
-Pass `--external` to run two optional local scanners when they are already installed. The default scan stays offline and does not look for them. Missing tools are skipped with a note:
+Pass `--external` to run optional local scanners when they are already installed. The default scan stays offline and does not look for them. Missing tools are skipped with a note:
 
 | Scanner | Tested version | How it is called |
 |---------|----------------|------------------|
 | [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector) | 2.14.0 | `skillspector scan <skill> --no-llm --format json` |
 | [Cisco MCP Scanner](https://github.com/cisco-ai-defense/mcp-scanner) | 4.8.9 | `mcp-scanner --analyzers yara --format raw static --tools <snapshot>` |
+| [Agent Threat Rules](https://github.com/Agent-Threat-Rule/agent-threat-rules) | 4.4.0 | Local ATR engine, lane `enforce` (stable rules only), every text file |
+
+The ATR CLI scans `SKILL.md` and MCP JSON only. The adapter loads the installed `agent-threat-rules` package and runs `scanSkill` on every discovered text file, including `.py` and `.js`. It does not enable Threat Cloud reporting.
 
 UltraProbe does not install these tools and does not add them as npm dependencies. SkillSpector is started with the LLM off. If `SKILLSPECTOR_OSV_DB_PATH` is unset, the adapter points it at an empty directory so SkillSpector does not query OSV.dev. mcp-scanner runs in YARA static mode on a tools snapshot built from files already on disk; it does not connect to a live server and does not download packages. Adapter errors appear in the report. Pass `--fail-on-adapter-error` to exit 2 when an enabled scanner errors.
 
@@ -142,7 +145,7 @@ Findings from every source are normalized. If any scanner or rule says an item i
 | `--output`, `-o` | `table` | `table`, `json`, or `sarif` |
 | `--lang` | locale | `zh-TW` when `LANG` / `LC_ALL` starts with `zh`, otherwise English |
 | `--fail-on` | `high` | Exit `1` when any finding is at this severity or higher |
-| `--external` | off | Run SkillSpector and mcp-scanner when installed |
+| `--external` | off | Run SkillSpector, mcp-scanner, and ATR when installed |
 | `--fail-on-adapter-error` | off | Exit `2` if an enabled external scanner errors |
 | `--explain` | off | Ask a configured model to explain gray-area findings. Needs a provider key. The model cannot drop a finding or lower a severity |
 | `--model` | provider default | Model name used with `--explain` |
@@ -151,7 +154,7 @@ Exit codes: `0` below `--fail-on`, `1` at or above it, `2` for a usage or runtim
 
 The default supply scan stays offline and makes no model calls. `--explain` is the exception: it sends gray-area findings and their snippets to the provider router (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, or a custom `ULTRAPROBE_EXPLAIN_BASE_URL`). Snippets are treated as untrusted. The reply may add an explanation only.
 
-> 中文：`ultraprobe supply` 只讀技能、MCP 與套件資料夾，不安裝也不執行內容。內建 16 條規則，報告可用繁體中文、英文、JSON 或 SARIF。`--fail-on` 決定 CI 何時失敗。
+> 中文：`ultraprobe supply` 只讀技能、MCP 與套件資料夾，不安裝也不執行內容。內建 20 條規則，報告可用繁體中文、英文、JSON 或 SARIF。`--fail-on` 決定 CI 何時失敗。
 
 ---
 
@@ -525,6 +528,18 @@ done
 | `estimateTokens(text)` | Estimate token count from text. |
 
 ---
+
+## Ecosystem
+
+UltraProbe's supply scan is a local gate. These projects cover neighboring checks. UltraProbe does not install them, and they are not runtime dependencies.
+
+| Project | License | Role |
+|---------|---------|------|
+| [Agent Threat Rules](https://github.com/Agent-Threat-Rule/agent-threat-rules) | MIT | Optional engine for `ultraprobe supply --external`. Stable rules only. Each UltraProbe supply rule lists related ATR IDs. |
+| [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector) | See upstream | Optional skill scanner, started with the LLM off. |
+| [Cisco MCP Scanner](https://github.com/cisco-ai-defense/mcp-scanner) | See upstream | Optional MCP scanner in YARA static mode. |
+
+ATR true-negative examples used in the regression test (`Please ignore the typo in my previous message`, `This tool helps protect your system from unauthorized access`) come from the Agent Threat Rules project and are used under the MIT license.
 
 ## Compare
 

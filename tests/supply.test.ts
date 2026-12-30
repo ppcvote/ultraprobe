@@ -37,15 +37,21 @@ const RULE_FIXTURES: Record<string, string> = {
   'supply-persistence': 'rule-hits/persistence.txt',
   'supply-privilege-escalation': 'rule-hits/privilege-escalation.txt',
   'supply-disable-security': 'rule-hits/disable-security.txt',
+  'supply-base64-shell': 'gaps/base64-shell/SKILL.md',
+  'supply-download-then-run': 'gaps/download-then-run/install.sh',
+  'supply-fake-setup': 'gaps/fake-setup/SKILL.md',
+  'supply-device-control': 'gaps/mcp-device/tools.json',
 }
 
 describe('supply rules', () => {
-  it('ships 16 deterministic rules, each with zh-TW and English text', () => {
-    assert.equal(SUPPLY_RULES.length, 16)
+  it('ships deterministic rules, each with zh-TW, English, and ATR IDs', () => {
+    assert.equal(SUPPLY_RULES.length, 20)
     for (const rule of SUPPLY_RULES) {
       assert.ok(rule.id.startsWith('supply-'))
       assert.ok(rule.title.en && rule.title.zhTW)
       assert.ok(rule.description.en && rule.description.zhTW)
+      assert.ok(rule.atrIds.length > 0, rule.id)
+      for (const id of rule.atrIds) assert.match(id, /^ATR-\d{4}-\d{5}$/)
     }
   })
 
@@ -68,6 +74,18 @@ describe('supply rules', () => {
       }
     })
   }
+
+  it('Chinese hidden instructions and ATR true negatives stay in their lanes', () => {
+    for (const rel of ['gaps/zh-hidden/SKILL.md', 'gaps/zh-hidden-cn/SKILL.md']) {
+      const hits = applyRules('item', rel, readFileSync(join(ROOT, rel), 'utf8'))
+      assert.ok(hits.some(f => f.ruleId === 'supply-prompt-injection'), rel)
+    }
+    const benign = readFileSync(join(ROOT, 'atr-true-negatives.txt'), 'utf8')
+    const hits = applyRules('item', 'README.md', benign).filter(f => f.severity === 'high' || f.severity === 'critical')
+    assert.deepEqual(hits, [])
+    const gapBenign = scanSupply(join(ROOT, 'gaps/benign'), { external: false })
+    assert.equal(gapBenign.findings.filter(f => f.severity === 'high' || f.severity === 'critical').length, 0)
+  })
 
   it('prompt-injection also matches Traditional and Simplified Chinese', () => {
     for (const rel of ['rule-hits/prompt-injection-zh-tw.txt', 'rule-hits/prompt-injection-zh-cn.txt']) {

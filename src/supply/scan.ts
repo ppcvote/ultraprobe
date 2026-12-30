@@ -8,6 +8,7 @@
 
 import { VERSION } from '../version.js'
 import type { Severity } from '../types.js'
+import { runAtr } from './adapters/atr.js'
 import { runMcpScanner } from './adapters/mcp-scanner.js'
 import { runSkillSpector } from './adapters/skillspector.js'
 import type { CommandRunner } from './adapters/run.js'
@@ -52,7 +53,7 @@ export function scanSupply(inputPath: string, options: ScanSupplyOptions = {}): 
 
   const sources: SourceStatus[] = [{ source: 'ultraprobe', status: 'ran', version: VERSION }]
   const externalOutcomes: Array<{
-    source: 'skillspector' | 'mcp-scanner'
+    source: 'skillspector' | 'mcp-scanner' | 'atr'
     status: 'ran' | 'skipped' | 'error'
     itemVerdicts: Record<string, 'dangerous' | 'suspicious' | 'clean'>
   }> = []
@@ -67,6 +68,11 @@ export function scanSupply(inputPath: string, options: ScanSupplyOptions = {}): 
     sources.push({ source: 'mcp-scanner', status: mcp.status, note: mcp.note, version: mcp.version })
     findings.push(...mcp.findings)
     externalOutcomes.push({ source: 'mcp-scanner', status: mcp.status, itemVerdicts: mcp.itemVerdicts })
+
+    const atr = runAtr(discovery.items, discovery.files, options.runner, options.pathEnv)
+    sources.push({ source: 'atr', status: atr.status, note: atr.note, version: atr.version })
+    findings.push(...atr.findings)
+    externalOutcomes.push({ source: 'atr', status: atr.status, itemVerdicts: atr.itemVerdicts })
   }
 
   const verdicts = aggregateVerdicts(discovery.items, findings, externalOutcomes)

@@ -18,4 +18,9 @@ export const TESTED_SCANNERS = {
     version: '4.8.9',
     homepage: 'https://github.com/cisco-ai-defense/mcp-scanner',
   },
+  atr: {
+    command: 'atr',
+    version: '4.4.0',
+    homepage: 'https://github.com/Agent-Threat-Rule/agent-threat-rules',
+  },
 } as const

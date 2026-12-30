@@ -54,7 +54,7 @@ ${cyan('SUPPLY OPTIONS')}
   --output, -o <format>   Output format: table (default), json, sarif
   --lang <en|zh-TW>       Report language (default: zh-TW when the locale is zh)
   --fail-on <severity>    Exit 1 at this severity or higher: critical, high, medium, low (default: high)
-  --external              Run SkillSpector and mcp-scanner when they are installed
+  --external              Run SkillSpector, mcp-scanner, and ATR when they are installed
   --fail-on-adapter-error Exit 2 if an enabled external scanner errors
   --explain               Ask a configured model to explain gray-area findings (off by default)
   --model <name>          Model name for --explain (default depends on the configured provider)
