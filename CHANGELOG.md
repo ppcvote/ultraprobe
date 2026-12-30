@@ -20,6 +20,7 @@ Everything merged since 2.3.0. Prompt defense stays at 28 vectors. Supply scan s
 - **`ultraprobe badge`** — writes a self-contained SVG badge and an attestation JSON. The UltraProbe Verified program is a spec only (`docs/verified-badge.md`, draft v0).
 - **`ultraprobe guard`** — runtime defense for Claude Code / Codex hooks and an MCP stdio proxy. Default mode is alert. Enforce fails closed: invalid hook input exits 2, project policy files can only tighten, and ATR cache/load failures deny. Claude Code enforce installs set `onFailure: "block"`. Codex still fails open on hook timeout or crash; that limit is documented in the README.
 - **Docker image** — local Dockerfile builds the CLI plus the pinned optional scanners. CI builds the image and smoke-scans fixtures. Nothing in this repository publishes the image.
+- **Chinese ATR drafts** — 14 draft zh-TW and zh-CN rules live in `contrib/atr/` with placeholder IDs. They are not part of the npm tarball, and this repository does not submit them upstream.
 
 ## [2.3.0] - 2026-12-28
 

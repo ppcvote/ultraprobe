@@ -76,6 +76,7 @@ Everything merged since 2.3.0. Prompt defense stays at 28 vectors. Supply scan s
 - `ultraprobe score` and `ultraprobe badge`. Scoring method: docs/scoring.md. Verified badge is a spec only: docs/verified-badge.md.
 - `ultraprobe guard` — Claude Code / Codex hooks and an MCP stdio proxy. Default mode is alert. Enforce fails closed. Codex still fails open if the hook itself times out or crashes.
 - Local Docker image with pinned supply scanners. This release does not publish that image.
+- 14 draft Chinese Agent Threat Rules in `contrib/atr/`. They are not in the npm tarball and are not submitted upstream from this repository.
 
 ### Install
 
