@@ -2,23 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
-
-### Added
-
-- `ultraprobe score` reads scan, supply, and findings JSON and writes a deterministic 0–100 risk score, grade A–F, a point-by-point ledger, and an underwriting summary in English and Traditional Chinese. See `docs/scoring.md`.
-- `ultraprobe badge` writes a self-contained SVG badge and an attestation JSON. The UltraProbe Verified program is a spec only (`docs/verified-badge.md`, draft v0).
-- **`ultraprobe guard`** — runtime defense for Claude Code / Codex hooks and an MCP stdio proxy. Default mode is alert. Enforce fails closed: invalid hook input exits 2, project policy files can only tighten, and ATR cache/load failures deny. Claude Code enforce installs set `onFailure: "block"`. Codex still fails open on hook timeout or crash; that limit is documented in the README.
-
 ## [2.4.0] - 2026-12-30
 
-Adds continuous monitoring, monthly reports, and a reference compliance mapping. `ultraprobe monitor init` writes a GitHub Actions workflow pinned to this version. The workflow needs ultraprobe 2.4.0 or newer on npm.
+Everything merged since 2.3.0. Prompt defense stays at 28 vectors. Supply scan ships 20 deterministic rules. `ultraprobe monitor init` writes a GitHub Actions workflow pinned to this version. That workflow needs ultraprobe 2.4.0 or newer on npm.
 
 ### Added
 
-- `ultraprobe monitor` — rescan prompts, skills, MCP configs, and packages; diff a baseline; optionally fetch CISA KEV and ATR when `--online` is set.
-- `ultraprobe report monthly` — Traditional Chinese (default) or English Markdown/HTML.
-- `ultraprobe report compliance` — maps finding ids to OWASP LLM Top 10 2025, ASI, NIST AI RMF, ISO/IEC 42001, and EU AI Act articles. Reference mapping only, not certification or legal advice.
+- **GitHub Actions CI** and a reusable scan action. Workflows pin Actions to commit SHAs. Supported Node versions match CI: 22, 24, and 26.
+- **`ultraprobe supply`** — offline scan of skill folders, MCP server files, and npm / PyPI package folders. It does not install, import, or execute what it finds. Reports are table, JSON, or SARIF, in English or Traditional Chinese. `--fail-on` sets the CI gate.
+- **Optional supply adapters** — `--external` runs SkillSpector, Cisco MCP Scanner, and Agent Threat Rules when those tools are already installed. Missing tools are skipped. Adapter errors are reported; `--fail-on-adapter-error` exits 2.
+- **`ultraprobe supply --explain`** — optional model explanation of gray-area findings. The model cannot drop a finding or lower a severity. The default supply scan stays offline and makes no model calls.
+- **ATR engine and gap rules** — the supply ATR adapter loads the installed `agent-threat-rules` package and scans every discovered text file. New rules cover base64-to-shell, two-step download-then-run, fake setup lures, and MCP device control. Chinese hidden-instruction checks require a hide cue before flagging `請先執行`.
+- **`ultraprobe monitor`** — rescan prompts, skills, MCP configs, and packages; diff a baseline; optionally fetch CISA KEV and ATR when `--online` is set. Paths in `.ultraprobe/monitor.json` (`exclude`) or `--exclude` are skipped. This repository's own monitor workflow is enabled and skips tests and the README.
+- **`ultraprobe report monthly`** — Traditional Chinese (default) or English Markdown/HTML.
+- **`ultraprobe report compliance`** — maps finding ids to OWASP LLM Top 10 2025, ASI, NIST AI RMF, ISO/IEC 42001, and EU AI Act articles. Reference mapping only, not certification or legal advice.
+- **`ultraprobe score`** — reads scan, supply, and findings JSON and writes a deterministic 0–100 risk score, grade A–F, a point-by-point ledger, and an underwriting summary in English and Traditional Chinese. See `docs/scoring.md`.
+- **`ultraprobe badge`** — writes a self-contained SVG badge and an attestation JSON. The UltraProbe Verified program is a spec only (`docs/verified-badge.md`, draft v0).
+- **`ultraprobe guard`** — runtime defense for Claude Code / Codex hooks and an MCP stdio proxy. Default mode is alert. Enforce fails closed: invalid hook input exits 2, project policy files can only tighten, and ATR cache/load failures deny. Claude Code enforce installs set `onFailure: "block"`. Codex still fails open on hook timeout or crash; that limit is documented in the README.
+- **Docker image** — local Dockerfile builds the CLI plus the pinned optional scanners. CI builds the image and smoke-scans fixtures. Nothing in this repository publishes the image.
+- **Chinese ATR drafts** — 14 draft zh-TW and zh-CN rules live in `contrib/atr/` with placeholder IDs. They are not part of the npm tarball, and this repository does not submit them upstream.
 
 ## [2.3.0] - 2026-12-28
 
