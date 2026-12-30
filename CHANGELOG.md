@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.4.0] - 2026-12-30
+
+Adds continuous monitoring, monthly reports, and a reference compliance mapping. `ultraprobe monitor init` writes a GitHub Actions workflow pinned to this version. The workflow needs ultraprobe 2.4.0 or newer on npm.
+
+### Added
+
+- `ultraprobe monitor` — rescan prompts, skills, MCP configs, and packages; diff a baseline; optionally fetch CISA KEV and ATR when `--online` is set.
+- `ultraprobe report monthly` — Traditional Chinese (default) or English Markdown/HTML.
+- `ultraprobe report compliance` — maps finding ids to OWASP LLM Top 10 2025, ASI, NIST AI RMF, ISO/IEC 42001, and EU AI Act articles. Reference mapping only, not certification or legal advice.
+
 ## [2.3.0] - 2026-12-28
 
 **In short: your score will probably change, up or down, even if you did not touch your prompt.** A rule you wrote in plain words is now more likely to be recognised, and for most checks a prompt that only mentions a topic no longer passes. If a CI job runs the scan, run 2.3.0 once by hand first and set `--threshold` to the score it reports. Without that flag the job fails below 60, as before.

@@ -1,17 +1,15 @@
 /**
  * ultraprobe — local monitor scan
- * Prompt/skill/MCP text uses scanDefense. Supply JSON is ingested when present.
- * `ultraprobe supply` is spawned only when that command exists.
+ * Prompt/skill/MCP text uses scanDefense. Supply findings come from the in-process scanner.
  *
  * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
-import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { lstatSync, readFileSync, realpathSync } from 'node:fs'
+import { join, relative, resolve, sep } from 'node:path'
 import { scanDefense } from '../core/defense.js'
 import { detectPii } from '../core/pii.js'
+import { scanSupply } from '../supply/scan.js'
 import { VERSION } from '../version.js'
 import { parseDependencyFile } from './deps.js'
 import { discoverMonitorFiles } from './discover.js'
@@ -41,8 +39,24 @@ function extractMcpText(text: string): string {
   return text
 }
 
+function assertInsideRoot(root: string, rel: string): string {
+  const full = join(root, rel)
+  const stat = lstatSync(full)
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    throw new Error(`Refusing to read ${rel}: not a regular file inside the scan root`)
+  }
+  const rootReal = realpathSync(root)
+  const real = realpathSync(full)
+  const outside = relative(rootReal, real)
+  if (outside.startsWith(`..${sep}`) || outside === '..' || resolve(rootReal, outside).startsWith(`..${sep}`)) {
+    throw new Error(`Refusing to read ${rel}: path resolves outside the scan root`)
+  }
+  return full
+}
+
 function scanTextFile(root: string, rel: string, kind: 'prompt' | 'skill' | 'mcp'): NormalizedFinding[] {
-  const text = kind === 'mcp' ? extractMcpText(readFileSync(join(root, rel), 'utf-8')) : readFileSync(join(root, rel), 'utf-8')
+  const full = assertInsideRoot(root, rel)
+  const text = kind === 'mcp' ? extractMcpText(readFileSync(full, 'utf-8')) : readFileSync(full, 'utf-8')
   const defense = scanDefense(text)
   const findings: NormalizedFinding[] = []
   for (const check of defense.checks) {
@@ -70,28 +84,18 @@ function scanTextFile(root: string, rel: string, kind: 'prompt' | 'skill' | 'mcp
   return findings
 }
 
-function cliPath(): string {
-  return fileURLToPath(new URL('../cli.js', import.meta.url))
-}
-
-/** Run `ultraprobe supply` when that command exists. Missing command is not an error. */
-export function trySupplyScan(root: string): { findings: NormalizedFinding[]; note?: string } {
-  const loader = process.execArgv.filter(a => !a.startsWith('--test'))
-  const result = spawnSync(process.execPath, [...loader, cliPath(), 'supply', root, '-o', 'json', '--fail-on', 'low'], {
-    encoding: 'utf-8',
-    timeout: 60_000,
-  })
-  if (result.status === 2 && /Unknown command: supply/.test(result.stderr ?? '')) {
-    return { findings: [], note: 'ultraprobe supply is not available in this build; supply JSON can still be passed with --from' }
-  }
-  if (result.status === 2) {
-    return { findings: [], note: `supply scan skipped: ${(result.stderr || 'error').trim()}` }
-  }
+/** Run the supply scanner in process. Missing or non-JSON output is a monitor error. */
+export function runSupplyScan(root: string): NormalizedFinding[] {
+  let report: unknown
   try {
-    return { findings: ingestReport(JSON.parse(result.stdout) as unknown) }
-  } catch {
-    return { findings: [], note: 'supply scan produced no JSON' }
+    report = scanSupply(root)
+  } catch (err) {
+    throw new Error(`supply scan failed: ${err instanceof Error ? err.message : String(err)}`)
   }
+  if (!report || typeof report !== 'object' || !Array.isArray((report as { findings?: unknown }).findings)) {
+    throw new Error('supply scan produced no JSON findings')
+  }
+  return ingestReport(report)
 }
 
 export interface RunMonitorOptions {
@@ -122,16 +126,14 @@ export async function runMonitor(options: RunMonitorOptions): Promise<MonitorSna
     findings.push(...scanTextFile(root, rel, 'mcp'))
   }
 
-  const supply = trySupplyScan(root)
-  findings.push(...supply.findings)
-  if (supply.note) notes.push(supply.note)
+  findings.push(...runSupplyScan(root))
 
   for (const report of options.from ?? []) findings.push(...ingestReport(report))
 
   const dependencies: DependencyRef[] = []
   for (const rel of discovered.manifests) {
     try {
-      dependencies.push(...parseDependencyFile(join(root, rel)).map(dep => ({ ...dep, file: rel })))
+      dependencies.push(...parseDependencyFile(assertInsideRoot(root, rel)).map(dep => ({ ...dep, file: rel })))
     } catch (err) {
       notes.push(`Could not read ${rel}: ${err instanceof Error ? err.message : String(err)}`)
     }

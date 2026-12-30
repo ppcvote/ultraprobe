@@ -1,5 +1,6 @@
 # UltraProbe continuous monitoring.
-# Written by `ultraprobe monitor init`. Pin action SHAs; bump the ultraprobe version after a release that includes monitor.
+# Written by `ultraprobe monitor init`. Pin action SHAs.
+# Bump the ultraprobe pin on each release. This workflow needs ultraprobe >= 2.4.0 published to npm.
 name: UltraProbe Monitor
 
 on:
@@ -68,7 +69,7 @@ jobs:
             npm run build
             echo "ULTRAPROBE=node ./bin/ultraprobe.mjs" >> "$GITHUB_ENV"
           else
-            echo "ULTRAPROBE=npx --yes ultraprobe@2.3.0" >> "$GITHUB_ENV"
+            echo "ULTRAPROBE=npx --yes ultraprobe@__ULTRAPROBE_VERSION__" >> "$GITHUB_ENV"
           fi
 
       - name: Restore previous baseline artifact
@@ -136,6 +137,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          BASELINE: ${{ steps.baseline.outputs.path }}
         run: |
           set -euo pipefail
-          $ULTRAPROBE monitor issue --current .ultraprobe/current.json --baseline "${{ steps.baseline.outputs.path }}" --repo "$GITHUB_REPOSITORY" --post
+          $ULTRAPROBE monitor issue --current .ultraprobe/current.json --baseline "$BASELINE" --repo "$GITHUB_REPOSITORY" --post

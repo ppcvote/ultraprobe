@@ -42,6 +42,30 @@ interface GitHubIssue {
   title: string
   body?: string
   state: string
+  pull_request?: unknown
+}
+
+async function listOpenIssues(fetchImpl: typeof fetch, repo: string, token: string): Promise<GitHubIssue[]> {
+  const issues: GitHubIssue[] = []
+  for (let page = 1; page <= 50; page++) {
+    const listUrl = `https://api.github.com/repos/${repo}/issues?state=open&per_page=100&page=${page}`
+    const listed = await fetchImpl(listUrl, {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'User-Agent': 'UltraProbe-monitor',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+    })
+    if (!listed.ok) throw new Error(`GitHub API list issues returned HTTP ${listed.status}`)
+    const batch = await listed.json() as GitHubIssue[]
+    for (const item of batch) {
+      if (item.pull_request) continue
+      issues.push(item)
+    }
+    if (batch.length < 100) break
+  }
+  return issues
 }
 
 /** Create or update the single open monitor issue. */
@@ -55,18 +79,8 @@ export async function upsertMonitorIssue(options: {
   if (options.diff.added.length === 0) return { action: 'skipped' }
   const fetchImpl = options.fetchImpl ?? fetch
   const body = formatIssueBody(options.snapshot, options.diff)
-  const listUrl = `https://api.github.com/repos/${options.repo}/issues?state=open&per_page=100`
-  const listed = await fetchImpl(listUrl, {
-    headers: {
-      Accept: 'application/vnd.github+json',
-      Authorization: `Bearer ${options.token}`,
-      'User-Agent': 'UltraProbe-monitor',
-      'X-GitHub-Api-Version': '2022-11-28',
-    },
-  })
-  if (!listed.ok) throw new Error(`GitHub API list issues returned HTTP ${listed.status}`)
-  const issues = await listed.json() as GitHubIssue[]
-  const existing = issues.find(issue => (issue.body ?? '').includes(ISSUE_MARKER) || issue.title === ISSUE_TITLE)
+  const issues = await listOpenIssues(fetchImpl, options.repo, options.token)
+  const existing = issues.find(issue => (issue.body ?? '').includes(ISSUE_MARKER))
 
   if (existing) {
     const updated = await fetchImpl(`https://api.github.com/repos/${options.repo}/issues/${existing.number}`, {

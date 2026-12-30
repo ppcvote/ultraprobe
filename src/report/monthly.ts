@@ -58,10 +58,37 @@ function loadSnapshots(historyDir: string): MonitorSnapshot[] {
   return snaps.sort((a, b) => a.timestamp.localeCompare(b.timestamp))
 }
 
+function monthOf(timestamp: string): string {
+  return timestamp.slice(0, 7)
+}
+
+function previousMonth(period: string): string | undefined {
+  const match = /^(\d{4})-(\d{2})$/.exec(period)
+  if (!match) return undefined
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 2, 1))
+  return date.toISOString().slice(0, 7)
+}
+
+function pickCurrentAndPrevious(snaps: MonitorSnapshot[], period?: string): {
+  current?: MonitorSnapshot
+  previous?: MonitorSnapshot
+} {
+  if (snaps.length === 0) return {}
+  if (!period) {
+    return { current: snaps.at(-1), previous: snaps.length > 1 ? snaps.at(-2) : undefined }
+  }
+  const inPeriod = snaps.filter(snap => monthOf(snap.timestamp) === period)
+  const current = inPeriod.at(-1) ?? snaps.at(-1)
+  const prevMonth = previousMonth(period)
+  const lastPrevMonth = prevMonth ? [...snaps].reverse().find(snap => monthOf(snap.timestamp) === prevMonth) : undefined
+  if (lastPrevMonth) return { current, previous: lastPrevMonth }
+  const index = current ? snaps.lastIndexOf(current) : -1
+  return { current, previous: index > 0 ? snaps[index - 1] : undefined }
+}
+
 export function buildMonthlyReport(historyDir: string, lang: ReportLang, period?: string): MonthlyReport {
   const snaps = loadSnapshots(historyDir)
-  const current = snaps.at(-1)
-  const previous = snaps.length > 1 ? snaps[0] : undefined
+  const { current, previous } = pickCurrentAndPrevious(snaps, period)
   const currentFindings = current?.findings ?? []
   const previousFindings = previous?.findings ?? []
   const diff = diffFindings(previousFindings, currentFindings)
@@ -126,17 +153,22 @@ export function formatMonthlyMarkdown(report: MonthlyReport): string {
   return lines.join('\n')
 }
 
-export function formatMonthlyHtml(report: MonthlyReport): string {
-  const md = formatMonthlyMarkdown(report)
-  const escaped = md
+function escapeHtml(value: string): string {
+  return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+export function formatMonthlyHtml(report: MonthlyReport): string {
+  const md = formatMonthlyMarkdown(report)
+  const escaped = escapeHtml(md)
   const bars = report.trend.map(p => {
     const width = Math.min(100, p.findings * 8)
-    return `<div class="bar"><span>${p.timestamp}</span><i style="width:${width}%"></i><b>${p.findings}</b></div>`
+    return `<div class="bar"><span>${escapeHtml(p.timestamp)}</span><i style="width:${width}%"></i><b>${p.findings}</b></div>`
   }).join('')
-  const title = report.lang === 'zh' ? `UltraProbe 月報 ${report.period}` : `UltraProbe monthly report ${report.period}`
+  const title = escapeHtml(report.lang === 'zh' ? `UltraProbe 月報 ${report.period}` : `UltraProbe monthly report ${report.period}`)
   return `<!DOCTYPE html>
 <html lang="${report.lang === 'zh' ? 'zh-Hant' : 'en'}">
 <head>

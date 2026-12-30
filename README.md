@@ -413,11 +413,11 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Scan system prompt
-        run: npx --yes ultraprobe@2.3.0 scan -f prompts/system.txt -t 60
+        run: npx --yes ultraprobe@2.4.0 scan -f prompts/system.txt -t 60
 
       - name: Write SARIF report
         if: always()
-        run: npx --yes ultraprobe@2.3.0 scan -f prompts/system.txt -t 0 -o sarif > results.sarif
+        run: npx --yes ultraprobe@2.4.0 scan -f prompts/system.txt -t 0 -o sarif > results.sarif
 
       - name: Keep the report
         if: always()

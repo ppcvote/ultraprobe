@@ -11,7 +11,7 @@ import { diffFindings, diffReports } from './diff.js'
 import { ingestReport, parseJsonFile } from './ingest.js'
 import { formatIssueBody, upsertMonitorIssue } from './issue.js'
 import { runMonitor } from './scan.js'
-import { initMonitorWorkflow } from './workflow.js'
+import { initMonitorWorkflow, MONITOR_INIT_NOTE } from './workflow.js'
 import type { MonitorSnapshot } from './types.js'
 
 type OptionValue = string | boolean | string[] | undefined
@@ -48,7 +48,7 @@ async function runInit(argv: string[]): Promise<void> {
   const { values } = parseArgs({ args: argv, options, strict: false })
   rejectUnknown(values, options)
   const dest = initMonitorWorkflow(resolve(String(values.dir ?? '.')), values.force === true)
-  process.stdout.write(`Wrote ${dest}\n`)
+  process.stdout.write(`Wrote ${dest}\n${MONITOR_INIT_NOTE}\n`)
 }
 
 async function runScan(argv: string[]): Promise<void> {

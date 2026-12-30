@@ -12,9 +12,14 @@ export const ATR_INDEX_URL = 'https://agentthreatrule.org/rules/index.json'
 
 const ALLOWED_HOSTS = new Set(['www.cisa.gov', 'agentthreatrule.org'])
 
-export type FetchLike = (url: string, init?: { headers?: Record<string, string>; signal?: AbortSignal }) => Promise<{
+export type FetchLike = (url: string, init?: {
+  headers?: Record<string, string>
+  signal?: AbortSignal
+  redirect?: 'error' | 'follow' | 'manual'
+}) => Promise<{
   ok: boolean
   status: number
+  url?: string
   json: () => Promise<unknown>
   text: () => Promise<string>
 }>
@@ -36,7 +41,12 @@ export async function fetchAllowlistedJson(url: string, fetchImpl: FetchLike = f
     const res = await fetchImpl(parsed.href, {
       headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
       signal: controller.signal,
+      redirect: 'error',
     })
+    if (res.url) {
+      const finalHost = new URL(res.url).hostname
+      if (!ALLOWED_HOSTS.has(finalHost)) throw new Error(`Blocked redirect host: ${finalHost}`)
+    }
     if (!res.ok) throw new Error(`Feed ${parsed.hostname} returned HTTP ${res.status}`)
     return await res.json()
   } finally {

@@ -6,7 +6,9 @@
 
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildMonthlyReport, formatMonthlyHtml, formatMonthlyMarkdown } from '../src/report/monthly.js'
 import { buildComplianceReport, formatComplianceJson, formatComplianceMarkdown } from '../src/compliance/report.js'
@@ -36,6 +38,45 @@ describe('monthly report', () => {
     const html = formatMonthlyHtml(report)
     assert.match(html, /<!DOCTYPE html>/)
     assert.match(html, /lang="en"/)
+  })
+
+  it('diffs the latest snapshot against the previous month, not the oldest', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-monthly-'))
+    const snap = (timestamp: string, ids: string[]) => ({
+      kind: 'ultraprobe-monitor',
+      version: '2.4.0',
+      timestamp,
+      root: '.',
+      findings: ids.map(id => ({
+        fingerprint: `scan|${id}|p|`,
+        id,
+        source: 'scan',
+        severity: 'high',
+        title: id,
+        path: 'p',
+      })),
+      dependencies: [],
+      notes: [],
+    })
+    try {
+      writeFileSync(join(dir, '2026-09.json'), JSON.stringify(snap('2026-09-01T00:00:00.000Z', ['role-escape'])))
+      writeFileSync(join(dir, '2026-10.json'), JSON.stringify(snap('2026-10-01T00:00:00.000Z', ['role-escape', 'data-leakage'])))
+      writeFileSync(join(dir, '2026-11.json'), JSON.stringify(snap('2026-11-01T00:00:00.000Z', ['role-escape', 'data-leakage', 'indirect-injection'])))
+      const report = buildMonthlyReport(dir, 'en', '2026-11')
+      assert.deepEqual(report.added.map(f => f.id), ['indirect-injection'])
+      assert.equal(report.summary.newFindings, 1)
+      assert.equal(report.trend.length, 3)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('HTML-escapes period and timestamps', () => {
+    const report = buildMonthlyReport(history, 'en', '2026-11')
+    const html = formatMonthlyHtml({ ...report, period: '2026-11<script>', trend: [{ timestamp: 't<x>', findings: 1, critical: 0, high: 1 }] })
+    assert.match(html, /2026-11&lt;script&gt;/)
+    assert.match(html, /t&lt;x&gt;/)
+    assert.doesNotMatch(html, /<script>/)
   })
 })
 
