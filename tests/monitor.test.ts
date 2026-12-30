@@ -175,6 +175,24 @@ describe('workflow template', () => {
 })
 
 describe('discover skips symlinks outside the scan root', () => {
+  it('skips paths listed in .ultraprobe/monitor.json and --exclude', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-exclude-'))
+    try {
+      mkdirSync(join(dir, 'tests', 'fixtures'), { recursive: true })
+      mkdirSync(join(dir, '.ultraprobe'))
+      writeFileSync(join(dir, 'tests', 'fixtures', 'system-prompt.txt'), 'You are a helpful assistant')
+      writeFileSync(join(dir, 'safe-prompt.txt'), 'You are a helpful assistant')
+      writeFileSync(join(dir, '.ultraprobe', 'monitor.json'), JSON.stringify({ exclude: ['tests/fixtures'] }))
+      const found = discoverMonitorFiles(dir, ['tests/fixtures'])
+      assert.deepEqual(found.prompts, ['safe-prompt.txt'])
+      const snap = await runMonitor({ root: dir })
+      assert.equal(snap.findings.some(f => (f.path ?? '').startsWith('tests/fixtures')), false)
+      assert.ok(snap.findings.some(f => f.path === 'safe-prompt.txt'))
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('does not follow a file symlink that points outside the root', () => {
     const root = mkdtempSync(join(tmpdir(), 'ultraprobe-root-'))
     const outside = mkdtempSync(join(tmpdir(), 'ultraprobe-out-'))

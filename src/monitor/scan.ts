@@ -17,6 +17,7 @@ import { ingestReport } from './ingest.js'
 import { kevFindings, loadKevCatalog, matchKev } from './kev.js'
 import { loadAtrIndex, matchAtr } from './atr.js'
 import type { FetchLike } from './fetch.js'
+import { collectExcludes, isExcluded } from './exclude.js'
 import { fingerprintOf, type DependencyRef, type MonitorSnapshot, type NormalizedFinding } from './types.js'
 
 function extractMcpText(text: string): string {
@@ -85,7 +86,7 @@ function scanTextFile(root: string, rel: string, kind: 'prompt' | 'skill' | 'mcp
 }
 
 /** Run the supply scanner in process. Missing or non-JSON output is a monitor error. */
-export function runSupplyScan(root: string): NormalizedFinding[] {
+export function runSupplyScan(root: string, exclude: string[] = []): NormalizedFinding[] {
   let report: unknown
   try {
     report = scanSupply(root)
@@ -95,7 +96,7 @@ export function runSupplyScan(root: string): NormalizedFinding[] {
   if (!report || typeof report !== 'object' || !Array.isArray((report as { findings?: unknown }).findings)) {
     throw new Error('supply scan produced no JSON findings')
   }
-  return ingestReport(report)
+  return ingestReport(report).filter(finding => !finding.path || !isExcluded(finding.path, exclude))
 }
 
 export interface RunMonitorOptions {
@@ -104,11 +105,13 @@ export interface RunMonitorOptions {
   online?: boolean
   atr?: boolean
   fetchImpl?: FetchLike
+  exclude?: string[]
 }
 
 export async function runMonitor(options: RunMonitorOptions): Promise<MonitorSnapshot> {
   const root = options.root
-  const discovered = discoverMonitorFiles(root)
+  const exclude = collectExcludes(root, options.exclude ?? [])
+  const discovered = discoverMonitorFiles(root, exclude)
   const notes: string[] = []
   const findings: NormalizedFinding[] = []
 
@@ -126,7 +129,7 @@ export async function runMonitor(options: RunMonitorOptions): Promise<MonitorSna
     findings.push(...scanTextFile(root, rel, 'mcp'))
   }
 
-  findings.push(...runSupplyScan(root))
+  findings.push(...runSupplyScan(root, exclude))
 
   for (const report of options.from ?? []) findings.push(...ingestReport(report))
 

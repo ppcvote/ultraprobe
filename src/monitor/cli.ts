@@ -60,6 +60,7 @@ async function runScan(argv: string[]): Promise<void> {
     online: { type: 'boolean' },
     atr: { type: 'boolean' },
     history: { type: 'string' },
+    exclude: { type: 'string', multiple: true },
   } as const
   const { values } = parseArgs({ args: argv, options, strict: false })
   rejectUnknown(values, options)
@@ -67,11 +68,14 @@ async function runScan(argv: string[]): Promise<void> {
   const fromPaths = (Array.isArray(values.from) ? values.from : values.from ? [values.from] : [])
     .filter((path): path is string => typeof path === 'string')
   const from = fromPaths.map(readJson)
+  const exclude = (Array.isArray(values.exclude) ? values.exclude : values.exclude ? [values.exclude] : [])
+    .filter((path): path is string => typeof path === 'string')
   const snapshot = await runMonitor({
     root: resolve(String(values.root ?? '.')),
     from,
     online: values.online === true,
     atr: values.atr === true,
+    exclude,
   })
 
   const out = typeof values.out === 'string' ? values.out : undefined
