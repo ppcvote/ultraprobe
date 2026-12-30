@@ -9,7 +9,7 @@
 import { VERSION } from '../version.js'
 import type { Severity } from '../types.js'
 import { discover } from './discover.js'
-import { applyRules } from './rules.js'
+import { applyRules, oversizedFinding } from './rules.js'
 import { SEVERITY_RANK, type ItemVerdict, type SupplyFinding, type SupplyItem, type SupplyReport, type SupplyVerdict } from './types.js'
 
 function itemForFile(items: SupplyItem[], file: string): string {
@@ -53,7 +53,9 @@ export function scanSupply(inputPath: string): SupplyReport {
   const discovery = discover(inputPath)
   const findings: SupplyFinding[] = []
   for (const file of discovery.files) {
-    findings.push(...applyRules(itemForFile(discovery.items, file.path), file.path, file.text))
+    const itemId = itemForFile(discovery.items, file.path)
+    if (file.oversized || file.unscanned) findings.push(oversizedFinding(itemId, file.path, file.unscanned === true))
+    if (!file.unscanned) findings.push(...applyRules(itemId, file.path, file.text))
   }
 
   const verdicts = verdictsFor(discovery.items, findings)

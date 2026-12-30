@@ -25,13 +25,22 @@ const TEXT_NAMES = new Set([
   '.env', '.npmrc', 'mcp.json',
 ])
 
-const MAX_FILE_BYTES = 1_000_000
+const KEY_NAMES = new Set(['id_rsa', 'id_ed25519', 'id_ecdsa', 'id_dsa'])
+
+export const MAX_FILE_BYTES = 1_000_000
+export const HARD_FILE_BYTES = 8_000_000
 
 export interface DiscoveredFile {
-  /** Path as stored in reports: relative to the scan root's parent when the root is a file, else relative to cwd-style scan root. */
+  /** Path as stored in reports: relative to the scan root when it is a directory, or the file name when it is a file. */
   path: string
   abs: string
   text: string
+  /** Set when the file was larger than MAX_FILE_BYTES. */
+  oversized?: boolean
+  /** Set when the file was too large to scan at all. */
+  unscanned?: boolean
+  /** Private key file detected by name. */
+  privateKey?: boolean
 }
 
 export interface Discovery {
@@ -42,17 +51,30 @@ export interface Discovery {
 
 function isTextName(name: string): boolean {
   if (TEXT_NAMES.has(name)) return true
+  if (KEY_NAMES.has(name)) return true
   if (name.startsWith('.env')) return true
   return TEXT_EXT.has(extname(name).toLowerCase())
 }
 
-function readText(abs: string): string | null {
+function readDiscovered(abs: string, rel: string): DiscoveredFile | null {
   try {
     const st = statSync(abs)
-    if (!st.isFile() || st.size > MAX_FILE_BYTES) return null
+    if (!st.isFile()) return null
+    const name = basename(abs)
+    if (KEY_NAMES.has(name)) {
+      return { path: rel, abs, text: '', privateKey: true }
+    }
+    if (st.size > HARD_FILE_BYTES) {
+      return { path: rel, abs, text: '', oversized: true, unscanned: true }
+    }
     const buf = readFileSync(abs)
     if (buf.includes(0)) return null
-    return buf.toString('utf8')
+    return {
+      path: rel,
+      abs,
+      text: buf.toString('utf8'),
+      oversized: st.size > MAX_FILE_BYTES,
+    }
   } catch {
     return null
   }
@@ -67,15 +89,16 @@ function walk(absDir: string, scanRoot: string, files: DiscoveredFile[]): void {
   }
   for (const entry of entries) {
     const abs = join(absDir, entry.name)
+    if (entry.isSymbolicLink()) continue
     if (entry.isDirectory()) {
       if (SKIP_DIRS.has(entry.name)) continue
       walk(abs, scanRoot, files)
       continue
     }
     if (!entry.isFile() || !isTextName(entry.name)) continue
-    const text = readText(abs)
-    if (text === null) continue
-    files.push({ path: relative(scanRoot, abs).split(sep).join('/') || basename(abs), abs, text })
+    const rel = relative(scanRoot, abs).split(sep).join('/') || basename(abs)
+    const file = readDiscovered(abs, rel)
+    if (file) files.push(file)
   }
 }
 
@@ -118,9 +141,9 @@ export function discover(inputPath: string): Discovery {
 
   const files: DiscoveredFile[] = []
   if (st.isFile()) {
-    const text = readText(abs)
-    if (text === null) throw new Error(`Cannot read text file: ${inputPath}`)
-    files.push({ path: basename(abs), abs, text })
+    const file = readDiscovered(abs, basename(abs))
+    if (!file) throw new Error(`Cannot read text file: ${inputPath}`)
+    files.push(file)
   } else if (st.isDirectory()) {
     walk(abs, abs, files)
   } else {
@@ -137,7 +160,6 @@ export function discover(inputPath: string): Discovery {
     for (const f of itemFiles) claimed.add(f)
   }
 
-  // Skills: each SKILL.md owns its directory.
   for (const file of files) {
     if (basename(file.path) !== 'SKILL.md') continue
     const dir = posixDir(file.path)
@@ -145,7 +167,6 @@ export function discover(inputPath: string): Discovery {
     addItem('skill', dir || file.path, owned)
   }
 
-  // MCP configs and server source not already claimed by a skill.
   for (const file of files) {
     if (claimed.has(file.path)) continue
     const kind = kindOfFile(file.path, file.text)
@@ -155,7 +176,6 @@ export function discover(inputPath: string): Discovery {
     addItem('mcp', dir || file.path, owned.length > 0 ? owned : [file.path])
   }
 
-  // npm / PyPI package folders.
   for (const file of files) {
     const name = basename(file.path)
     const dir = posixDir(file.path)
