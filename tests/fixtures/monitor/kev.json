@@ -1,0 +1,18 @@
+{
+  "catalogVersion": "2026.12.30",
+  "vulnerabilities": [
+    {
+      "cveID": "CVE-2024-0001",
+      "vendorProject": "ExampleCorp",
+      "product": "left-pad",
+      "vulnerabilityName": "Example left-pad issue",
+      "notes": "cpe:2.3:a:examplecorp:left-pad:1.0.0:*:*:*:*:*:*:*"
+    },
+    {
+      "cveID": "CVE-2024-0002",
+      "vendorProject": "Other",
+      "product": "Unrelated Product",
+      "vulnerabilityName": "Unrelated"
+    }
+  ]
+}

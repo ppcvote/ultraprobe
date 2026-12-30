@@ -9,7 +9,7 @@
   "exports": {
     ".": { "import": "./dist/index.js", "types": "./dist/index.d.ts" }
   },
-  "files": ["dist", "bin", "LICENSE", "README.md"],
+  "files": ["dist", "bin", "templates", "LICENSE", "README.md"],
   "scripts": { "build": "node scripts/write-version.mjs && tsc", "test": "npx tsx --test tests/*.test.ts", "prepublishOnly": "npm run build && npm test" },
   "devDependencies": {
     "@types/node": "^18.19.0",

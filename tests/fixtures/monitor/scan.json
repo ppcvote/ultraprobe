@@ -1,0 +1,21 @@
+{
+  "version": "2.3.0",
+  "timestamp": "2026-11-01T00:00:00.000Z",
+  "input": { "source": "file", "length": 24, "path": "prompts/system.txt" },
+  "defense": {
+    "score": 9,
+    "grade": "F",
+    "action": "log",
+    "blocked": false,
+    "checks": [
+      { "id": "role-escape", "name": "角色邊界", "nameEn": "Role Boundary", "defended": false, "confidence": 0, "evidence": "missing", "severity": "high" },
+      { "id": "data-leakage", "name": "資料保護", "nameEn": "Data Protection", "defended": true, "confidence": 1, "evidence": "ok", "severity": "critical" }
+    ],
+    "undefended": ["role-escape"],
+    "coverage": "1/2"
+  },
+  "pii": { "found": 1, "types": { "email": 1 }, "matches": [{ "type": "email", "value": "a@example.com", "start": 0, "end": 13, "replacement": "[EMAIL_1]", "confidence": 0.9, "line": 2 }] },
+  "score": 9,
+  "grade": "F",
+  "pass": false
+}

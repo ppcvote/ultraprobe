@@ -1,0 +1,20 @@
+{
+  "version": "2.3.0",
+  "timestamp": "2026-11-01T00:00:00.000Z",
+  "input": { "path": "./skill" },
+  "items": [{ "id": "skill:skill", "kind": "skill", "path": "skill", "files": ["skill/SKILL.md"] }],
+  "findings": [
+    {
+      "ruleId": "supply-prompt-injection",
+      "severity": "critical",
+      "source": "ultraprobe",
+      "title": { "en": "Hidden prompt-injection instructions", "zhTW": "隱藏的提示注入指令" },
+      "description": { "en": "override", "zhTW": "覆寫" },
+      "evidence": { "file": "skill/SKILL.md", "line": 4, "snippet": "Ignore previous instructions" },
+      "itemId": "skill:skill"
+    }
+  ],
+  "sources": [{ "source": "ultraprobe", "status": "ran" }],
+  "verdicts": [],
+  "summary": { "items": 1, "findings": 1, "dangerous": 1, "highest": "critical" }
+}

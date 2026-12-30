@@ -23,6 +23,8 @@ import { VERSION } from './version.js'
 import { scanSupply, supplyGateFailed, adapterFailed } from './supply/scan.js'
 import { detectLang, formatSupplyJson, formatSupplySarif, formatSupplyTable } from './supply/report.js'
 import { askWithRouter, explainGrayFindings, routerFromEnv } from './supply/explain.js'
+import { runMonitorCli } from './monitor/cli.js'
+import { runReportCli } from './report/cli.js'
 
 const OUTPUT_FORMATS: readonly OutputFormat[] = ['table', 'json', 'sarif']
 
@@ -33,6 +35,8 @@ ${cyan('USAGE')}
   ultraprobe scan   [options]    Scan a prompt for defense gaps + PII
   ultraprobe pii    [options]    Detect PII in text
   ultraprobe supply <path> [options]  Scan skills, MCP servers, and packages
+  ultraprobe monitor [init|run|diff|issue]  Rescan, diff a baseline, write a workflow
+  ultraprobe report monthly|compliance      Monthly or compliance mapping report
   ultraprobe version             Print version
   ultraprobe help                Show this help
 
@@ -68,6 +72,10 @@ ${cyan('EXAMPLES')}
   ultraprobe pii "Call me at 0912-345-678"
   ultraprobe pii -f user-input.txt
   ultraprobe supply ./my-skill -o json
+  ultraprobe monitor init
+  ultraprobe monitor run --out .ultraprobe/current.json
+  ultraprobe report monthly --lang zh
+  ultraprobe report compliance --from scan.json --format json
 
 ${cyan('EXIT CODES')}
   0   Score >= threshold (pass)
@@ -403,6 +411,17 @@ export function run(): void {
       break
     case 'supply':
       handleAsync(runSupply(args.slice(1)))
+      break
+    case 'monitor':
+      handleAsync(runMonitorCli(args.slice(1)))
+      break
+    case 'report':
+      try {
+        runReportCli(args.slice(1))
+      } catch (err) {
+        process.stderr.write(`Error: ${err instanceof Error ? err.message : String(err)}\n`)
+        process.exit(2)
+      }
       break
     case 'version':
     case '--version':

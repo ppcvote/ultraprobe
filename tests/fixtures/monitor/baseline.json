@@ -1,0 +1,18 @@
+{
+  "kind": "ultraprobe-monitor",
+  "version": "2.3.0",
+  "timestamp": "2026-10-01T00:00:00.000Z",
+  "root": ".",
+  "findings": [
+    {
+      "fingerprint": "scan|role-escape|prompts/system.txt|",
+      "id": "role-escape",
+      "source": "scan",
+      "severity": "high",
+      "title": "Role Boundary",
+      "path": "prompts/system.txt"
+    }
+  ],
+  "dependencies": [],
+  "notes": []
+}

@@ -1,0 +1,27 @@
+{
+  "kind": "ultraprobe-monitor",
+  "version": "2.3.0",
+  "timestamp": "2026-11-01T00:00:00.000Z",
+  "root": ".",
+  "findings": [
+    {
+      "fingerprint": "scan|role-escape|prompts/system.txt|",
+      "id": "role-escape",
+      "source": "scan",
+      "severity": "high",
+      "title": "Role Boundary",
+      "path": "prompts/system.txt"
+    },
+    {
+      "fingerprint": "supply|supply-prompt-injection|skill/SKILL.md|4",
+      "id": "supply-prompt-injection",
+      "source": "supply",
+      "severity": "critical",
+      "title": "Hidden prompt-injection instructions",
+      "path": "skill/SKILL.md",
+      "line": 4
+    }
+  ],
+  "dependencies": [],
+  "notes": []
+}
