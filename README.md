@@ -17,6 +17,14 @@
 
 ---
 
+## What's new in 2.4.0
+
+2.4.0 keeps the prompt audit at **28** defense vectors and the supply scan at **20** built-in rules. Since 2.3.0 it adds `ultraprobe supply` (optional external scanners and `--explain`), the ATR engine and gap rules, `monitor` with exclude paths, monthly and compliance reports, `score` and `badge`, runtime `guard`, and a local Docker image. Owner release steps are in [docs/RELEASE.md](./docs/RELEASE.md). This repository does not publish to npm by itself.
+
+> 中文：2.4.0 的提示詞稽核仍是 28 項防禦，供應鏈掃描仍是 20 條內建規則。2.3.0 之後新增 supply（可選外部掃描與 `--explain`）、ATR 引擎與缺口規則、可排除路徑的 monitor、月報與合規對照、score 與 badge、執行期 guard，以及本機 Docker 映像。發行步驟見 docs/RELEASE.md。本儲存庫不會自行發佈到 npm。
+
+---
+
 ## What it does
 
 - **Prompt Defense Audit** -- Scans system prompts and agent tool descriptions for 28 injection defense vectors (13 LLM-era + 15 agent-era)
