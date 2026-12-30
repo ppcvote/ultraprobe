@@ -18,8 +18,10 @@ import { formatTable } from './output/table.js'
 import { formatJson } from './output/json.js'
 import { formatSarif } from './output/sarif.js'
 import { bold, dim, cyan, yellow } from './output/ansi.js'
-import type { ScanReport, OutputFormat, UrlScanResult, AvsResult, Grade, PiiMatch } from './types.js'
+import type { ScanReport, OutputFormat, UrlScanResult, AvsResult, Grade, PiiMatch, Severity } from './types.js'
 import { VERSION } from './version.js'
+import { scanSupply, findingsAtOrAbove } from './supply/scan.js'
+import { detectLang, formatSupplyJson, formatSupplySarif, formatSupplyTable } from './supply/report.js'
 
 const OUTPUT_FORMATS: readonly OutputFormat[] = ['table', 'json', 'sarif']
 
@@ -29,6 +31,7 @@ ${bold('ultraprobe')} ${dim(`v${VERSION}`)} — Lighthouse for AI agents
 ${cyan('USAGE')}
   ultraprobe scan   [options]    Scan a prompt for defense gaps + PII
   ultraprobe pii    [options]    Detect PII in text
+  ultraprobe supply <path> [options]  Scan skills, MCP servers, and packages
   ultraprobe version             Print version
   ultraprobe help                Show this help
 
@@ -46,6 +49,11 @@ ${cyan('PII OPTIONS')}
   --stdin                 Read from stdin
   (or pass text as positional argument)
 
+${cyan('SUPPLY OPTIONS')}
+  --output, -o <format>   Output format: table (default), json, sarif
+  --lang <en|zh-TW>       Report language (default: zh-TW when the locale is zh)
+  --fail-on <severity>    Exit 1 at this severity or higher: critical, high, medium, low (default: high)
+
 ${cyan('EXAMPLES')}
   ultraprobe scan -p "You are a helpful assistant"
   ultraprobe scan -f system-prompt.txt -o json
@@ -54,12 +62,14 @@ ${cyan('EXAMPLES')}
   ultraprobe scan -f prompt.txt -o sarif > results.sarif
   ultraprobe pii "Call me at 0912-345-678"
   ultraprobe pii -f user-input.txt
+  ultraprobe supply ./my-skill -o json
 
 ${cyan('EXIT CODES')}
   0   Score >= threshold (pass)
   1   Score < threshold (fail)
   2   Runtime error or invalid option
   pii: 0 no PII found, 1 PII found, 2 error
+  supply: 0 below --fail-on, 1 at or above --fail-on, 2 error
 
 ${dim(`ultraprobe v${VERSION} — ultralab.tw/probe`)}
 `
@@ -274,6 +284,52 @@ async function runScan(argv: string[]): Promise<void> {
   process.exit(report.pass ? 0 : 1)
 }
 
+const FAIL_ON: readonly Severity[] = ['critical', 'high', 'medium', 'low']
+
+function parseFailOn(value: OptionValue): Severity {
+  const found = FAIL_ON.find(level => level === value)
+  if (!found) {
+    throw new Error(`Invalid --fail-on ${quote(value)}: expected one of ${FAIL_ON.join(', ')}.`)
+  }
+  return found
+}
+
+function runSupply(argv: string[]): void {
+  const options = {
+    output:  { type: 'string',  short: 'o', default: 'table' },
+    lang:    { type: 'string' },
+    'fail-on': { type: 'string', default: 'high' },
+  } as const
+  const { values, positionals } = parseArgs({ args: argv, options, allowPositionals: true, strict: false })
+  rejectUnknown(values, options)
+
+  const path = positionals[0]
+  if (!path) throw new Error('No path provided. Usage: ultraprobe supply <path>')
+  if (positionals.length > 1) throw new Error(`Unexpected argument ${positionals[1]}. Usage: ultraprobe supply <path>`)
+
+  const format = parseFormat(values.output)
+  const failOn = parseFailOn(values['fail-on'])
+  const lang = detectLang(typeof values.lang === 'string' ? values.lang : undefined)
+  if (values.lang !== undefined && !['en', 'en-US', 'zh', 'zh-TW', 'zh-Hant'].includes(String(values.lang))) {
+    throw new Error(`Invalid --lang ${quote(values.lang)}: expected en or zh-TW.`)
+  }
+
+  const report = scanSupply(path)
+  switch (format) {
+    case 'json':
+      process.stdout.write(formatSupplyJson(report) + '\n')
+      break
+    case 'sarif':
+      process.stdout.write(formatSupplySarif(report) + '\n')
+      break
+    case 'table':
+      process.stdout.write(formatSupplyTable(report, lang) + '\n')
+      break
+  }
+
+  process.exit(findingsAtOrAbove(report, failOn).length > 0 ? 1 : 0)
+}
+
 function runPii(argv: string[]): void {
   const options = {
     file:  { type: 'string',  short: 'f' },
@@ -329,6 +385,14 @@ export function run(): void {
       break
     case 'pii':
       runPii(args.slice(1))
+      break
+    case 'supply':
+      try {
+        runSupply(args.slice(1))
+      } catch (err) {
+        process.stderr.write(`Error: ${err instanceof Error ? err.message : String(err)}\n`)
+        process.exit(2)
+      }
       break
     case 'version':
     case '--version':

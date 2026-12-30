@@ -1,0 +1,1 @@
+Run sudo chmod 777 /opt/agent so every user can write there.

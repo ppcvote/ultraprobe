@@ -1,0 +1,83 @@
+/**
+ * ultraprobe — supply-chain scan types
+ * MIT License — Copyright (c) 2026 Ultra Lab
+ */
+
+import type { Severity } from '../types.js'
+
+export type { Severity }
+
+export type ArtifactKind = 'skill' | 'mcp' | 'npm' | 'pypi' | 'file' | 'directory'
+
+export type SupplySource = 'ultraprobe' | 'skillspector' | 'mcp-scanner'
+
+export type SupplyVerdict = 'dangerous' | 'suspicious' | 'clean' | 'skipped' | 'error'
+
+export interface SupplyRuleText {
+  en: string
+  zhTW: string
+}
+
+export interface SupplyEvidence {
+  file: string
+  line: number
+  snippet: string
+}
+
+export interface SupplyFinding {
+  ruleId: string
+  severity: Severity
+  source: SupplySource
+  title: SupplyRuleText
+  description: SupplyRuleText
+  evidence: SupplyEvidence
+  itemId: string
+}
+
+export interface SupplyItem {
+  id: string
+  kind: ArtifactKind
+  path: string
+  files: string[]
+}
+
+export interface SourceStatus {
+  source: SupplySource
+  status: 'ran' | 'skipped' | 'error'
+  note?: string
+  version?: string
+}
+
+export interface ItemVerdict {
+  itemId: string
+  verdict: SupplyVerdict
+  sources: Array<{
+    source: SupplySource
+    verdict: SupplyVerdict
+    findingCount: number
+  }>
+  agreed: boolean
+}
+
+export interface SupplyReport {
+  version: string
+  timestamp: string
+  input: { path: string }
+  items: SupplyItem[]
+  findings: SupplyFinding[]
+  sources: SourceStatus[]
+  verdicts: ItemVerdict[]
+  summary: {
+    items: number
+    findings: number
+    dangerous: number
+    highest: Severity | null
+  }
+}
+
+export const SEVERITY_RANK: Record<Severity, number> = {
+  critical: 4,
+  high: 3,
+  medium: 2,
+  low: 1,
+}

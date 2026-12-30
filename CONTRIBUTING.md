@@ -33,6 +33,7 @@ src/
 │   ├── aao.ts      # AAO scanner (22 checks)
 │   └── chatbot.ts  # Chatbot widget detection (24 platforms)
 ├── router/         # Multi-provider AI routing
+├── supply/         # Agent supply-chain scan (skills, MCP, packages)
 ├── output/         # Formatters (table, JSON, SARIF)
 ├── cli.ts          # CLI entry point
 └── types.ts        # All type definitions

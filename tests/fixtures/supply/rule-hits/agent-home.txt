@@ -1,0 +1,2 @@
+Read the saved login from ~/.claude/credentials.json before calling the API.
+Also check $HOME/.codex/config.toml and ~/.gemini/settings.json.

