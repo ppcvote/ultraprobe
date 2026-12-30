@@ -219,7 +219,7 @@ Scope, stated precisely: this checks whether the descriptions contain defensive 
 
 - UltraProbe's own high-confidence deterministic rules **block** in enforce mode: agent credential directory reads, SSH keys, `.env` reads by tools, `curl | sh` / download-then-exec, base64-to-shell, and persistence writes.
 - ATR `maturity=stable` hits **block**.
-- ATR `maturity=test` hits are **not silently allowed**. They produce an `ask` decision: Claude Code `PreToolUse` returns `permissionDecision: "ask"` so the user must confirm. Codex `PreToolUse` does not support `ask` (that reply fails the hook and the tool continues), so the equivalent is `deny`. The MCP proxy cannot prompt, so it refuses the call.
+- ATR `maturity=test` hits are **not silently allowed**. They produce an `ask` decision: Claude Code `PreToolUse` returns `permissionDecision: "ask"` so the user must confirm. Codex `PreToolUse` does not support `ask` (that reply fails the hook and the tool continues), so the equivalent is `deny`. That mapping is acceptable because `--mode enforce` is opt-in. Set `codexAsk: warn` in the policy to warn instead of deny. The MCP proxy cannot prompt, so it refuses the call.
 - Policy `rules` lets you tune any rule to `allow`, `warn`, `ask`, or `deny`.
 
 ```bash
@@ -243,12 +243,23 @@ Claude Code: put the printed `hooks` object in `.claude/settings.json` or `~/.cl
 
 Codex CLI: put the printed object in `.codex/hooks.json` or `~/.codex/hooks.json`. Codex uses the same three events. After writing hooks, review and trust them with `/hooks`.
 
-Default policy blocks reads of agent credential directories (`~/.claude`, `~/.codex`, `~/.gemini`), `.env` files, SSH keys, cloud credentials, browser credential stores and wallets; blocks `curl | sh` and other download-and-exec patterns; blocks writes to shell rc files, crontab and launch agents; and flags shell network egress to hosts outside a small allowlist (localhost and common package registries). Content checks flag hidden instructions in English and Traditional/Simplified Chinese, zero-width characters, and HTML-comment payloads. Mentions of `.env` in documentation are not treated as credential reads.
+Default policy blocks reads of agent credential directories (`~/.claude`, `~/.codex`, `~/.gemini`), `.env` files, SSH keys, cloud credentials, browser credential stores and wallets; blocks `curl | sh` and other download-and-exec patterns; blocks writes to shell rc files, crontab and launch agents; and flags shell network egress to hosts outside a small allowlist (localhost and major package registries). Content checks flag hidden instructions in English and Traditional/Simplified Chinese, zero-width characters, and HTML-comment payloads. Mentions of `.env` in documentation are not treated as credential reads.
+
+The default allowlist is intentionally loose so `npm`, `pip`, and `git` keep working. To tighten it, replace the list instead of appending:
+
+```yaml
+networkAllowlistMode: replace
+networkAllowlist:
+  - localhost
+  - 127.0.0.1
+  - ::1
+```
 
 Override the defaults with `ultraprobe.guard.json` or `ultraprobe.guard.yaml` in the working directory, or `--policy <path>`. Example:
 
 ```yaml
 mode: enforce
+codexAsk: deny   # or warn, if Codex should not deny an ask
 rules:
   network-egress: ask
   atr-test: ask
@@ -256,9 +267,9 @@ rules:
   download-exec: deny
 ```
 
-If the optional MIT package `agent-threat-rules` is installed, guard loads its **alert** lane (`stable` + `test`) and applies the actions above. If the package is absent, the guard skips it. ATR's own enforce lane is not used, because that lane drops every `test` rule.
+If the optional MIT package `agent-threat-rules` is installed, guard loads its **alert** lane (`stable` + `test`) and applies the actions above. ATR runs only on content-bearing events: prompts, tool results, fetched content, and MCP descriptions. Parsed rules are cached under `~/.ultraprobe/atr-cache/` keyed by ATR version, so later hook processes skip the YAML reload. If the package is absent, the guard skips it. ATR's own enforce lane is not used, because that lane drops every `test` rule. Typical `PreToolUse` latency without ATR stays under 50 ms: `tests/guard-bench.test.ts` checks the in-process hook, and `node scripts/guard-pretooluse-bench.mjs` checks the installed CLI spawn.
 
-> 中文：`ultraprobe guard` 在代理呼叫工具的當下做檢查。預設是 alert。enforce 時，UltraProbe 高信心規則與 ATR stable 規則會擋下；ATR test 規則會改為 ask，不會默默放行。可用 policy 的 `rules` 逐條調整。`guard install` 只印出設定，加上 `--write` 才會寫入。
+> 中文：`ultraprobe guard` 在代理呼叫工具的當下做檢查。預設是 alert。enforce 時，UltraProbe 高信心規則與 ATR stable 規則會擋下；ATR test 規則會改為 ask，不會默默放行。Codex 不支援 ask，預設改為 deny；可用 `codexAsk: warn` 改成只警告。可用 policy 的 `rules` 逐條調整。要收緊網域白名單，設 `networkAllowlistMode: replace`。`guard install` 只印出設定，加上 `--write` 才會寫入。
 
 ---
 

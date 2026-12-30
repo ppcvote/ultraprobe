@@ -26,6 +26,7 @@ USAGE
 Default mode is alert: findings are logged and surfaced, actions still run.
 Pass --mode enforce to deny UltraProbe high-confidence rules and stable ATR hits.
 ATR test-maturity hits ask for confirmation instead of being silently allowed.
+Codex maps ask to deny; set policy codexAsk: warn to warn instead.
 `
 
 export async function runGuard(argv: string[]): Promise<void> {

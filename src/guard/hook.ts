@@ -5,8 +5,9 @@
  * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
-import type { GuardAgent, GuardDecision, GuardOptions } from './types.js'
+import type { GuardAgent, GuardDecision, GuardOptions, GuardPolicy } from './types.js'
 import { evaluateGuard, eventFromHook, findingSummary } from './engine.js'
+import { loadPolicy } from './policy.js'
 
 export interface HookResult {
   stdout: string
@@ -27,7 +28,8 @@ export async function runHook(raw: string, options: GuardOptions & { agent?: Gua
   const decision = await evaluateGuard(event, options)
   const agent = detectAgent(input, options.agent)
   const eventName = String(input.hook_event_name ?? '')
-  return formatHook(agent, eventName, decision)
+  const policy = options.policy ?? loadPolicy({ cwd: event.cwd, home: options.home, path: options.policyPath, mode: options.mode })
+  return formatHook(agent, eventName, decision, policy)
 }
 
 function detectAgent(input: Record<string, unknown>, requested?: GuardAgent): 'claude' | 'codex' {
@@ -36,11 +38,17 @@ function detectAgent(input: Record<string, unknown>, requested?: GuardAgent): 'c
   return 'claude'
 }
 
-function formatHook(agent: 'claude' | 'codex', eventName: string, decision: GuardDecision): HookResult {
+function formatHook(agent: 'claude' | 'codex', eventName: string, decision: GuardDecision, policy: GuardPolicy): HookResult {
   const reason = findingSummary(decision)
   if (decision.action === 'allow') return { stdout: '', stderr: '', exitCode: 0 }
 
-  if (decision.action === 'warn') {
+  // Codex cannot return permissionDecision "ask". Enforce is opt-in, so the
+  // default maps ask to deny. Policy codexAsk: warn downgrades that mapping.
+  const action = decision.action === 'ask' && agent === 'codex' && policy.codexAsk === 'warn'
+    ? 'warn'
+    : decision.action
+
+  if (action === 'warn') {
     if (eventName === 'PreToolUse') {
       return json({
         hookSpecificOutput: {
@@ -65,7 +73,7 @@ function formatHook(agent: 'claude' | 'codex', eventName: string, decision: Guar
     })
   }
 
-  if (decision.action === 'ask') {
+  if (action === 'ask') {
     if (eventName === 'PreToolUse' && agent === 'claude') {
       return json({
         hookSpecificOutput: {
@@ -82,7 +90,7 @@ function formatHook(agent: 'claude' | 'codex', eventName: string, decision: Guar
         hookSpecificOutput: {
           hookEventName: 'PreToolUse',
           permissionDecision: 'deny',
-          permissionDecisionReason: `${reason} (Codex cannot ask; confirm by re-running with approval)`,
+          permissionDecisionReason: `${reason} (Codex cannot ask; enforce is opt-in. Set policy codexAsk: warn to warn instead of deny.)`,
         },
       })
     }

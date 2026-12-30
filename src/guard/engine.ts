@@ -10,7 +10,7 @@ import { loadPolicy } from './policy.js'
 import { inspectContent } from './inspect.js'
 import { inspectPath, inspectPathsInText } from './paths.js'
 import { inspectShell } from './shell.js'
-import { inspectWithAtr } from './atr.js'
+import { inspectWithAtr, shouldScanAtr } from './atr.js'
 import { writeAudit } from './audit.js'
 import { clip, redactSecrets } from './redact.js'
 import { decideFindings } from './decide.js'
@@ -29,9 +29,12 @@ export async function evaluateGuard(event: GuardEvent, options: GuardOptions = {
   const findings: GuardFinding[] = inspectEvent(event, policy, cwd, home).map(f => ({ ...f, source: f.source ?? 'ultraprobe' }))
 
   const atrText = [event.command, event.text, ...(event.paths ?? [])].filter(Boolean).join('\n')
+  const atrEnabled = options.atr ?? policy.atr
   const atr = options.atrInspect
     ? await options.atrInspect(atrText)
-    : await inspectWithAtr(atrText, options.atr ?? policy.atr)
+    : shouldScanAtr(event)
+      ? await inspectWithAtr(atrText, atrEnabled, home)
+      : { findings: [], status: 'skipped' as const }
   findings.push(...atr.findings)
 
   const unique = dedupe(findings)

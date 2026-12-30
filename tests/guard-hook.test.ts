@@ -110,6 +110,33 @@ describe('guard hook protocol', () => {
     }
   })
 
+  it('lets policy downgrade a Codex ask to warn', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-hook-'))
+    try {
+      const base = policy(dir, 'enforce')
+      const result = await runHook(JSON.stringify({
+        hook_event_name: 'PreToolUse',
+        turn_id: 'turn_ask_warn',
+        tool_name: 'Bash',
+        tool_input: { command: 'npm test' },
+        cwd: '/tmp/project',
+      }), {
+        ...base,
+        agent: 'codex',
+        policy: { ...base.policy, codexAsk: 'warn' },
+        atrInspect: async () => ({
+          status: 'used',
+          findings: [{ rule: 'atr:ATR-TEST-1', severity: 'high', message: 'test rule', source: 'atr', maturity: 'test' }],
+        }),
+      })
+      const body = JSON.parse(result.stdout)
+      assert.equal(body.hookSpecificOutput.permissionDecision, undefined)
+      assert.match(body.hookSpecificOutput.additionalContext, /UltraProbe guard/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('maps a Codex ask to deny because Codex does not support ask', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-hook-'))
     try {

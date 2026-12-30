@@ -186,6 +186,32 @@ describe('guard decisions, audit log, and speed', () => {
     }
   })
 
+  it('does not load ATR on PreToolUse shell events', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-guard-atr-skip-'))
+    try {
+      const decision = await evaluateGuard({
+        surface: 'shell',
+        toolName: 'Bash',
+        command: 'npm test',
+      }, { ...opts(dir), atr: true, policy: { ...defaultPolicy(HOME), auditLog: join(dir, 'guard.jsonl'), atr: true } })
+      assert.equal(decision.atr, 'skipped')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('replaces the network allowlist when asked to tighten it', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-guard-allow-'))
+    try {
+      writeFileSync(join(dir, 'ultraprobe.guard.yaml'), 'networkAllowlistMode: replace\nnetworkAllowlist:\n  - localhost\n')
+      const policy = loadPolicy({ cwd: dir, home: HOME })
+      assert.deepEqual(policy.networkAllowlist, ['localhost'])
+      assert.equal(policy.networkAllowlist.includes('github.com'), false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('enforce blocks UltraProbe high-confidence rules and asks on ATR test hits', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-guard-atr-lane-'))
     try {

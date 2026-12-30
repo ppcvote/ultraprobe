@@ -45,6 +45,13 @@ export interface GuardPolicy {
   blockedWritePaths: string[]
   /** Per-rule overrides: allow, warn, ask, or deny. Keys may be a rule id, `atr-stable`, or `atr-test`. */
   rules: Record<string, RuleAction>
+  /**
+   * Codex PreToolUse cannot return ask. Default `deny` so the hit is not silent.
+   * Set `warn` to let the call proceed with a warning.
+   */
+  codexAsk: 'deny' | 'warn'
+  /** `append` adds hosts to the default allowlist. `replace` uses only the listed hosts. */
+  networkAllowlistMode: 'append' | 'replace'
 }
 
 export interface GuardEvent {

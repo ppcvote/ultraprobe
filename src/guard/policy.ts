@@ -99,6 +99,8 @@ export function defaultPolicy(home = homedir()): GuardPolicy {
     blockedReadPaths: [...DEFAULT_BLOCKED_READ_PATHS],
     blockedWritePaths: [...DEFAULT_BLOCKED_WRITE_PATHS],
     rules: {},
+    codexAsk: 'deny',
+    networkAllowlistMode: 'append',
   }
 }
 
@@ -158,7 +160,15 @@ function mergePolicy(base: GuardPolicy, extra: Record<string, unknown>, home: st
     base.auditLog = expandHome(extra.auditLog, home)
   }
   if (typeof extra.atr === 'boolean') base.atr = extra.atr
-  appendStrings(base.networkAllowlist, extra.networkAllowlist)
+  if (extra.codexAsk === 'deny' || extra.codexAsk === 'warn') base.codexAsk = extra.codexAsk
+  if (extra.networkAllowlistMode === 'append' || extra.networkAllowlistMode === 'replace') {
+    base.networkAllowlistMode = extra.networkAllowlistMode
+  }
+  if (base.networkAllowlistMode === 'replace' && Array.isArray(extra.networkAllowlist)) {
+    base.networkAllowlist = extra.networkAllowlist.filter((item): item is string => typeof item === 'string' && item.length > 0)
+  } else {
+    appendStrings(base.networkAllowlist, extra.networkAllowlist)
+  }
   appendStrings(base.blockedReadPaths, extra.blockedReadPaths)
   appendStrings(base.blockedWritePaths, extra.blockedWritePaths)
   if (extra.rules && typeof extra.rules === 'object' && !Array.isArray(extra.rules)) {
