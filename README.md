@@ -632,7 +632,7 @@ UltraProbe's supply scan is a local gate. These projects cover neighboring check
 
 | Project | License | Role |
 |---------|---------|------|
-| [Agent Threat Rules](https://github.com/Agent-Threat-Rule/agent-threat-rules) | MIT | Optional engine for `ultraprobe supply --external`. Stable rules only. Each UltraProbe supply rule lists related ATR IDs. |
+| [Agent Threat Rules](https://github.com/Agent-Threat-Rule/agent-threat-rules) | MIT | Optional engine for `ultraprobe supply --external`. Stable rules only. Each UltraProbe supply rule lists related ATR IDs. Chinese draft rules live in `contrib/atr/` and are not submitted upstream from this repository. |
 | [NVIDIA SkillSpector](https://github.com/NVIDIA/SkillSpector) | See upstream | Optional skill scanner, started with the LLM off. |
 | [Cisco MCP Scanner](https://github.com/cisco-ai-defense/mcp-scanner) | See upstream | Optional MCP scanner in YARA static mode. |
 
