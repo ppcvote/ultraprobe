@@ -60,6 +60,8 @@ ultraprobe pii    [options]    Detect PII in text
 ultraprobe supply <path>       Scan skills, MCP servers, and packages
 ultraprobe monitor [init|run|diff|issue]
 ultraprobe report monthly|compliance
+ultraprobe score  <results.json...>  Risk score 0-100 from scan/supply JSON
+ultraprobe badge  <results.json...>  SVG badge and attestation JSON
 ultraprobe version             Print version
 ultraprobe help                Show help
 ```
@@ -104,7 +106,15 @@ ultraprobe pii -f user-data.txt
 
 # Scan a skill or package folder
 ultraprobe supply ./my-skill
+
+# Risk score and badge from saved JSON reports
+ultraprobe scan -f system-prompt.txt -o json > scan.json
+ultraprobe supply ./my-skill -o json > supply.json
+ultraprobe score scan.json supply.json
+ultraprobe badge scan.json supply.json --out-dir .
 ```
+
+`ultraprobe score` reads scan JSON and supply JSON and writes a 0–100 score, grade A–F, a point-by-point ledger, and an underwriting summary in English and Traditional Chinese. Method and limits: [docs/scoring.md](./docs/scoring.md). `ultraprobe badge` writes a self-contained SVG and an attestation file; the Verified program is a spec only: [docs/verified-badge.md](./docs/verified-badge.md).
 
 ### Exit Codes
 
@@ -115,6 +125,8 @@ ultraprobe supply ./my-skill
 | `2` | Runtime error, unknown option, or an invalid `--threshold` / `--output` value |
 
 `ultraprobe pii` uses the same codes with a different meaning: `0` when no PII is found, `1` when PII is found, `2` for a runtime error or an unknown option.
+
+`ultraprobe score` exits `0` when the risk score is at least `--threshold` (default 60), `1` when it is below, and `2` on a usage or read error. `ultraprobe badge` exits `0` after writing the files, or `2` on error.
 
 ---
 

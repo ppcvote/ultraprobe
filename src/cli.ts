@@ -25,6 +25,8 @@ import { detectLang, formatSupplyJson, formatSupplySarif, formatSupplyTable } fr
 import { askWithRouter, explainGrayFindings, routerFromEnv } from './supply/explain.js'
 import { runMonitorCli } from './monitor/cli.js'
 import { runReportCli } from './report/cli.js'
+import { runScore } from './score/cli.js'
+import { runBadge } from './badge/cli.js'
 
 const OUTPUT_FORMATS: readonly OutputFormat[] = ['table', 'json', 'sarif']
 
@@ -37,6 +39,8 @@ ${cyan('USAGE')}
   ultraprobe supply <path> [options]  Scan skills, MCP servers, and packages
   ultraprobe monitor [init|run|diff|issue]  Rescan, diff a baseline, write a workflow
   ultraprobe report monthly|compliance      Monthly or compliance mapping report
+  ultraprobe score  <results.json...>  Risk score from scan/supply JSON
+  ultraprobe badge  <results.json...>  SVG badge + attestation JSON
   ultraprobe version             Print version
   ultraprobe help                Show this help
 
@@ -76,6 +80,8 @@ ${cyan('EXAMPLES')}
   ultraprobe monitor run --out .ultraprobe/current.json
   ultraprobe report monthly --lang zh
   ultraprobe report compliance --from scan.json --format json
+  ultraprobe scan -f prompt.txt -o json > scan.json && ultraprobe score scan.json
+  ultraprobe badge scan.json --out-dir .
 
 ${cyan('EXIT CODES')}
   0   Score >= threshold (pass)
@@ -83,6 +89,8 @@ ${cyan('EXIT CODES')}
   2   Runtime error or invalid option
   pii: 0 no PII found, 1 PII found, 2 error
   supply: 0 below --fail-on, 1 at or above --fail-on, 2 error
+  score: 0 score >= threshold, 1 below, 2 error
+  badge: 0 wrote files, 2 error
 
 ${dim(`ultraprobe v${VERSION} — ultralab.tw/probe`)}
 `
@@ -419,6 +427,18 @@ export function run(): void {
       try {
         runReportCli(args.slice(1))
       } catch (err) {
+        process.stderr.write(`Error: ${err instanceof Error ? err.message : String(err)}\n`)
+        process.exit(2)
+      }
+      break
+    case 'score':
+      try { runScore(args.slice(1)) } catch (err) {
+        process.stderr.write(`Error: ${err instanceof Error ? err.message : String(err)}\n`)
+        process.exit(2)
+      }
+      break
+    case 'badge':
+      try { runBadge(args.slice(1)) } catch (err) {
         process.stderr.write(`Error: ${err instanceof Error ? err.message : String(err)}\n`)
         process.exit(2)
       }
