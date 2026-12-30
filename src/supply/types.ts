@@ -9,7 +9,7 @@ export type { Severity }
 
 export type ArtifactKind = 'skill' | 'mcp' | 'npm' | 'pypi' | 'file' | 'directory'
 
-export type SupplySource = 'ultraprobe' | 'skillspector' | 'mcp-scanner'
+export type SupplySource = 'ultraprobe' | 'skillspector' | 'mcp-scanner' | 'atr'
 
 export type SupplyVerdict = 'dangerous' | 'suspicious' | 'clean' | 'skipped' | 'error'
 
@@ -32,6 +32,8 @@ export interface SupplyFinding {
   description: SupplyRuleText
   evidence: SupplyEvidence
   itemId: string
+  /** Related Agent Threat Rules IDs, when this finding maps to that catalog. */
+  atrIds?: string[]
   /** Optional model commentary. Never used to drop a finding or lower severity. */
   explanation?: string
 }

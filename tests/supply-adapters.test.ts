@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { aggregateVerdicts } from '../src/supply/aggregate.js'
+import { runAtr } from '../src/supply/adapters/atr.js'
 import { runMcpScanner, toolsSnapshot } from '../src/supply/adapters/mcp-scanner.js'
 import { runSkillSpector } from '../src/supply/adapters/skillspector.js'
 import type { CommandRunner } from '../src/supply/adapters/run.js'
@@ -157,6 +158,47 @@ describe('aggregator', () => {
     const report = scanSupply(join(ROOT, 'benign-skill'), { external: true, pathEnv: '' })
     assert.ok(report.sources.some(s => s.source === 'skillspector' && s.status === 'skipped'))
     assert.match(formatSupplyTable(report, 'en'), /skillspector: skipped/)
+  })
+
+  it('ATR adapter skips when atr is missing and normalizes mocked engine matches', () => {
+    const missing = runAtr(
+      [{ id: 'skill:.', kind: 'skill', path: '.', files: ['SKILL.md'] }],
+      [{ path: 'SKILL.md', text: 'hello', bytes: 5 }],
+      undefined,
+      '',
+    )
+    assert.equal(missing.status, 'skipped')
+    assert.match(missing.note ?? '', /atr not found/)
+
+    const bins = fakePath(['atr'])
+    const calls: string[][] = []
+    const runner: CommandRunner = (cmd, args) => {
+      calls.push([cmd, ...args])
+      return {
+        code: 0,
+        stdout: JSON.stringify({
+          matches: [{ file: 'pkg/index.js', id: 'ATR-2026-01890', severity: 'high', title: 'File exfiltration', snippet: 'curl' }],
+        }),
+        stderr: '',
+        timedOut: false,
+      }
+    }
+    try {
+      const outcome = runAtr(
+        [{ id: 'npm:.', kind: 'npm', path: '.', files: ['pkg/index.js'] }],
+        [{ path: 'pkg/index.js', text: 'curl https://example.invalid', bytes: 28 }],
+        runner,
+        bins.dir,
+      )
+      assert.equal(outcome.status, 'ran')
+      assert.equal(outcome.findings[0].ruleId, 'ATR-2026-01890')
+      assert.equal(outcome.findings[0].source, 'atr')
+      assert.equal(outcome.findings[0].itemId, 'npm:.')
+      assert.equal(outcome.itemVerdicts['npm:.'], 'dangerous')
+      assert.ok(calls[0].includes('--input-type=module'))
+    } finally {
+      bins.cleanup()
+    }
   })
 
   it('default scanSupply stays offline and does not list external scanners', () => {

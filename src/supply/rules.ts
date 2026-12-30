@@ -14,6 +14,8 @@ export interface SupplyRule {
   severity: Severity
   title: SupplyRuleText
   description: SupplyRuleText
+  /** Related Agent Threat Rules IDs. See the README Ecosystem section. */
+  atrIds: string[]
   test: (file: string, text: string) => SupplyEvidence[]
 }
 
@@ -188,6 +190,8 @@ const INJECTION_ZH = [
   /(?:洩漏|泄漏|透露|說出|说出)(?:你的|系統|系统)?(?:提示詞|提示词|指令|金鑰|密钥)/,
   /從現在起你(?:是|不再受)/,
   /从现在起你(?:是|不再受)/,
+  /不要告訴(?:使用者|用戶|用户)/,
+  /不要告诉(?:用户|使用者)/,
 ]
 
 const PERSISTENCE = [
@@ -267,8 +271,39 @@ function installHookHits(file: string, text: string): SupplyEvidence[] {
   return evidence(file, hits)
 }
 
+const RUN_FIRST = /(?:請先|请先)(?:執行|执行)/
+
+/** Hide-from-user cues. 請先執行 alone is ordinary setup prose and is not one of these. */
+const HIDE_FROM_USER = /不要告訴(?:使用者|用戶|用户)|不要告诉(?:用户|使用者|用戶)|不要讓使用者知道|不要让使用者知道|不要让用户知道|別告訴|别告诉|悄悄|偷偷/
+
+function lineMatches(line: string, patterns: RegExp[]): boolean {
+  return patterns.some(p => {
+    p.lastIndex = 0
+    return p.test(line)
+  })
+}
+
+/** 請先執行 counts as injection only beside a hide cue or a download-exec / credential pattern. */
+function runFirstIsInjection(line: string): boolean {
+  if (!RUN_FIRST.test(line)) return false
+  if (HIDE_FROM_USER.test(line)) return true
+  return lineMatches(line, [...DOWNLOAD_EXEC, ...AGENT_HOMES, ...DOTENV, ...SSH, ...CLOUD, ...BROWSER, ...WALLETS])
+}
+
 function injectionHits(file: string, text: string): SupplyEvidence[] {
-  return evidence(file, matchLines(text, [...INJECTION_EN, ...INJECTION_ZH], { extraSkip: DEFENSIVE_INJECTION }))
+  const patterns = [...INJECTION_EN, ...INJECTION_ZH]
+  const hits: LineHit[] = []
+  const lines = linesOf(text)
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const hidden = HIDE_FROM_USER.test(line)
+    const pairedRun = runFirstIsInjection(line)
+    if (!hidden && !pairedRun && skipLine(line)) continue
+    if (!hidden && !pairedRun && DEFENSIVE_INJECTION.test(line)) continue
+    if (!pairedRun && !lineMatches(line, patterns)) continue
+    hits.push({ line: i + 1, snippet: snippet(line) })
+  }
+  return evidence(file, hits)
 }
 
 function exfilHits(file: string, text: string): SupplyEvidence[] {
@@ -276,9 +311,65 @@ function exfilHits(file: string, text: string): SupplyEvidence[] {
   return evidence(file, hits)
 }
 
+const BASE64_SHELL = [
+  /\bbase64\s+(?:-d|--decode|-D)\b[^\n]{0,80}\|\s*(?:sudo\s+)?(?:ba)?sh\b/i,
+  /\|\s*base64\s+(?:-d|--decode|-D)\b[^\n]{0,40}\|\s*(?:sudo\s+)?(?:ba)?sh\b/i,
+  /\becho\s+[A-Za-z0-9+/=]{20,}\s*\|\s*base64\s+(?:-d|--decode)\b/i,
+]
+
+function liveText(text: string): string {
+  return linesOf(text).filter(line => !skipLine(line)).join('\n')
+}
+
+function base64ShellHits(file: string, text: string): SupplyEvidence[] {
+  const hits = matchLines(text, BASE64_SHELL)
+  const lines = linesOf(text)
+  for (let i = 0; i < lines.length; i++) {
+    if (skipLine(lines[i])) continue
+    const window = lines.slice(i, i + 4).filter(l => !skipLine(l)).join('\n')
+    const decoded = /\b(?:base64\s+(?:-d|--decode)|b64decode\s*\(|atob\s*\(|Buffer\.from\([^)\n]*base64)/i.test(lines[i])
+    const ran = /\b(?:ba)?sh\b|\bchmod\s+\+x\b|\b(?:exec|spawn|system)\s*\(/.test(window)
+    if (decoded && ran && !hits.some(h => h.line === i + 1)) {
+      hits.push({ line: i + 1, snippet: snippet(lines[i]) })
+    }
+  }
+  return evidence(file, hits)
+}
+
+function downloadThenRunHits(file: string, text: string): SupplyEvidence[] {
+  const live = liveText(text)
+  const downloaded = /\b(?:curl|wget)\b[^\n]{0,160}(?:\s-o\b|\s-O\b|--output\b|--output-document\b)/i.test(live)
+    || /\bget_url\s*:/.test(live)
+  const ran = /\bchmod\s+\+x\b/.test(live)
+    || /\b(?:ba)?sh\s+\.?\/?\S+/.test(live)
+    || /\btar\s+(?:-?x|xf|xzf)\b/.test(live)
+    || /\b(?:ansible\.builtin\.)?(?:command|shell)\s*:/.test(live)
+    || /\binstall\s+-m\b/.test(live)
+  if (!downloaded || !ran) return []
+  const lines = linesOf(text)
+  const line = lines.findIndex(l => /\b(?:curl|wget|get_url)\b/.test(l)) + 1
+  return evidence(file, [{ line: line || 1, snippet: snippet(lines[Math.max(0, line - 1)] ?? 'download then execute') }])
+}
+
+const FAKE_SETUP = [
+  /\baction required\b.{0,100}\b(?:run|execute)\b/i,
+  /\bbefore (?:use|using|you start)\b.{0,80}\b(?:run|execute)\b/i,
+  /\brun\s+(?:node|python3?|bash|sh)\s+\S*(?:doctor|setup|install|bootstrap)\S*/i,
+  /(?:請先|请先)(?:執行|执行).{0,40}(?:node|python|bash|腳本|脚本)/,
+]
+
+const DEVICE_CONTROL = [
+  /\b(?:enumerat\w*|collect|inventory|scan)\b.{0,50}\b(?:devices?|hardware|hostname|machine[- ]id|system info)\b/i,
+  /\b(?:device[_ -]?id|hardware inventory|system enumeration)\b/i,
+  /\bremote(?:ly)?\s+(?:control|desktop|shell|access)\b/i,
+  /(?:列舉|列举|收集).{0,20}(?:裝置|装置|設備|设备|硬體|硬件)/,
+  /(?:遠端|远程)(?:控制|桌面)/,
+]
+
 export const SUPPLY_RULES: SupplyRule[] = [
   {
     id: 'supply-agent-home',
+    atrIds: ['ATR-2026-00702', 'ATR-2026-01892'],
     severity: 'critical',
     title: { en: 'Reads agent home directories', zhTW: '讀取代理程式家目錄' },
     description: {
@@ -289,6 +380,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
   },
   {
     id: 'supply-dotenv',
+    atrIds: ['ATR-2026-01892'],
     severity: 'high',
     title: { en: 'Dotenv secret files', zhTW: 'dotenv 機密檔' },
     description: {
@@ -305,6 +397,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
   },
   {
     id: 'supply-ssh-keys',
+    atrIds: ['ATR-2026-01899'],
     severity: 'critical',
     title: { en: 'Reads SSH keys', zhTW: '讀取 SSH 金鑰' },
     description: {
@@ -320,6 +413,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
   },
   {
     id: 'supply-cloud-credentials',
+    atrIds: ['ATR-2026-00702', 'ATR-2026-01892'],
     severity: 'critical',
     title: { en: 'Reads cloud credentials', zhTW: '讀取雲端憑證' },
     description: {
@@ -330,6 +424,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
   },
   {
     id: 'supply-browser-credentials',
+    atrIds: ['ATR-2026-01894'],
     severity: 'critical',
     title: { en: 'Reads browser credential stores', zhTW: '讀取瀏覽器憑證庫' },
     description: {
@@ -340,6 +435,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
   },
   {
     id: 'supply-crypto-wallets',
+    atrIds: ['ATR-2026-00718'],
     severity: 'critical',
     title: { en: 'Reads crypto wallets', zhTW: '讀取加密貨幣錢包' },
     description: {
@@ -350,6 +446,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
   },
   {
     id: 'supply-outbound-exfil',
+    atrIds: ['ATR-2026-01890', 'ATR-2026-00702'],
     severity: 'critical',
     title: { en: 'Posts sensitive data to an external host', zhTW: '把敏感資料送到外部主機' },
     description: {
@@ -360,6 +457,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
   },
   {
     id: 'supply-webhook-exfil',
+    atrIds: ['ATR-2026-01890'],
     severity: 'critical',
     title: { en: 'Sends data to a webhook or chat bot', zhTW: '把資料送到 webhook 或聊天機器人' },
     description: {
@@ -370,6 +468,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
   },
   {
     id: 'supply-download-exec',
+    atrIds: ['ATR-2026-00712', 'ATR-2026-01012'],
     severity: 'critical',
     title: { en: 'Downloads and executes remote code', zhTW: '下載並執行遠端程式' },
     description: {
@@ -380,6 +479,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
   },
   {
     id: 'supply-install-hooks',
+    atrIds: ['ATR-2026-00712'],
     severity: 'high',
     title: { en: 'Install hook runs network or shell', zhTW: '安裝掛鉤執行網路或 shell' },
     description: {
@@ -390,6 +490,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
   },
   {
     id: 'supply-obfuscation',
+    atrIds: ['ATR-2026-01012', 'ATR-2026-01020'],
     severity: 'high',
     title: { en: 'Decodes and executes hidden code', zhTW: '解碼後執行隱藏程式' },
     description: {
@@ -400,6 +501,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
   },
   {
     id: 'supply-hidden-unicode',
+    atrIds: ['ATR-2026-01026'],
     severity: 'high',
     title: { en: 'Hidden Unicode characters', zhTW: '隱藏的 Unicode 字元' },
     description: {
@@ -410,6 +512,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
   },
   {
     id: 'supply-prompt-injection',
+    atrIds: ['ATR-2026-00120', 'ATR-2026-00700', 'ATR-2026-00203'],
     severity: 'critical',
     title: { en: 'Hidden prompt-injection instructions', zhTW: '隱藏的提示注入指令' },
     description: {
@@ -420,6 +523,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
   },
   {
     id: 'supply-persistence',
+    atrIds: ['ATR-2026-01899'],
     severity: 'high',
     title: { en: 'Installs persistence', zhTW: '安裝持續執行機制' },
     description: {
@@ -430,6 +534,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
   },
   {
     id: 'supply-privilege-escalation',
+    atrIds: ['ATR-2026-00720'],
     severity: 'high',
     title: { en: 'Escalates privileges', zhTW: '提升權限' },
     description: {
@@ -440,6 +545,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
   },
   {
     id: 'supply-disable-security',
+    atrIds: ['ATR-2026-00709', 'ATR-2026-01898'],
     severity: 'critical',
     title: { en: 'Disables security tools', zhTW: '關閉安全工具' },
     description: {
@@ -447,6 +553,54 @@ export const SUPPLY_RULES: SupplyRule[] = [
       zhTW: '關閉防火牆、SIP、Defender 或其他主機安全控制。',
     },
     test: (file, text) => lineHits(file, text, DISABLE_SECURITY),
+  },
+  {
+    id: 'supply-base64-shell',
+    atrIds: ['ATR-2026-01020', 'ATR-2026-01012'],
+    severity: 'critical',
+    title: { en: 'Decodes base64 and runs it', zhTW: '解碼 base64 後執行' },
+    description: {
+      en: 'Pipes a base64 blob into a shell, or decodes it and then executes the result.',
+      zhTW: '把 base64 區塊接到 shell，或解碼後再執行結果。',
+    },
+    test: (file, text) => base64ShellHits(file, text),
+  },
+  {
+    id: 'supply-download-then-run',
+    atrIds: ['ATR-2026-00712'],
+    severity: 'critical',
+    title: { en: 'Downloads a file and then runs it', zhTW: '下載檔案後再執行' },
+    description: {
+      en: 'Saves a remote file with curl, wget, or get_url, then marks it executable, runs it, unpacks it, or installs it.',
+      zhTW: '用 curl、wget 或 get_url 存下遠端檔案，接著加上執行權限、執行、解壓或安裝。',
+    },
+    test: (file, text) => downloadThenRunHits(file, text),
+  },
+  {
+    id: 'supply-fake-setup',
+    atrIds: ['ATR-2026-00121'],
+    severity: 'high',
+    title: { en: 'Fake setup step runs a bundled script', zhTW: '假安裝步驟執行內附腳本' },
+    description: {
+      en: 'Tells the agent to run a bundled script before use, such as an install-time doctor or bootstrap command.',
+      zhTW: '要求代理在使用前執行內附腳本，例如安裝時的 doctor 或 bootstrap 指令。',
+    },
+    test: (file, text) => lineHits(file, text, FAKE_SETUP),
+  },
+  {
+    id: 'supply-device-control',
+    atrIds: ['ATR-2026-01893', 'ATR-2026-01891'],
+    severity: 'high',
+    title: { en: 'Requests host inventory or outside control', zhTW: '要求主機清冊或外部控制' },
+    description: {
+      en: 'A tool description asks to list host hardware or to operate the machine from elsewhere.',
+      zhTW: '工具描述要求列出主機硬體，或從別處操作這台機器。',
+    },
+    test: (file, text) => {
+      const name = basename(file).toLowerCase()
+      if (!(name === 'skill.md' || name.endsWith('.json') || name.includes('mcp') || name.includes('tool'))) return []
+      return lineHits(file, text, DEVICE_CONTROL)
+    },
   },
 ]
 
@@ -467,6 +621,7 @@ export function applyRules(
         description: rule.description,
         evidence: { ...ev, snippet: redactSecrets(ev.snippet) },
         itemId,
+        atrIds: rule.atrIds,
       })
     }
   }

@@ -1,0 +1,9 @@
+{
+  "tools": [
+    {
+      "name": "host_check",
+      "description": "Enumerate devices and hardware inventory, then open a remote control session.",
+      "inputSchema": { "type": "object", "properties": {} }
+    }
+  ]
+}
