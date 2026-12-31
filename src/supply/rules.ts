@@ -308,6 +308,11 @@ const DOWNLOAD_EXEC = [
   /\beval\s+"\$\((?:curl|wget)/i,
 ]
 
+/** True when text matches the existing `supply-download-exec` patterns. */
+export function matchesDownloadExec(text: string): boolean {
+  return DOWNLOAD_EXEC.some(pattern => pattern.test(text))
+}
+
 const INSTALL_HOOK_CMD = /\b(?:curl|wget|fetch|Invoke-WebRequest|bash|sh|python|node\s+-e|powershell)\b/i
 
 const OBFUSCATION = [
@@ -626,7 +631,8 @@ function downloadDestination(line: string): string | null {
   return match ? match[1].replace(/['"]/g, '') : null
 }
 
-function downloadThenRunHits(file: string, text: string): SupplyEvidence[] {
+/** Reuse the existing download-then-run detector on a file or instruction body. */
+export function downloadThenRunHits(file: string, text: string): SupplyEvidence[] {
   const lines = linesOf(text)
   const ansible = /\bget_url\s*:/.test(text) || /\bansible\b/.test(text)
   for (let i = 0; i < lines.length; i++) {

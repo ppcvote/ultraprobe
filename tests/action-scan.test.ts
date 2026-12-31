@@ -124,11 +124,12 @@ function assertNoSecret(text: string): void {
 }
 
 describe('action.yml opt-in scanner defaults', () => {
-  it('defaults scan-rules, scan-mcp-config, and scan-workflows to false', () => {
+  it('defaults scan-rules, scan-mcp-config, scan-workflows, and scan-dockerfiles to false', () => {
     const action = readFileSync(join(ROOT, 'action.yml'), 'utf8')
     assert.match(action, /scan-rules:[\s\S]*?default: 'false'/)
     assert.match(action, /scan-mcp-config:[\s\S]*?default: 'false'/)
     assert.match(action, /scan-workflows:[\s\S]*?default: 'false'/)
+    assert.match(action, /scan-dockerfiles:[\s\S]*?default: 'false'/)
     assert.match(action, /GITHUB_TOKEN: \$\{\{ inputs\.pr-comment == 'true' && github\.token \|\| '' \}\}/)
   })
 })
@@ -319,6 +320,71 @@ describe('scan.sh rules and MCP config', { skip: !bashAvailable() }, () => {
       assert.match(r.summary, /supply-workflow-branch/)
       assert.equal(JSON.parse(r.sarif).version, '2.1.0')
       assert.doesNotMatch(r.err, /scanner received a GitHub token/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('scans workspace Dockerfiles once, writes the summary, and fails on high findings', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-action-dockerfiles-'))
+    try {
+      writeFileSync(join(dir, 'Dockerfile'), 'FROM ubuntu:latest\nUSER node\n')
+      const r = runScanSh({
+        cwd: dir,
+        env: { INPUT_SCAN_DOCKERFILES: 'true' },
+        tokenGuard: true,
+      })
+      assert.equal(r.code, 0, r.err + r.out)
+      assert.equal(r.scanExit, '1', r.err + r.out)
+      assert.match(r.out, /Dockerfile scan/)
+      assert.match(r.out, /Dockerfiles SARIF:/)
+      assert.equal([...r.out.matchAll(/Dockerfiles SARIF:/g)].length, 1)
+      assert.match(r.summary, /Dockerfile scan/)
+      assert.match(r.summary, /supply-dockerfile-unpinned/)
+      assert.equal(JSON.parse(r.sarif).version, '2.1.0')
+      assert.doesNotMatch(r.err, /scanner received a GitHub token/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('on pull_request, scan-dockerfiles reports only instructions changed versus the PR base', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-action-dockerfiles-base-'))
+    try {
+      const git = (args: string[]) => spawnSync('git', args, { cwd: dir, encoding: 'utf8' })
+      assert.equal(git(['init']).status, 0)
+      git(['config', 'user.email', 'dockerfiles@example.invalid'])
+      git(['config', 'user.name', 'Dockerfiles Test'])
+      git(['config', 'commit.gpgsign', 'false'])
+      writeFileSync(join(dir, 'Dockerfile'), 'FROM ubuntu:22.04\nUSER node\n')
+      assert.equal(git(['add', 'Dockerfile']).status, 0)
+      assert.equal(git(['commit', '-m', 'base']).status, 0)
+      const baseSha = git(['rev-parse', 'HEAD']).stdout.trim()
+      writeFileSync(join(dir, 'Dockerfile'), 'FROM ubuntu:22.04\nFROM ubuntu:latest\nUSER node\n')
+
+      const full = runScanSh({
+        cwd: dir,
+        env: { INPUT_SCAN_DOCKERFILES: 'true' },
+      })
+      assert.equal(full.scanExit, '1', full.err + full.out)
+      assert.match(full.out, /ubuntu:22.04/)
+      assert.match(full.out, /ubuntu:latest/)
+
+      const pr = runScanSh({
+        cwd: dir,
+        env: {
+          INPUT_SCAN_DOCKERFILES: 'true',
+          GITHUB_EVENT_NAME: 'pull_request',
+          PR_BASE_SHA: baseSha,
+        },
+        tokenGuard: true,
+      })
+      assert.equal(pr.scanExit, '1', pr.err + pr.out)
+      assert.match(pr.out, /ubuntu:latest/)
+      assert.doesNotMatch(pr.out, /ubuntu:22.04/)
+      assert.match(pr.out, /Dockerfiles SARIF:/)
+      assert.equal([...pr.out.matchAll(/Dockerfiles SARIF:/g)].length, 1)
+      assert.doesNotMatch(pr.err, /scanner received a GitHub token/)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

@@ -96,6 +96,7 @@ describe('init detection', () => {
       assert.equal(plan.inputs['scan-rules'], true)
       assert.equal(plan.inputs['scan-mcp-config'], true)
       assert.equal(plan.inputs['scan-workflows'], true)
+      assert.equal(plan.inputs['scan-dockerfiles'], false)
       assert.equal(plan.inputs['pr-comment'], false)
       assert.equal(plan.actionRef, 'ppcvote/ultraprobe@v2')
     } finally {
@@ -110,6 +111,7 @@ describe('init detection', () => {
       const plan = planInit({ path: dir, lang: 'en' })
       assert.equal(plan.inputs['scan-deps'], false)
       assert.equal(plan.inputs['scan-workflows'], false)
+      assert.equal(plan.inputs['scan-dockerfiles'], false)
       assert.equal(plan.detected.manifests.includes('package.json'), true)
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -141,6 +143,33 @@ describe('init detection', () => {
     } finally {
       rmSync(withWorkflows, { recursive: true, force: true })
       rmSync(withoutWorkflows, { recursive: true, force: true })
+    }
+  })
+
+  it('sets scan-dockerfiles only when a Dockerfile or Containerfile exists', () => {
+    const withDockerfile = tempRepo()
+    const withoutDockerfile = tempRepo()
+    try {
+      writeFileSync(join(withDockerfile, 'Dockerfile'), 'FROM scratch\nUSER nobody\n')
+      const enabled = planInit({ path: withDockerfile, lang: 'en' })
+      assert.equal(enabled.inputs['scan-dockerfiles'], true)
+      assert.equal(enabled.inputs['scan-rules'], false)
+      assert.match(enabled.files[0]?.content ?? '', /scan-dockerfiles: 'true'/)
+      const dryEn = spawnTs('./run-cli.ts', ['init', withDockerfile, '--lang', 'en'])
+      assert.equal(dryEn.code, 0, dryEn.err)
+      assert.match(dryEn.out, /scan-dockerfiles is enabled/)
+      const dryZh = spawnTs('./run-cli.ts', ['init', withDockerfile, '--lang', 'zh-TW'])
+      assert.equal(dryZh.code, 0, dryZh.err)
+      assert.match(dryZh.out, /因此開啟 scan-dockerfiles/)
+
+      writeFileSync(join(withoutDockerfile, 'README.md'), 'hello\n')
+      const disabled = planInit({ path: withoutDockerfile, lang: 'en' })
+      assert.equal(disabled.inputs['scan-dockerfiles'], false)
+      assert.equal(disabled.inputs['scan-rules'], true)
+      assert.match(disabled.files[0]?.content ?? '', /scan-dockerfiles: 'false'/)
+    } finally {
+      rmSync(withDockerfile, { recursive: true, force: true })
+      rmSync(withoutDockerfile, { recursive: true, force: true })
     }
   })
 })
@@ -216,7 +245,7 @@ describe('init workflow YAML', () => {
       for (const name of parsed.inputs) {
         assert.ok(allowed.has(name), `generated input ${name} is not in action.yml`)
       }
-      assert.deepEqual(parsed.inputs, ['scan-deps', 'scan-rules', 'scan-mcp-config', 'scan-workflows', 'pr-comment', 'summary-lang'])
+      assert.deepEqual(parsed.inputs, ['scan-deps', 'scan-rules', 'scan-mcp-config', 'scan-workflows', 'scan-dockerfiles', 'pr-comment', 'summary-lang'])
       assert.equal(parsed.uses, 'ppcvote/ultraprobe@v2')
       assert.deepEqual(parsed.permissions, ['contents', 'actions', 'security-events'])
       assert.match(yaml, /summary-lang: zh-TW/)

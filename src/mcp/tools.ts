@@ -1,6 +1,6 @@
 /**
  * ultraprobe mcp — read-only scan tools.
- * Prompt defense, offline supply scan, rules scan, workflow pin scan, pre-commit scan, MCP config audit,
+ * Prompt defense, offline supply scan, rules scan, workflow pin scan, pre-commit scan, Dockerfile scan, MCP config audit,
  * published-package scan, dependency-diff scan, and risk score.
  * No --explain, no external adapters, no execution of scanned content.
  * scan_package and scan_deps use the network. audit_mcp_config downloads packages only
@@ -20,6 +20,7 @@ import { scanPublishedPackage } from '../supply/package-scan.js'
 import { scanAgentRules } from '../supply/rules-scan.js'
 import { scanWorkflows } from '../supply/workflows-scan.js'
 import { scanPrecommit } from '../supply/precommit-scan.js'
+import { scanDockerfiles } from '../supply/dockerfiles-scan.js'
 import { redactSecrets } from '../supply/rules.js'
 import { assertSafeGitRef, runGit } from '../supply/deps-git.js'
 import { scanDependencyDiff, type DepsSupplyReport } from '../supply/deps-scan.js'
@@ -144,6 +145,12 @@ function precommitSummary(report: SupplyReport): string {
   const highest = report.summary.highest ?? 'none'
   const files = report.precommit?.files ?? report.summary.items
   return `Pre-commit scan: ${files} pre-commit file(s), ${report.summary.findings} finding(s), highest ${highest}, dangerous ${report.summary.dangerous}.`
+}
+
+function dockerfilesSummary(report: SupplyReport): string {
+  const highest = report.summary.highest ?? 'none'
+  const files = report.dockerfiles?.files ?? report.summary.items
+  return `Dockerfile scan: ${files} Dockerfile(s), ${report.summary.findings} finding(s), highest ${highest}, dangerous ${report.summary.dangerous}.`
 }
 
 function auditSummary(report: McpConfigAuditReport): string {
@@ -461,6 +468,47 @@ export function scanPrecommitTool(args: unknown, ctx: McpToolContext): McpToolSu
       base: typeof rec.base === 'string' ? rec.base : undefined,
     }), rec, ctx)
     return { summary: precommitSummary(report), structured: report as unknown as Record<string, unknown> }
+  } catch (err) {
+    throw new McpToolError(err instanceof Error ? err.message : String(err))
+  }
+}
+
+export function scanDockerfilesTool(args: unknown, ctx: McpToolContext): McpToolSuccess {
+  const rec = asRecord(args) ?? {}
+  const path = rec.path === undefined ? '.' : rec.path
+  if (typeof path !== 'string') {
+    throw new McpToolError('scan_dockerfiles "path" must be a string when it is set.')
+  }
+  if (rec.base !== undefined && typeof rec.base !== 'string') {
+    throw new McpToolError('scan_dockerfiles "base" must be a string when it is set.')
+  }
+  if (typeof rec.base === 'string') {
+    try {
+      assertSafeGitRef(rec.base)
+    } catch (err) {
+      throw new McpToolError(err instanceof Error ? err.message : String(err))
+    }
+  }
+  let real: string
+  try {
+    real = resolveInsideRoot(path, ctx.rootReal, ctx.cwd)
+    assertScanLimits(real)
+  } catch (err) {
+    throw new McpToolError(err instanceof Error ? err.message : String(err))
+  }
+  if (typeof rec.base === 'string') {
+    try {
+      const st = statSync(real)
+      assertGitRootInsideAllowed(st.isDirectory() ? real : dirname(real), ctx, 'scan_dockerfiles')
+    } catch (err) {
+      throw new McpToolError(err instanceof Error ? err.message : String(err))
+    }
+  }
+  try {
+    const report = applyMcpSupplyBaseline(scanDockerfiles(real, {
+      base: typeof rec.base === 'string' ? rec.base : undefined,
+    }), rec, ctx)
+    return { summary: dockerfilesSummary(report), structured: report as unknown as Record<string, unknown> }
   } catch (err) {
     throw new McpToolError(err instanceof Error ? err.message : String(err))
   }

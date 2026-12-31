@@ -28,6 +28,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/supply')
 const RULES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/rules-scan')
 const WORKFLOWS = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/workflows-scan')
 const PRECOMMIT = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/precommit-scan')
+const DOCKERFILES_DIGEST = 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 const MCP_CONFIG = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/mcp-config')
 const SECRET = 'FIXTURE_SECRET_VALUE_DO_NOT_PRINT_9f3a'
 const RUN_CLI = fileURLToPath(new URL('./fixtures/run-cli.ts', import.meta.url))
@@ -192,7 +193,7 @@ describe('ultraprobe mcp protocol', () => {
 
         const listed = await mcp.request('tools/list')
         const names = listed.result.tools.map((t: { name: string }) => t.name)
-        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_rules', 'scan_workflows', 'scan_precommit', 'audit_mcp_config', 'scan_package', 'scan_deps'])
+        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_rules', 'scan_workflows', 'scan_precommit', 'scan_dockerfiles', 'audit_mcp_config', 'scan_package', 'scan_deps'])
         for (const tool of listed.result.tools) {
           assert.equal(tool.inputSchema.type, 'object')
           assert.equal(tool.annotations.readOnlyHint, true)
@@ -343,7 +344,7 @@ describe('ultraprobe mcp limits and risky fixtures', () => {
         await mcp.handshake()
         const listed = await mcp.request('tools/list')
         const names = listed.result.tools.map((t: { name: string }) => t.name)
-        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_rules', 'scan_workflows', 'scan_precommit', 'audit_mcp_config'])
+        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_rules', 'scan_workflows', 'scan_precommit', 'scan_dockerfiles', 'audit_mcp_config'])
         const pkg = await mcp.request('tools/call', {
           name: 'scan_package',
           arguments: { spec: 'npm:left-pad' },
@@ -441,6 +442,67 @@ describe('ultraprobe mcp scan_precommit', () => {
       assert.equal(dashed.result.isError, true)
       assert.match(dashed.result.content[0].text, /does not start with '-'/)
     }, ['--offline'])
+  })
+})
+
+describe('ultraprobe mcp scan_dockerfiles', () => {
+  it('scan_dockerfiles stays offline, inside the root, and available with --offline', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-dockerfiles-'))
+    try {
+      writeFileSync(join(dir, 'Dockerfile'), 'FROM ubuntu:latest\nUSER node\n')
+      await withServer(dir, async mcp => {
+        await mcp.handshake()
+        const listed = await mcp.request('tools/list')
+        const names = listed.result.tools.map((t: { name: string }) => t.name)
+        assert.ok(names.includes('scan_dockerfiles'))
+
+        const scanned = await mcp.request('tools/call', {
+          name: 'scan_dockerfiles',
+          arguments: { path: '.' },
+        })
+        assert.equal(scanned.result.isError, false, scanned.result.content?.[0]?.text)
+        assert.equal(scanned.result.structuredContent.summary.highest, 'high')
+        assert.ok(scanned.result.structuredContent.dockerfiles.files >= 1)
+        assert.match(scanned.result.content[0].text, /Dockerfile scan/)
+
+        const outside = await mcp.request('tools/call', {
+          name: 'scan_dockerfiles',
+          arguments: { path: '..' },
+        })
+        assert.equal(outside.result.isError, true)
+        assert.match(outside.result.content[0].text, /outside the allowed root/)
+
+        const dashed = await mcp.request('tools/call', {
+          name: 'scan_dockerfiles',
+          arguments: { path: '.', base: '-n' },
+        })
+        assert.equal(dashed.result.isError, true)
+        assert.match(dashed.result.content[0].text, /does not start with '-'/)
+      }, ['--offline'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('scan_dockerfiles never returns a fixture secret value', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-df-secret-'))
+    const secret = 'FIXTURE_SECRET_VALUE_DO_NOT_PRINT_9f3a'
+    try {
+      writeFileSync(join(dir, 'Dockerfile'), `FROM node:22@${DOCKERFILES_DIGEST}\nENV API_TOKEN=${secret}\nUSER node\n`)
+      await withServer(dir, async mcp => {
+        await mcp.handshake()
+        const reply = await mcp.request('tools/call', {
+          name: 'scan_dockerfiles',
+          arguments: { path: 'Dockerfile' },
+        })
+        assert.equal(reply.result.isError, false, reply.result.content?.[0]?.text)
+        const text = JSON.stringify(reply.result)
+        assert.equal(text.includes(secret), false, 'Dockerfile scan leaked a fixture secret')
+        assert.match(text, /API_TOKEN=\[redacted\]/)
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 

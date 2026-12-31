@@ -60,6 +60,7 @@ function jsonPlan(plan: InitPlan): unknown {
       manifests: plan.detected.manifests,
       lockfiles: plan.detected.lockfiles,
       workflows: plan.detected.workflows,
+      dockerfiles: plan.detected.dockerfiles,
       existingWorkflow: plan.detected.existingWorkflow,
     },
     inputs: plan.inputs,
@@ -89,11 +90,14 @@ function formatTable(plan: InitPlan): string {
     '',
     ...formatDetection(plan.detected, plan.lang),
   ]
-  if (!plan.inputs['scan-deps'] && plan.detected.instructionFiles.length === 0 && plan.detected.mcpConfigs.length === 0 && plan.detected.workflows.length === 0) {
+  if (!plan.inputs['scan-deps'] && plan.detected.instructionFiles.length === 0 && plan.detected.mcpConfigs.length === 0 && plan.detected.workflows.length === 0 && plan.detected.dockerfiles.length === 0) {
     lines.push(`  ${m.fallbackRules}`)
   }
   if (plan.inputs['scan-workflows']) {
     lines.push(`  ${m.enabledWorkflows}`)
+  }
+  if (plan.inputs['scan-dockerfiles']) {
+    lines.push(`  ${m.enabledDockerfiles}`)
   }
   lines.push('')
   for (const file of plan.files) {

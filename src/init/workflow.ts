@@ -17,6 +17,7 @@ export interface WorkflowInputs {
   'scan-rules': boolean
   'scan-mcp-config': boolean
   'scan-workflows': boolean
+  'scan-dockerfiles': boolean
   'pr-comment': boolean
   'summary-lang': 'en' | 'zh-TW'
 }
@@ -38,20 +39,23 @@ export function actionRef(version = VERSION): string {
  * Choose Action inputs from detection.
  * scan-deps follows lockfiles, scan-rules follows instruction files,
  * scan-mcp-config follows repo-local MCP configs, scan-workflows follows
- * .github/workflows files. pr-comment stays false.
+ * .github/workflows files, scan-dockerfiles follows Dockerfile and Containerfile
+ * paths. pr-comment stays false.
  * When none of those scans would run, scan-rules is enabled so the Action still has a valid input.
  */
 export function workflowInputs(detection: InitDetection, lang: 'en' | 'zh-TW'): WorkflowInputs {
   const scanDeps = detection.lockfiles.length > 0
   const scanMcp = detection.mcpConfigs.length > 0
   const scanWorkflows = detection.workflows.length > 0
+  const scanDockerfiles = detection.dockerfiles.length > 0
   let scanRules = detection.instructionFiles.length > 0
-  if (!scanDeps && !scanRules && !scanMcp && !scanWorkflows) scanRules = true
+  if (!scanDeps && !scanRules && !scanMcp && !scanWorkflows && !scanDockerfiles) scanRules = true
   return {
     'scan-deps': scanDeps,
     'scan-rules': scanRules,
     'scan-mcp-config': scanMcp,
     'scan-workflows': scanWorkflows,
+    'scan-dockerfiles': scanDockerfiles,
     'pr-comment': false,
     'summary-lang': lang,
   }
@@ -90,6 +94,7 @@ export function renderInitWorkflow(detection: InitDetection, lang: 'en' | 'zh-TW
     `          scan-rules: ${yamlBool(inputs['scan-rules'])}`,
     `          scan-mcp-config: ${yamlBool(inputs['scan-mcp-config'])}`,
     `          scan-workflows: ${yamlBool(inputs['scan-workflows'])}`,
+    `          scan-dockerfiles: ${yamlBool(inputs['scan-dockerfiles'])}`,
     `          pr-comment: ${yamlBool(inputs['pr-comment'])}`,
     `          summary-lang: ${inputs['summary-lang']}`,
     '',

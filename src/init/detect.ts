@@ -11,6 +11,7 @@ import { isCappedLockfilePath } from '../supply/deps-lockfiles.js'
 import { listWorkingManifests } from '../supply/deps-git.js'
 import { discoverProjectMcpConfigFiles } from '../supply/mcp-config-paths.js'
 import { discoverAgentRules } from '../supply/rules-discover.js'
+import { discoverDockerfiles } from '../supply/dockerfiles-discover.js'
 
 export interface InitDetection {
   root: string
@@ -19,6 +20,7 @@ export interface InitDetection {
   manifests: string[]
   lockfiles: string[]
   workflows: string[]
+  dockerfiles: string[]
   existingWorkflow: boolean
 }
 
@@ -72,6 +74,7 @@ export function detectInitRepo(root: string): InitDetection {
   const manifests = listWorkingManifests(abs)
   const lockfiles = manifests.filter(path => isCappedLockfilePath(path))
   const workflows = listWorkflows(abs)
+  const dockerfiles = discoverDockerfiles(abs).files.map(file => file.path.replace(/\\/g, '/')).sort()
   return {
     root: abs,
     instructionFiles,
@@ -79,6 +82,7 @@ export function detectInitRepo(root: string): InitDetection {
     manifests,
     lockfiles,
     workflows,
+    dockerfiles,
     existingWorkflow: existsSync(join(abs, '.github', 'workflows', 'ultraprobe.yml')),
   }
 }
