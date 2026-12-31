@@ -150,6 +150,7 @@ ultraprobe scan --url https://example.com
 ultraprobe scan   [options]    Scan prompt + URL
 ultraprobe pii    [options]    Detect PII in text
 ultraprobe supply <path|npm:name|pypi:name>  Scan skills, MCP servers, packages, or a published package
+ultraprobe supply --mcp-config [path]  Audit MCP servers listed in client configs
 ultraprobe monitor [init|run|diff|issue]
 ultraprobe report monthly|compliance
 ultraprobe outage <domain-or-url>  Public site, DNS and routing checks
@@ -232,6 +233,8 @@ ultraprobe badge scan.json supply.json --out-dir .
 ## Supply-chain scan
 
 `ultraprobe supply <path>` reads a skill folder (`SKILL.md` and its scripts), MCP server code or config, or an npm / PyPI package folder. It does not install, import, or execute anything it finds. A path scan is offline and deterministic. `ultraprobe supply npm:<name>[@version]` and `ultraprobe supply pypi:<name>[==version]` download the published archive from the official registry, verify its integrity hash, and scan the extracted files. See [docs/supply-output.md](./docs/supply-output.md).
+
+`ultraprobe supply --mcp-config [path]` audits MCP servers listed in Claude Desktop, Claude Code, Cursor, and VS Code config files, without executing those servers. See [docs/mcp-config-audit.md](./docs/mcp-config-audit.md).
 
 ```bash
 ultraprobe supply ./my-skill

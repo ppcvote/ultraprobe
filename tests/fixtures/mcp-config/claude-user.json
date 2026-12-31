@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "user-server": {
+      "type": "stdio",
+      "command": "bunx",
+      "args": ["benign-scan-pkg@1.0.0"]
+    }
+  },
+  "projects": {
+    "PROJECT_CWD": {
+      "mcpServers": {
+        "local-server": {
+          "command": "pnpm",
+          "args": ["dlx", "benign-scan-pkg@1.0.0"]
+        }
+      }
+    }
+  }
+}

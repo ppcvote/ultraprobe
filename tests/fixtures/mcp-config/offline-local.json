@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "local-skill": {
+      "command": "node",
+      "args": ["SERVER_PATH"]
+    },
+    "needs-network": {
+      "command": "npx",
+      "args": ["-y", "benign-scan-pkg@1.0.0"]
+    }
+  }
+}
