@@ -102,6 +102,15 @@ jobs:
             }
           '
 
+      - name: Job summary was written
+        run: |
+          set -euo pipefail
+          summary="${RUNNER_TEMP}/ultraprobe-action-summary.md"
+          test -s "$summary"
+          grep -F 'UltraProbe' "$summary"
+          grep -E 'Score|分數' "$summary"
+          grep -F '<!-- ultraprobe-action-summary -->' "$summary"
+
       - name: Below-threshold scan fails the action
         id: gate
         continue-on-error: true

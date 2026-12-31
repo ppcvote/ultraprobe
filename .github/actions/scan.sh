@@ -9,6 +9,8 @@ url="${INPUT_URL:-}"
 threshold="${INPUT_THRESHOLD:-60}"
 sarif_file="${INPUT_SARIF_FILE:-ultraprobe.sarif}"
 scan_deps="${INPUT_SCAN_DEPS:-false}"
+summary_lang="${INPUT_SUMMARY_LANG:-en}"
+pr_comment="${INPUT_PR_COMMENT:-false}"
 cli=(node "${ACTION_PATH}/bin/ultraprobe.mjs")
 
 write_outputs() {
@@ -28,20 +30,39 @@ worse() {
   fi
 }
 
+if [[ "$summary_lang" != "en" && "$summary_lang" != "zh-TW" ]]; then
+  echo "UltraProbe Action: summary-lang must be en or zh-TW; using en." >&2
+  summary_lang="en"
+fi
+
+workdir="$(mktemp -d)"
+trap 'rm -rf "$workdir"' EXIT
+prompt_json="${workdir}/prompt.json"
+deps_json="${workdir}/deps.json"
+payload_json="${workdir}/payload.json"
+summary_md="${workdir}/summary.md"
+
+prompt_ran=0
+prompt_error=0
+deps_ran=0
+deps_error=0
+deps_skipped=""
+
 run_prompt_scan=0
 if [[ -n "$file" || -n "$prompt" || -n "$url" ]]; then
   run_prompt_scan=1
 fi
 
+exit_code=0
+missing_input=0
 if [[ "$run_prompt_scan" -eq 0 && "$scan_deps" != "true" ]]; then
   echo "UltraProbe Action: provide file, prompt, or url." >&2
-  write_outputs 2
-  exit 0
+  missing_input=1
+  exit_code=2
 fi
 
-exit_code=0
-
-if [[ "$run_prompt_scan" -eq 1 ]]; then
+if [[ "$missing_input" -eq 0 && "$run_prompt_scan" -eq 1 ]]; then
+  prompt_ran=1
   args=(scan -t "$threshold")
   if [[ -n "$file" ]]; then
     args+=(-f "$file")
@@ -58,20 +79,26 @@ if [[ "$run_prompt_scan" -eq 1 ]]; then
   table_status=$?
   "${cli[@]}" "${args[@]}" -o sarif > "$sarif_file"
   sarif_status=$?
+  "${cli[@]}" "${args[@]}" -o json > "$prompt_json"
+  json_status=$?
   set -e
 
   scan_exit=2
-  if [[ "$table_status" -eq 0 && "$sarif_status" -eq 0 ]]; then
+  if [[ "$table_status" -eq 0 && "$sarif_status" -eq 0 && "$json_status" -eq 0 ]]; then
     scan_exit=0
-  elif [[ "$table_status" -eq 1 && "$sarif_status" -eq 1 ]]; then
+  elif [[ "$table_status" -eq 1 && "$sarif_status" -eq 1 && "$json_status" -eq 1 ]]; then
     scan_exit=1
+  fi
+  if [[ "$scan_exit" -eq 2 ]]; then
+    prompt_error=1
   fi
   exit_code=$(worse "$exit_code" "$scan_exit")
 fi
 
-if [[ "$scan_deps" == "true" ]]; then
+if [[ "$missing_input" -eq 0 && "$scan_deps" == "true" ]]; then
   if [[ "${GITHUB_EVENT_NAME:-}" != "pull_request" ]]; then
     echo "UltraProbe Action: scan-deps runs on pull_request only; skipped."
+    deps_skipped="scan-deps runs on pull_request only"
   else
     base_sha="${PR_BASE_SHA:-}"
     base_ref="${GITHUB_BASE_REF:-}"
@@ -103,20 +130,28 @@ if [[ "$scan_deps" == "true" ]]; then
     fi
     if [[ -z "$compare_ref" ]]; then
       echo "UltraProbe Action: scan-deps needs the pull request base SHA or GITHUB_BASE_REF." >&2
+      deps_error=1
+      deps_ran=1
       exit_code=$(worse "$exit_code" 2)
     else
+      deps_ran=1
       deps_sarif="${sarif_file%.sarif}-deps.sarif"
       set +e
       "${cli[@]}" supply --deps --base "$compare_ref" --lang en -o table
       deps_table=$?
       "${cli[@]}" supply --deps --base "$compare_ref" --lang en -o sarif > "$deps_sarif"
       deps_sarif_status=$?
+      "${cli[@]}" supply --deps --base "$compare_ref" --lang en -o json > "$deps_json"
+      deps_json_status=$?
       set -e
       deps_exit=2
-      if [[ "$deps_table" -eq 0 && "$deps_sarif_status" -eq 0 ]]; then
+      if [[ "$deps_table" -eq 0 && "$deps_sarif_status" -eq 0 && "$deps_json_status" -eq 0 ]]; then
         deps_exit=0
-      elif [[ "$deps_table" -eq 1 || "$deps_sarif_status" -eq 1 ]]; then
+      elif [[ "$deps_table" -eq 1 || "$deps_sarif_status" -eq 1 || "$deps_json_status" -eq 1 ]]; then
         deps_exit=1
+      fi
+      if [[ "$deps_exit" -eq 2 ]]; then
+        deps_error=1
       fi
       echo "Dependency SARIF: ${deps_sarif}"
       if [[ "$run_prompt_scan" -eq 0 ]]; then
@@ -125,6 +160,53 @@ if [[ "$scan_deps" == "true" ]]; then
       exit_code=$(worse "$exit_code" "$deps_exit")
     fi
   fi
+fi
+
+# Assemble the renderer payload from files. Scan JSON never enters the shell as code.
+PAYLOAD_JSON="$payload_json" \
+PROMPT_JSON="$prompt_json" \
+DEPS_JSON="$deps_json" \
+INPUT_THRESHOLD="$threshold" \
+SCAN_EXIT="$exit_code" \
+PROMPT_RAN="$prompt_ran" \
+PROMPT_ERROR="$prompt_error" \
+DEPS_RAN="$deps_ran" \
+DEPS_ERROR="$deps_error" \
+DEPS_SKIPPED="$deps_skipped" \
+node --input-type=module -e '
+  import { existsSync, readFileSync, writeFileSync } from "node:fs"
+  const readJson = (path) => {
+    if (!path || !existsSync(path)) return null
+    try { return JSON.parse(readFileSync(path, "utf8")) } catch { return null }
+  }
+  const payload = {
+    threshold: Number(process.env.INPUT_THRESHOLD || 60),
+    exitCode: Number(process.env.SCAN_EXIT || 0),
+    promptRan: process.env.PROMPT_RAN === "1",
+    promptError: process.env.PROMPT_ERROR === "1",
+    prompt: readJson(process.env.PROMPT_JSON),
+    depsRan: process.env.DEPS_RAN === "1",
+    depsError: process.env.DEPS_ERROR === "1",
+    depsSkipped: process.env.DEPS_SKIPPED || null,
+    deps: readJson(process.env.DEPS_JSON),
+  }
+  writeFileSync(process.env.PAYLOAD_JSON, JSON.stringify(payload))
+'
+
+"${cli[@]}" report action --from "$payload_json" --lang "$summary_lang" --format markdown --out "$summary_md"
+
+if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+  cat "$summary_md" >> "$GITHUB_STEP_SUMMARY"
+fi
+if [[ -n "${RUNNER_TEMP:-}" ]]; then
+  cp "$summary_md" "${RUNNER_TEMP}/ultraprobe-action-summary.md"
+fi
+
+if [[ "$pr_comment" == "true" ]]; then
+  # Comment failures must not change the scan exit code.
+  set +e
+  INPUT_PR_COMMENT="$pr_comment" "${cli[@]}" report action-comment --body "$summary_md"
+  set -e
 fi
 
 write_outputs "$exit_code"

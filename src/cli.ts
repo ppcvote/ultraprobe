@@ -32,7 +32,7 @@ import { formatMcpConfigJson, formatMcpConfigSarif, formatMcpConfigTable } from 
 import { McpConfigParseError } from './supply/mcp-config-parse.js'
 import { askWithRouter, explainGrayFindings, routerFromEnv } from './supply/explain.js'
 import { runMonitorCli } from './monitor/cli.js'
-import { runReportCli } from './report/cli.js'
+import { runActionCommentCli, runReportCli } from './report/cli.js'
 import { runOutage } from './outage/cli.js'
 import { runScore } from './score/cli.js'
 import { runBadge } from './badge/cli.js'
@@ -53,7 +53,7 @@ ${cyan('USAGE')}
   ultraprobe supply --deps [--base <git-ref>] [path]     Scan packages a change adds or bumps
   ultraprobe supply --rules [path]               Scan agent instruction files before they are obeyed
   ultraprobe monitor [init|run|diff|issue]  Rescan, diff a baseline, write a workflow
-  ultraprobe report monthly|compliance      Monthly or compliance mapping report
+  ultraprobe report monthly|compliance|action  Monthly, compliance, or Action Markdown summary
   ultraprobe outage <domain-or-url> [--json] [--out file]  Public site, DNS and routing checks
   ultraprobe score  <results.json...>  Risk score from scan/supply JSON
   ultraprobe badge  <results.json...>  SVG badge + attestation JSON
@@ -571,6 +571,10 @@ export function run(): void {
       handleAsync(runOutage(args.slice(1)))
       break
     case 'report':
+      if (args[1] === 'action-comment') {
+        handleAsync(runActionCommentCli(args.slice(2)))
+        break
+      }
       try {
         runReportCli(args.slice(1))
       } catch (err) {

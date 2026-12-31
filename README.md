@@ -691,6 +691,8 @@ jobs:
 | `threshold` | `60` | Minimum score to pass. The action fails below this value |
 | `sarif-file` | `ultraprobe.sarif` | Where the SARIF report is written |
 | `upload-sarif` | `true` | Upload SARIF to GitHub code scanning. Needs `security-events: write` |
+| `summary-lang` | `en` | Job summary language: `en` or `zh-TW` |
+| `pr-comment` | `false` | On `pull_request`, create or update one sticky summary comment. Needs `pull-requests: write` |
 
 Give at least one of `file`, `prompt`, or `url`, or set `scan-deps: 'true'` on a pull request. The action prints the table report in the job log. Set `upload-sarif: 'false'` when code scanning is unavailable, for example on a private repository without GitHub Code Security. The prompt scan stays offline unless you pass `url`. `scan-deps` talks to the official npm and PyPI registries.
 

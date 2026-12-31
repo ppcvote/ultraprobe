@@ -11,6 +11,8 @@ import { buildComplianceReport, detectReportLang, formatComplianceJson, formatCo
 import { buildMonthlyReport, formatMonthlyHtml, formatMonthlyJson, formatMonthlyMarkdown } from './monthly.js'
 import { buildOwnerReport } from './owner.js'
 import { formatOwnerHtml, formatOwnerMarkdown, loadLogo } from './owner-format.js'
+import { detectActionSummaryLang, formatActionSummaryMarkdown, parseActionSummaryInput } from './action-summary.js'
+import { upsertActionComment } from './action-comment.js'
 
 type OptionValue = string | boolean | undefined
 
@@ -95,9 +97,52 @@ function runCompliance(argv: string[]): void {
   writeOut(format === 'json' ? formatComplianceJson(report) : formatComplianceMarkdown(report), typeof values.out === 'string' ? values.out : undefined)
 }
 
+function runActionSummary(argv: string[]): void {
+  const options = {
+    from: { type: 'string' },
+    lang: { type: 'string' },
+    format: { type: 'string', default: 'markdown' },
+    out: { type: 'string' },
+  } as const
+  const { values } = parseArgs({ args: argv, options, strict: false })
+  rejectUnknown(values, options)
+  if (typeof values.from !== 'string' || !values.from) {
+    throw new Error('Usage: ultraprobe report action --from <payload.json> [--lang en|zh-TW] [--format markdown] [--out file]')
+  }
+  const format = String(values.format ?? 'markdown')
+  if (!['md', 'markdown'].includes(format)) {
+    throw new Error(`Invalid --format "${format}": expected markdown.`)
+  }
+  if (values.lang !== undefined && !['en', 'en-US', 'zh', 'zh-TW', 'zh-Hant'].includes(String(values.lang))) {
+    throw new Error(`Invalid --lang "${String(values.lang)}": expected en or zh-TW.`)
+  }
+  const lang = detectActionSummaryLang(typeof values.lang === 'string' ? values.lang : 'en')
+  const raw = JSON.parse(readFileSync(values.from, 'utf-8').replace(/^\uFEFF/, '')) as unknown
+  writeOut(formatActionSummaryMarkdown(parseActionSummaryInput(raw), lang), typeof values.out === 'string' ? values.out : undefined)
+}
+
+export async function runActionCommentCli(argv: string[]): Promise<void> {
+  const options = {
+    body: { type: 'string' },
+  } as const
+  const { values } = parseArgs({ args: argv, options, strict: false })
+  rejectUnknown(values, options)
+  if (typeof values.body !== 'string' || !values.body) {
+    throw new Error('Usage: ultraprobe report action-comment --body <summary.md>')
+  }
+  const body = readFileSync(values.body, 'utf-8')
+  const result = await upsertActionComment({ body })
+  if (result.action === 'skipped' && result.reason && result.reason !== 'pr-comment is off') {
+    process.stderr.write(`UltraProbe Action: ${result.reason}.\n`)
+  } else if (result.action !== 'skipped') {
+    process.stdout.write(`UltraProbe Action: sticky comment ${result.action}.\n`)
+  }
+}
+
 export function runReportCli(argv: string[]): void {
   const sub = argv[0]
   if (sub === 'monthly') return runMonthly(argv.slice(1))
   if (sub === 'compliance') return runCompliance(argv.slice(1))
-  throw new Error('Usage: ultraprobe report monthly|compliance [options]')
+  if (sub === 'action') return runActionSummary(argv.slice(1))
+  throw new Error('Usage: ultraprobe report monthly|compliance|action [options]')
 }

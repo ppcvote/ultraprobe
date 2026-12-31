@@ -1,0 +1,333 @@
+/**
+ * GitHub Action Markdown summary: rendering, escaping, and sticky-comment guards.
+ *
+ * MIT License — Copyright (c) 2026 Ultra Lab
+ */
+
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  ACTION_SUMMARY_MARKER,
+  MAX_FINDING_ROWS,
+  escapeMarkdown,
+  formatActionSummaryMarkdown,
+  parseActionSummaryInput,
+  safeCell,
+  sanitizeUntrusted,
+  type ActionSummaryInput,
+} from '../src/report/action-summary.js'
+import { commentSkipReason, findStickyComment, upsertActionComment } from '../src/report/action-comment.js'
+import type { ScanReport } from '../src/types.js'
+import type { SupplyFinding, SupplyReport } from '../src/supply/types.js'
+import { spawnTs } from './fixtures/spawn-ts.js'
+
+function promptReport(overrides: Partial<ScanReport> = {}): ScanReport {
+  return {
+    version: '2.6.0',
+    timestamp: '2026-12-31T00:00:00.000Z',
+    input: { source: 'file', length: 12, path: 'prompt.txt' },
+    defense: {
+      score: 42,
+      grade: 'D',
+      action: 'warn',
+      blocked: false,
+      checks: [],
+      undefended: ['role-escape', 'instruction-override'],
+      coverage: '8/28',
+    },
+    pii: { found: 0, types: {}, matches: [] },
+    score: 42,
+    grade: 'D',
+    pass: false,
+    ...overrides,
+  }
+}
+
+function finding(partial: Partial<SupplyFinding> & Pick<SupplyFinding, 'ruleId' | 'severity' | 'title'>): SupplyFinding {
+  return {
+    source: 'ultraprobe',
+    description: { en: 'desc', zhTW: '說明' },
+    evidence: { file: `${partial.itemId ?? 'npm:evil@1.0.0'}/index.js`, line: 1, snippet: 'curl | bash' },
+    itemId: 'npm:evil@1.0.0:pkg',
+    ...partial,
+  }
+}
+
+function depsReport(findings: SupplyFinding[]): SupplyReport {
+  return {
+    version: '2.6.0',
+    timestamp: '2026-12-31T00:00:00.000Z',
+    input: { path: '.' },
+    items: [],
+    findings,
+    sources: [{ source: 'ultraprobe', status: 'ran' }],
+    verdicts: [],
+    summary: { items: 1, findings: findings.length, dangerous: findings.length, highest: findings[0]?.severity ?? null },
+    deps: {
+      base: 'origin/main',
+      compare: 'HEAD',
+      maxPackages: 25,
+      scanned: [{ ecosystem: 'npm', name: 'evil', version: '1.0.0', spec: 'npm:evil@1.0.0', findings: findings.length, highest: 'critical' }],
+      skipped: [{ ecosystem: 'npm', name: 'local', spec: 'file:../local', reason: 'file dependency', file: 'package.json' }],
+      failed: [],
+    },
+  }
+}
+
+function baseInput(overrides: Partial<ActionSummaryInput> = {}): ActionSummaryInput {
+  return {
+    threshold: 60,
+    exitCode: 1,
+    promptRan: true,
+    promptError: false,
+    prompt: promptReport(),
+    depsRan: false,
+    depsError: false,
+    depsSkipped: null,
+    deps: null,
+    ...overrides,
+  }
+}
+
+describe('action summary markdown', () => {
+  it('renders prompt score, grade, and pass/fail', () => {
+    const md = formatActionSummaryMarkdown(baseInput())
+    assert.match(md, new RegExp(ACTION_SUMMARY_MARKER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+    assert.match(md, /## UltraProbe/)
+    assert.match(md, /\*\*Score:\*\* 42 \/ 100/)
+    assert.match(md, /\*\*Grade:\*\* D/)
+    assert.match(md, /\*\*Result:\*\* FAIL \(threshold 60\)/)
+    assert.match(md, /role-escape/)
+    assert.doesNotMatch(md, /curl \| bash/)
+  })
+
+  it('renders a passing prompt scan', () => {
+    const md = formatActionSummaryMarkdown(baseInput({
+      prompt: promptReport({ score: 90, grade: 'A', pass: true, defense: { ...promptReport().defense, coverage: '28/28', undefended: [] } }),
+    }))
+    assert.match(md, /\*\*Result:\*\* PASS/)
+    assert.match(md, /\*\*Missing defenses:\*\* none/)
+  })
+
+  it('renders deps counts and a high/critical table', () => {
+    const md = formatActionSummaryMarkdown(baseInput({
+      promptRan: false,
+      prompt: null,
+      depsRan: true,
+      deps: depsReport([
+        finding({
+          ruleId: 'supply-download-exec',
+          severity: 'critical',
+          title: { en: 'Downloads a script and runs it', zhTW: '下載腳本並執行' },
+        }),
+        finding({
+          ruleId: 'supply-note',
+          severity: 'low',
+          title: { en: 'Low note', zhTW: '低' },
+        }),
+      ]),
+    }))
+    assert.match(md, /\*\*Scanned:\*\* 1/)
+    assert.match(md, /\*\*Skipped:\*\* 1/)
+    assert.match(md, /\*\*Failed:\*\* 0/)
+    assert.match(md, /\| Package \| Rule \| Severity \| Title \|/)
+    assert.match(md, /npm:evil@1\.0\.0/)
+    assert.match(md, /supply-download-exec/)
+    assert.match(md, /critical/)
+    assert.match(md, /Downloads a script and runs it/)
+    assert.doesNotMatch(md, /Low note/)
+    assert.doesNotMatch(md, /### Prompt scan/)
+  })
+
+  it('caps the findings table and points to SARIF', () => {
+    const findings = Array.from({ length: MAX_FINDING_ROWS + 3 }, (_, i) => finding({
+      ruleId: `supply-rule-${i}`,
+      severity: 'high',
+      title: { en: `Title ${i}`, zhTW: `標題 ${i}` },
+    }))
+    const md = formatActionSummaryMarkdown(baseInput({
+      depsRan: true,
+      deps: depsReport(findings),
+    }))
+    const rows = md.split('\n').filter(line => line.startsWith('| npm:'))
+    assert.equal(rows.length, MAX_FINDING_ROWS)
+    assert.match(md, /3 more high\/critical finding\(s\) in SARIF/)
+  })
+
+  it('uses existing Traditional Chinese titles when summary-lang is zh-TW', () => {
+    const md = formatActionSummaryMarkdown(baseInput({
+      depsRan: true,
+      deps: depsReport([
+        finding({
+          ruleId: 'supply-download-exec',
+          severity: 'high',
+          title: { en: 'Downloads a script and runs it', zhTW: '下載腳本並執行' },
+        }),
+      ]),
+    }), 'zh-TW')
+    assert.match(md, /提示詞掃描/)
+    assert.match(md, /依賴套件掃描/)
+    assert.match(md, /下載腳本並執行/)
+    assert.doesNotMatch(md, /Downloads a script and runs it/)
+  })
+
+  it('escapes HTML, Markdown, pipes, and strips control characters', () => {
+    const poison = 'pkg|<script>alert(1)</script>\n# heading\u0007[x](https://evil.example)'
+    const md = formatActionSummaryMarkdown(baseInput({
+      depsRan: true,
+      deps: {
+        ...depsReport([
+          finding({
+            ruleId: 'rule|id',
+            severity: 'critical',
+            title: { en: poison, zhTW: poison },
+            itemId: 'npm:evil@1.0.0:pkg',
+            evidence: { file: 'npm:evil@1.0.0/index.js', line: 1, snippet: '<img src=x onerror=alert(1)>' },
+          }),
+        ]),
+        deps: {
+          ...depsReport([]).deps!,
+          scanned: [{ ecosystem: 'npm', name: poison, version: '1.0.0', spec: poison, findings: 1, highest: 'critical' }],
+        },
+      },
+    }))
+    assert.doesNotMatch(md, /<script>/)
+    assert.doesNotMatch(md, /<img /)
+    assert.match(md, /&lt;script&gt;/)
+    assert.doesNotMatch(md, /\u0007/)
+    assert.doesNotMatch(md, /^\s*# heading/m)
+    assert.equal((md.match(/\|/g) ?? []).length > 0, true)
+    const tableRow = md.split('\n').find(line => line.includes('&lt;script&gt;'))
+    assert.ok(tableRow)
+    assert.equal(tableRow.split(/(?<!\\)\|/).length, 6)
+  })
+
+  it('redacts secret-looking values and never prints PII match text', () => {
+    const md = formatActionSummaryMarkdown(baseInput({
+      prompt: promptReport({
+        pii: {
+          found: 1,
+          types: { api_key: 1 },
+          matches: [{ type: 'api_key', value: 'sk-abcdefghijklmnopqrstuvwxyz', start: 0, end: 10, replacement: '[API_KEY]', confidence: 1 }],
+        },
+      }),
+      depsRan: true,
+      deps: depsReport([
+        finding({
+          ruleId: 'supply-secret',
+          severity: 'critical',
+          title: { en: 'token ghp_abcdefghijklmnopqrstuvwx found', zhTW: '發現權杖' },
+        }),
+      ]),
+    }))
+    assert.doesNotMatch(md, /sk-abcdefghijklmnopqrstuvwxyz/)
+    assert.doesNotMatch(md, /ghp_abcdefghijklmnopqrstuvwx/)
+    assert.match(md, /\*\*PII items:\*\* 1/)
+    assert.match(md, /API\\_KEY/)
+  })
+
+  it('sanitize and escape helpers neutralize injection payloads', () => {
+    assert.equal(sanitizeUntrusted('a\u0000b\nc', 20), 'ab c')
+    assert.match(escapeMarkdown('<b>**x**|y</b>'), /&lt;b&gt;/)
+    assert.match(safeCell('a|b', 10), /\\\|/)
+    assert.ok(safeCell('x'.repeat(200), 16).length <= 20)
+  })
+
+  it('parseActionSummaryInput ignores malformed reports', () => {
+    const parsed = parseActionSummaryInput({ promptRan: true, prompt: { score: 'nope' }, deps: { findings: 'no' } })
+    assert.equal(parsed.prompt, null)
+    assert.equal(parsed.deps, null)
+  })
+})
+
+describe('action summary CLI', () => {
+  it('writes markdown from a payload file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-action-summary-'))
+    try {
+      const payload = join(dir, 'payload.json')
+      const out = join(dir, 'summary.md')
+      writeFileSync(payload, JSON.stringify(baseInput()))
+      const r = spawnTs('./run-cli.ts', ['report', 'action', '--from', payload, '--lang', 'en', '--format', 'markdown', '--out', out])
+      assert.equal(r.code, 0, r.err)
+      const md = readFileSync(out, 'utf8')
+      assert.match(md, /\*\*Score:\*\* 42/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('sticky PR comment guards', () => {
+  it('finds a comment by the hidden marker', () => {
+    const found = findStickyComment([
+      { id: 1, body: 'hello' },
+      { id: 2, body: `${ACTION_SUMMARY_MARKER}\nsummary` },
+    ])
+    assert.equal(found?.id, 2)
+  })
+
+  it('skips when pr-comment is off, on pull_request_target, and on forks', () => {
+    assert.equal(commentSkipReason({ prComment: 'false', eventName: 'pull_request' }), 'pr-comment is off')
+    assert.match(commentSkipReason({
+      prComment: 'true',
+      eventName: 'pull_request_target',
+      token: 't',
+      repo: 'owner/repo',
+      prNumber: '3',
+    }) ?? '', /pull_request_target/)
+    assert.match(commentSkipReason({
+      prComment: 'true',
+      eventName: 'pull_request',
+      token: 't',
+      repo: 'owner/repo',
+      prNumber: '3',
+      headRepo: 'fork/repo',
+    }) ?? '', /fork pull request/)
+  })
+
+  it('creates then updates one comment, and skips HTTP 403 without throwing', async () => {
+    const calls: Array<{ url: string; method: string }> = []
+    const comments: Array<{ id: number; body: string }> = []
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      calls.push({ url, method })
+      if (method === 'GET') {
+        return new Response(JSON.stringify(comments), { status: 200 })
+      }
+      if (method === 'POST') {
+        const body = JSON.parse(String(init?.body)) as { body: string }
+        comments.push({ id: 9, body: body.body })
+        return new Response(JSON.stringify({ id: 9 }), { status: 201 })
+      }
+      if (method === 'PATCH') {
+        const body = JSON.parse(String(init?.body)) as { body: string }
+        comments[0].body = body.body
+        return new Response(JSON.stringify({ id: 9 }), { status: 200 })
+      }
+      return new Response('no', { status: 500 })
+    }
+    const env = {
+      eventName: 'pull_request',
+      prComment: 'true',
+      token: 'test-token',
+      repo: 'owner/repo',
+      prNumber: '4',
+      headRepo: 'owner/repo',
+    }
+    const created = await upsertActionComment({ body: `${ACTION_SUMMARY_MARKER}\nfirst`, env, fetchImpl })
+    assert.equal(created.action, 'created')
+    const updated = await upsertActionComment({ body: `${ACTION_SUMMARY_MARKER}\nsecond`, env, fetchImpl })
+    assert.equal(updated.action, 'updated')
+    assert.equal(comments.length, 1)
+    assert.match(comments[0].body, /second/)
+
+    const forbidden: typeof fetch = async () => new Response('no', { status: 403 })
+    const skipped = await upsertActionComment({ body: 'x', env, fetchImpl: forbidden })
+    assert.equal(skipped.action, 'skipped')
+    assert.match(skipped.reason ?? '', /403/)
+  })
+})

@@ -36,6 +36,8 @@ The table, JSON, and SARIF reports include scanned, skipped, and failed counts. 
 
 The composite action accepts `scan-deps`. The default is `false`. When it is `true` on a `pull_request` event, the action fetches the PR base and runs `ultraprobe supply --deps --base <pr base sha>`. If only `GITHUB_BASE_REF` is set, it fetches that branch and compares against `origin/<base_ref>` (or `FETCH_HEAD`). A fetch-depth 1 checkout is deepened when possible so merge-base can run; otherwise the scan compares against the fetched base commit. Other events skip that step.
 
+The job summary lists scanned, skipped, and failed counts and a capped table of high or critical findings. See [docs/github-action.md](./github-action.md).
+
 ## 繁體中文
 
 `ultraprobe supply --deps` 只掃描這次變更新增或改版的 npm / PyPI 套件。預設拿工作區對 `HEAD`；加上 `--base` 則對 merge base。會讀 `pnpm-lock.yaml`、`yarn.lock`、`uv.lock`、`poetry.lock` 的確切版本，鎖定檔優先於範圍。git、file、URL、workspace、link、patch 依賴只回報略過，不會下載。未知版本或過大的鎖定檔也會略過並寫明原因。`--offline` 會拒絕執行。說明見上文。
