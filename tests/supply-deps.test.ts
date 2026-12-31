@@ -525,6 +525,25 @@ describe('supply --deps CLI', () => {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  it('flags an added look-alike package name from the offline list', async () => {
+    const dir = makeRepo()
+    try {
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'app', version: '1.0.0' }))
+      commitAll(dir, 'base')
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({
+        name: 'app',
+        version: '1.0.0',
+        dependencies: { crossenv: '1.0.0' },
+      }))
+      const http = mockHttp(npmRoute('crossenv', '1.0.0', BENIGN_TGZ))
+      const report = await scanDependencyDiff({ cwd: dir, http })
+      assert.equal(report.deps.scanned[0]?.name, 'crossenv')
+      assert.ok(report.findings.some(f => f.ruleId === 'supply-package-typosquat' && f.evidence.snippet.includes('cross-env')))
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })
 
 describe('live dependency registry scan', { skip: process.env.ULTRAPROBE_LIVE_REGISTRY !== '1' }, () => {

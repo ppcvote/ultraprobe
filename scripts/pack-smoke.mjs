@@ -86,6 +86,9 @@ function assertPackContents(files) {
   if (!files.includes('README.md') || !files.includes('README.zh-TW.md') || !files.includes('CHANGELOG.md')) {
     fail('pack is missing README.md, README.zh-TW.md, or CHANGELOG.md')
   }
+  if (!files.includes('dist/supply/popular-packages.json')) {
+    fail('pack is missing dist/supply/popular-packages.json')
+  }
   const leaked = files.filter(file =>
     file === 'tests' || file.startsWith('tests/') ||
     file.includes('/fixtures/') ||

@@ -53,7 +53,7 @@ What the hook does:
 }
 ```
 
-Medium, low, note, and a clean report pass through. Commands that are not installs, and commands the parser cannot read, pass through immediately.
+Medium, low, note, and a clean report pass through. Commands that are not installs, and commands the parser cannot read, pass through immediately. The package scan includes the offline look-alike name check in [docs/supply-deps.md](./supply-deps.md). A medium typosquat finding does not deny the install; the finding becomes high when the same scan already saw another risk signal such as an install script.
 
 2. **PreToolUse** on `Write|Edit|MultiEdit` when the path is under `.claude/skills`, named `SKILL.md`, named `.mcp.json` / `mcp.json`, a documented agent instruction file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.cursor/rules`, Copilot instructions, and the rest of the `--rules` list), a GitHub Actions workflow (`.github/workflows/*.yml` or `*.yaml`), or a composite `action.yml` / `action.yaml`. Skill and MCP paths use the offline supply scan (`ultraprobe supply <path>`, no `--external`). Instruction files use `ultraprobe supply --rules` on that file. Workflow and composite action files use the same offline logic as `ultraprobe supply --workflows`, applied to the proposed new content rather than only the file already on disk. The hook reconstructs Write, Edit, and MultiEdit payloads, then compares `uses:` refs with the current on-disk file when it exists, so an unrelated edit does not block on a pin that was already present. High or critical findings deny the write. Medium and low workflow findings pass through and are reported as a `systemMessage` warning.
 

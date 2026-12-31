@@ -16,6 +16,7 @@ import {
   type RegistryHttp,
 } from './registry.js'
 import { scanSupply } from './scan.js'
+import { typosquatFinding } from './typosquat.js'
 import type { PackageScanInfo, SupplyFinding, SupplyReport } from './types.js'
 import { SEVERITY_RANK } from './types.js'
 import type { Severity } from '../types.js'
@@ -186,7 +187,8 @@ export async function scanPublishedPackage(specText: string, options: ScanPackag
     const root = scanRoot(temp)
     const scanned = scanSupply(root, { external: options.external === true })
     const extra = lifecycleFindings(root, scanned)
-    const report = attachFindings(scanned, extra)
+    const lookalike = typosquatFinding(resolved.ecosystem, resolved.name, scanned, extra)
+    const report = attachFindings(scanned, lookalike ? [...extra, lookalike] : extra)
     return {
       ...report,
       input: { path: spec.raw },
