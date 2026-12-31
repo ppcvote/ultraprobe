@@ -8,6 +8,8 @@ ultraprobe supply --deps --base origin/main --lang en
 ultraprobe supply --deps --max-packages 10 -o json
 ```
 
+Coding agents can run the same scan through MCP `scan_deps` (`docs/mcp-server.md`). The MCP path must stay inside the server root, an optional `base` ref uses the same merge-base rules as `--base`, and `ultraprobe mcp --offline` turns the tool off.
+
 ## What it reads
 
 - `package.json`, `package-lock.json`, `npm-shrinkwrap.json`
@@ -40,4 +42,4 @@ The job summary lists scanned, skipped, and failed counts and a capped table of 
 
 ## 繁體中文
 
-`ultraprobe supply --deps` 只掃描這次變更新增或改版的 npm / PyPI 套件。預設拿工作區對 `HEAD`；加上 `--base` 則對 merge base。會讀 `pnpm-lock.yaml`、`yarn.lock`、`uv.lock`、`poetry.lock` 的確切版本，鎖定檔優先於範圍。git、file、URL、workspace、link、patch 依賴只回報略過，不會下載。未知版本或過大的鎖定檔也會略過並寫明原因。`--offline` 會拒絕執行。說明見上文。
+`ultraprobe supply --deps` 只掃描這次變更新增或改版的 npm / PyPI 套件。預設拿工作區對 `HEAD`；加上 `--base` 則對 merge base。會讀 `pnpm-lock.yaml`、`yarn.lock`、`uv.lock`、`poetry.lock` 的確切版本，鎖定檔優先於範圍。git、file、URL、workspace、link、patch 依賴只回報略過，不會下載。未知版本或過大的鎖定檔也會略過並寫明原因。`--offline` 會拒絕執行。寫程式代理也可呼叫 MCP 工具 `scan_deps`；路徑必須落在伺服器根目錄內，`ultraprobe mcp --offline` 會關閉這個工具。說明見上文。
