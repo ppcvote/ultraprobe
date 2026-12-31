@@ -1,5 +1,5 @@
 {
-  "version": "2.4.0",
+  "version": "2.5.0",
   "timestamp": "GOLDEN",
   "input": {
     "path": "tests/fixtures/supply/gaps/base64-shell"
@@ -43,7 +43,7 @@
     {
       "source": "ultraprobe",
       "status": "ran",
-      "version": "2.4.0"
+      "version": "2.5.0"
     }
   ],
   "verdicts": [

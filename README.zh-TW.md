@@ -60,7 +60,7 @@ CLEAN        skill      SKILL.md
 - 公開網站的斷線診斷：[docs/outage.zh-TW.md](./docs/outage.zh-TW.md)
 - 這個儲存庫如何發佈：[docs/RELEASE.md](./docs/RELEASE.md)
 
-`ultraprobe help` 與 `ultraprobe guard help` 列出實際旗標。各指令沒有各自的 `--help`；`ultraprobe supply --help` 會以結束碼 2 失敗。
+`ultraprobe help` 與 `ultraprobe guard help` 列出實際旗標。`ultraprobe outage --help` 會印出用法。`ultraprobe supply --help` 不是有效旗標，結束碼是 2。
 
 ## 它做什麼
 
@@ -74,6 +74,12 @@ CLEAN        skill      SKILL.md
 提示詞掃描（`-p`、`-f` 或 `--stdin`，且不加 `--url`）離線執行，不呼叫模型。`--url` 是唯一會送出一次 GET 的掃描模式。`--explain` 是唯一會呼叫你所設定模型的 supply 模式。限制見下方。
 
 **隱私。** `--explain` 會把已遮罩的摘錄送到你設定的供應商。遮罩只盡力處理憑證形狀的字串（金鑰、權杖、JWT、驗證標頭、userinfo），無法辨識每一個秘密。不能交給該供應商的內容，請不要使用 `--explain`。
+
+## 2.5.0 更新
+
+這份原始碼是 **2.5.0**。npm 目前仍是 2.4.0。擁有者推上 `v2.5.0` tag 之後，GitHub Actions 會把 2.5.0 發佈到 npm。提示詞稽核仍是 28 項防禦，供應鏈掃描仍是 20 條內建規則。
+
+2.4.0 之後新增：`ultraprobe mcp`（讓寫程式代理掃描提示詞或資料夾）、`ultraprobe outage`（檢查你管理的公開網站）、寫給老闆看的月報（`report monthly --audience owner`）、README 快速開始、用 `v*` tag 做 npm 信任發佈，以及 Windows CI。供應鏈掃描會把變更紀錄、研究筆記、CSV 與引用範例裡的命中維持在 high 以下；隱藏 Unicode、提示注入，以及技能或 README 指示 `curl | bash` 或讀取 `~/.ssh`，仍維持 high。MCP 設定見 [docs/mcp-server.md](./docs/mcp-server.md)。發行步驟見 [docs/RELEASE.md](./docs/RELEASE.md)。
 
 ## 安裝
 
@@ -91,7 +97,7 @@ npm run build
 node bin/ultraprobe.mjs version
 ```
 
-這份原始碼的 `node bin/ultraprobe.mjs version` 會印出 `ultraprobe v2.4.0`。
+這份原始碼的 `node bin/ultraprobe.mjs version` 會印出 `ultraprobe v2.5.0`。
 
 ## 其他指令
 
@@ -158,7 +164,7 @@ ultraprobe scan --url https://example.com
 
 其他儲存庫可以釘選這個 repo 的 commit SHA，用複合 Action 跑 `ultraprobe scan` 並寫出 SARIF。輸入是 `file`、`prompt`、`url`、`threshold`、`sarif-file`、`upload-sarif`。至少給 `file`、`prompt` 或 `url` 其中一個。上傳 SARIF 需要 `security-events: write`。沒有 code scanning 時把 `upload-sarif` 設成 `false`。只有傳入 `url` 才會連網。
 
-`npx ultraprobe@latest` 目前會裝到 2.4.0。
+這份原始碼是 **2.5.0**。npm 目前仍是 2.4.0。推上 `v2.5.0` tag 之後，`npx ultraprobe@latest` 才會裝到 2.5.0。
 
 ## Docker
 

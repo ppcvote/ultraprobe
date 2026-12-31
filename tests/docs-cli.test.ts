@@ -26,7 +26,7 @@ const KNOWN = new Set([
   '--lang', '--fail-on', '--external', '--fail-on-adapter-error', '--explain', '--model',
   '--dir', '--force', '--root', '--baseline', '--out', '--from', '--online', '--atr',
   '--history', '--exclude', '--current', '--repo', '--post',
-  '--format', '--period',
+  '--format', '--period', '--audience',
   '--exposure', '--timestamp', '--mcp-servers',
   '--shell', '--no-shell', '--network', '--no-network', '--credentials', '--no-credentials',
   '--unpinned', '--no-unpinned', '--guard', '--no-guard', '--ci-scanning', '--no-ci-scanning',
@@ -37,7 +37,7 @@ const KNOWN = new Set([
 ])
 
 describe('docs match the CLI', () => {
-  it('help lists the 2.4.0 commands', () => {
+  it('help lists the 2.5.0 commands', () => {
     const help = run(['help'])
     assert.equal(help.status, 0)
     for (const command of ['scan', 'pii', 'supply', 'monitor', 'report', 'outage', 'score', 'badge', 'guard', 'mcp']) {
