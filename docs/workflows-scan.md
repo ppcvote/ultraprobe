@@ -20,7 +20,7 @@ ultraprobe supply --workflows --base origin/main --fail-on high -o sarif
 
 Nested copies under a repository prefix are included. `node_modules`, `.git`, and vendor directories are skipped. JavaScript and Docker `action.yml` files are skipped. Pointing `--workflows` at one workflow or composite action file scans that file.
 
-Local actions (`uses: ./...`) are ignored.
+Local actions (`uses: ./...` and the repository-root form `uses: $/...`) are ignored.
 
 Coding agents can run the same scan through MCP `scan_workflows` (`docs/mcp-server.md`). The path must stay inside the allowed root. The tool is read-only and stays available when the server is started with `--offline`.
 
@@ -33,7 +33,7 @@ Coding agents can run the same scan through MCP `scan_workflows` (`docs/mcp-serv
 | `supply-workflow-docker` | medium | `uses: docker://...` has no `@sha256:` digest. |
 | `supply-workflow-sha-comment` | low | The action is pinned to a full SHA, but the trailing comment that names the tag is missing. Informational. |
 
-A full SHA pin with a trailing comment such as `# v4` is clean. This scan does not check whether that comment matches the SHA.
+A full SHA pin with a trailing comment such as `# v4`, `# v4.1.1`, or `#v4` is clean. This scan does not check whether that comment matches the SHA. YAML anchors on a `uses:` line are resolved inside the same file. A `uses:` value that is only a `${{ }}` expression is reported as unpinned, because the scan cannot prove a SHA pin.
 
 ## `--base`
 
@@ -46,7 +46,7 @@ With `--base <git-ref>`, UltraProbe reuses the same git comparison as `ultraprob
 ## Limits
 
 - Tag and branch names are judged from the workflow text. The scan does not ask GitHub what a tag currently points at.
-- YAML is read as text. Unusual quoting or generated workflow files can hide a `uses:` line.
+- YAML is read as text. Unusual quoting or generated workflow files can hide a `uses:` line. Trigger names are read with two-space, four-space, or other child indentation, and a quoted `"on"` key is recognized.
 - A finding is a reason to pin or review the workflow, not a proof of malice.
 
 ## 繁體中文
@@ -62,8 +62,8 @@ ultraprobe supply --workflows --base origin/main --lang zh-TW
 ```
 
 - 會找 `.github/workflows/*.yml`、`.yaml`，以及 `runs.using: composite` 的 `action.yml`。
-- 本機 `./` action 會略過。
-- 可變 tag 或分支預設為 medium；若 workflow 使用 `pull_request_target` 或 `workflow_run`、job 有 write 權限、或 job 引用 secrets，則升為 high。
+- 本機 `./` 與儲存庫根目錄 `$/` action 會略過。
+- 可變 tag 或分支預設為 medium；若 workflow 使用 `pull_request_target` 或 `workflow_run`、job 有 write 權限、或 job 引用 secrets，則升為 high。四格縮排或 `"on"` 引號寫法仍會辨識這些觸發條件。
 - `main` / `master` 這類分支釘選為 high。沒有 digest 的 `docker://` 為 medium。SHA 釘選但缺少後方版本註解為 low。
 - `--base` 的 git 比對規則與 `--deps` 相同：拒絕以 `-` 開頭的 ref、使用 `--end-of-options`、淺層 clone 無法 merge-base 時改比對已取得的 base commit。只回報新增或變更的 `uses:` 行。
 - 寫程式代理可呼叫 MCP 工具 `scan_workflows`。路徑必須落在伺服器根目錄內；此工具離線且唯讀，`--offline` 時仍可使用。

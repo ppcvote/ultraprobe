@@ -1,0 +1,6 @@
+name: Reusable pull_request_target
+on:
+  pull_request_target:
+jobs:
+  call:
+    uses: example/repo/.github/workflows/ci.yml@v1

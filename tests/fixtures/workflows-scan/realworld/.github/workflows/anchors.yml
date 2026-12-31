@@ -1,0 +1,16 @@
+name: Anchors
+on: push
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: &pinned actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+  alias:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: *pinned
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: &tagged actions/setup-node@v4
+      - uses: *tagged
