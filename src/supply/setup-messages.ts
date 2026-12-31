@@ -9,9 +9,18 @@ export const FAKE_SETUP = [
 const literal = /(?:^|,\s*)("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)\s*[,;]?\s*(?:\/\/.*)?$/
 const assertion = /^(?:assert(?:\.\w+)*|(?:strictEqual|deepStrictEqual|equal|ok|match|fail|throws))\s*\(/
 const execution = /\b(?:exec\w*|spawn\w*|eval|Function|fork|execa\w*|system|popen|run|shell|subprocess\.\w+)\s*\(/
+const carries = /=|\bof\b|\bin\b|\.(?:push|unshift|concat|map|forEach)\s*\(/
+const quoted = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g
+const keyword = new Set(['const', 'let', 'var', 'for', 'of', 'in', 'if', 'return', 'await', 'async', 'new', 'function', 'string'])
+
+// A template with ${...} is built at run time, so it never counts as a static message.
+function isStatic(text: string): boolean {
+  return !(text.startsWith('`') && text.includes('${'))
+}
 
 function singleLiteral(value: string): boolean {
-  return literal.exec(value)?.index === 0
+  const match = literal.exec(value)
+  return match?.index === 0 && isStatic(match[1])
 }
 
 export function setupMessageLines(file: string, text: string, hits: { line: number }[]): Set<number> {
@@ -19,6 +28,7 @@ export function setupMessageLines(file: string, text: string, hits: { line: numb
   if (!/\.(?:[cm]?[jt]sx?|py)$/i.test(file)) return messages
   const lines = text.split(/\r?\n/)
   // A string assigned to a variable may still be passed to a command later.
+  // Names stay marked through loops and reassignments, so follow them until nothing new appears.
   const commandArgs = new Set<string>()
   let inCommand = false
   for (const line of lines) {
@@ -26,10 +36,18 @@ export function setupMessageLines(file: string, text: string, hits: { line: numb
     for (const word of line.match(/[\w$]+/g) ?? []) commandArgs.add(word)
     inCommand = !line.includes(')')
   }
+  for (let size = -1; commandArgs.size && size !== commandArgs.size;) {
+    size = commandArgs.size
+    for (const line of lines) {
+      if (!carries.test(line)) continue
+      const names = line.replace(quoted, ' ').match(/[A-Za-z_$][\w$]*/g) ?? []
+      if (names.some(name => commandArgs.has(name) && !keyword.has(name))) for (const name of names) commandArgs.add(name)
+    }
+  }
 
   for (const { line } of hits) {
     const value = lines[line - 1].trim()
-    if (value.includes('${') || execution.test(value)) continue
+    if (execution.test(value)) continue
     const declaration = /^(?:(?:const|let|var)\s+)?([\w$]+)(?:\s*:\s*string)?\s*=\s*/.exec(value)
     if (declaration && !commandArgs.has(declaration[1]) && singleLiteral(value.slice(declaration[0].length))) {
       messages.add(line)
@@ -54,7 +72,7 @@ export function setupMessageLines(file: string, text: string, hits: { line: numb
       const comparison = /^[\w$.]+\.(?:includes|startsWith|endsWith)\(\s*(.+)\s*\)$/.exec(args)
       if (comparison && singleLiteral(comparison[1])) messages.add(line)
       const message = literal.exec(args)
-      if (message && !args.slice(0, message.index).includes(';') && FAKE_SETUP.some(p => p.test(message[1]))) {
+      if (message && isStatic(message[1]) && !args.slice(0, message.index).includes(';') && FAKE_SETUP.some(p => p.test(message[1]))) {
         messages.add(line)
       }
     }

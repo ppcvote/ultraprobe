@@ -6,9 +6,10 @@
 
 import { describe, it, mock } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { symlinkOrSkip } from './fixtures/symlink.js'
 import { ingestReport } from '../src/monitor/ingest.js'
 import { parseDependencyFile } from '../src/monitor/deps.js'
 import { matchKev, parseKevCatalog, kevFindings } from '../src/monitor/kev.js'
@@ -241,12 +242,12 @@ describe('discover skips symlinks outside the scan root', () => {
     }
   })
 
-  it('does not follow a file symlink that points outside the root', () => {
+  it('does not follow a file symlink that points outside the root', t => {
     const root = mkdtempSync(join(tmpdir(), 'ultraprobe-root-'))
     const outside = mkdtempSync(join(tmpdir(), 'ultraprobe-out-'))
     try {
       writeFileSync(join(outside, 'system-prompt.txt'), 'secret prompt outside')
-      symlinkSync(join(outside, 'system-prompt.txt'), join(root, 'system-prompt.txt'))
+      if (!symlinkOrSkip(t, join(outside, 'system-prompt.txt'), join(root, 'system-prompt.txt'))) return
       writeFileSync(join(root, 'safe-prompt.txt'), 'You are a helpful assistant')
       const found = discoverMonitorFiles(root)
       assert.deepEqual(found.prompts, ['safe-prompt.txt'])
