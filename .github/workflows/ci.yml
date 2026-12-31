@@ -164,17 +164,7 @@ jobs:
           node scripts/release-guard.mjs --tag "v${version}"
 
       - name: Fetch the official MCP server.json schema
-        run: |
-          set -euo pipefail
-          curl -fsSL -o /tmp/mcp-server.schema.json https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json
-          node -e '
-            const schema = JSON.parse(require("fs").readFileSync("/tmp/mcp-server.schema.json", "utf8"))
-            const expected = "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json"
-            if (schema.$id !== expected) {
-              console.error("fetched schema $id", schema.$id, "is not", expected)
-              process.exit(1)
-            }
-          '
+        run: curl -fsSL -o /tmp/mcp-server.schema.json https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json
 
       - name: Validate server.json against the official schema
         run: node scripts/validate-server-json.mjs --schema /tmp/mcp-server.schema.json

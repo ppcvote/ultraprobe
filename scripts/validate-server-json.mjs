@@ -194,7 +194,7 @@ export function validateServerJson({ root, serverPath, schemaPath }) {
   const server = readJson(resolve(root, serverPath))
   const schema = readJson(resolve(root, schemaPath))
   const pkg = readJson(resolve(root, 'package.json'))
-  if (schema.$id && schema.$id !== SCHEMA_URL) {
+  if (schema.$id !== SCHEMA_URL) {
     throw new Error(`schema $id ${schema.$id} is not ${SCHEMA_URL}`)
   }
   const errors = [
