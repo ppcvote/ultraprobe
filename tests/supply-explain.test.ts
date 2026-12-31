@@ -9,6 +9,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -21,6 +22,7 @@ import {
   scanOutcomeSnapshot,
   selectGrayFindings,
 } from '../src/supply/explain.js'
+import { redactOutbound, sanitizeExplanationText } from '../src/supply/outbound-redact.js'
 import { formatSupplySarif, formatSupplyTable } from '../src/supply/report.js'
 import { scanSupply } from '../src/supply/scan.js'
 import type { SupplyReport } from '../src/supply/types.js'
@@ -30,6 +32,16 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/supply')
 const cli = (...args: string[]) => spawnTs('./run-cli.ts', args)
 const LOADER = process.execArgv.filter(a => !a.startsWith('--test'))
 const SECRET = 'sk-test-explain-key-do-not-log'
+const LEAKS = {
+  bearer: 'Bearer tok_live_abcdefghijklmnopqrstuvwxyz0123',
+  awsSecret: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY',
+  sk: 'sk-abcdefghijklmnopqrstuvwxyz123456',
+  skAnt: 'sk-ant-api03-abcdefghijklmnopqrstuvwxyz',
+  ghp: 'ghp_abcdefghijklmnopqrstuvwxyz1234',
+  pat: 'github_pat_11AAAAAAA0abcdefghijklmnopqrstuvwxyzABCD',
+  password: 'password=hunter2-secret-value',
+  entropy: 'api_key Ab3dE6gH9jK2mN5pQ8sT1vW4yZ7uX0',
+}
 
 function grayReport(): SupplyReport {
   const base = scanSupply(join(ROOT, 'benign-skill'), { external: false })
@@ -149,7 +161,7 @@ describe('supply explain', () => {
     assert.equal(explained.findings[0].explanation, undefined)
     assert.equal(explained.findings[0].severity, 'medium')
     assert.equal(explained.explanations?.status, 'skipped')
-    assert.match(explained.explanations?.note ?? '', /Explanation skipped/)
+    assert.match(explained.explanations?.note ?? '', /Explanation skipped: unusable reply/)
   })
 
   it('prompt lists only gray findings and quotes the untrusted snippet', () => {
@@ -293,7 +305,7 @@ describe('supply explain', () => {
     }, { timeoutMs: 30 })
     assert.equal(scanOutcomeSnapshot(explained), before)
     assert.equal(explained.explanations?.status, 'skipped')
-    assert.match(explained.explanations?.note ?? '', /timed out/)
+    assert.match(explained.explanations?.note ?? '', /timeout/)
     assert.equal((explained.explanations?.note ?? '').includes(SECRET), false)
   })
 
@@ -316,7 +328,8 @@ describe('supply explain', () => {
   })
 
   it('disabled --explain is byte-identical even when provider env vars are set', () => {
-    const path = join(ROOT, 'gaps/base64-shell')
+    const path = 'tests/fixtures/supply/gaps/base64-shell'
+    const golden = JSON.parse(readFileSync(join(ROOT, 'golden-base64-shell.json'), 'utf8')) as SupplyReport
     const plain = cli('supply', path, '-o', 'json')
     assert.equal(plain.code, 1, plain.err)
     const saved = { ...process.env }
@@ -329,6 +342,9 @@ describe('supply explain', () => {
       assert.equal(again.code, 1, again.err)
       assert.equal(withoutTimestamp(again.out), withoutTimestamp(plain.out))
       assert.equal(again.out.includes('explanations'), false)
+      const current = JSON.parse(withoutTimestamp(plain.out)) as SupplyReport
+      const expected = { ...golden, timestamp: 'fixed' }
+      assert.deepEqual(current, expected)
     } finally {
       process.env = saved
     }
@@ -371,5 +387,117 @@ describe('supply explain', () => {
     } finally {
       await server.close()
     }
+  })
+
+  it('redacts bearer tokens, AWS secrets, forge tokens, and credential assignments', () => {
+    for (const value of Object.values(LEAKS)) {
+      assert.equal(redactOutbound(`leak ${value}`).includes(value.split('=')[1] ?? value), false, value)
+    }
+    assert.equal(redactOutbound(`Authorization: ${LEAKS.bearer}`).includes('tok_live_'), false)
+    assert.equal(redactOutbound(LEAKS.awsSecret).includes(LEAKS.awsSecret), false)
+  })
+
+  it('redacts file, title, and itemId in the prompt', () => {
+    const report = grayReport()
+    report.findings[0].evidence.file = `notes-${LEAKS.pat}.md`
+    report.findings[0].title.en = `Uses ${LEAKS.skAnt}`
+    report.findings[0].itemId = `skill:${LEAKS.ghp}`
+    const prompt = buildExplainPrompt(report)
+    assert.equal(prompt.includes(LEAKS.pat), false)
+    assert.equal(prompt.includes(LEAKS.skAnt), false)
+    assert.equal(prompt.includes(LEAKS.ghp), false)
+  })
+
+  it('mock HTTP request body contains none of the leaked credential values', async () => {
+    const report = grayReport()
+    report.findings[0].evidence.snippet = Object.values(LEAKS).join(' ')
+    report.findings[0].evidence.file = `notes-${LEAKS.pat}.md`
+    report.findings[0].title.en = `Uses ${LEAKS.skAnt}`
+    const server = await listen((_req, res, body) => {
+      for (const value of Object.values(LEAKS)) {
+        const needle = value.includes('=') ? value.split('=')[1] : value.replace(/^Bearer\s+/, '')
+        assert.equal(body.includes(needle), false, needle)
+      }
+      res.setHeader('content-type', 'application/json')
+      res.end(jsonReply([{
+        ruleId: 'supply-example',
+        file: redactOutbound(report.findings[0].evidence.file, 120),
+        line: 3,
+        en: 'Credentials were redacted before this explanation.',
+        zhTW: '憑證在說明前已遮罩。',
+      }]))
+    })
+    try {
+      const config = routerFromEnv({
+        ULTRAPROBE_EXPLAIN_API_KEY: SECRET,
+        ULTRAPROBE_EXPLAIN_BASE_URL: server.url,
+        ULTRAPROBE_EXPLAIN_MODEL: 'mock',
+      })
+      const explained = await explainGrayFindings(report, askWithRouter(config, 'mock'), { lang: 'en' })
+      assert.equal(explained.explanations?.status, 'attached')
+    } finally {
+      await server.close()
+    }
+  })
+
+  it('HTTP 401 skip notes keep the status and drop a password in the body', async () => {
+    const report = grayReport()
+    const password = 'hunter2-password-do-not-copy'
+    const server = await listen((_req, res) => {
+      res.statusCode = 401
+      res.end(`unauthorized password=${password}`)
+    })
+    try {
+      const config = routerFromEnv({
+        ULTRAPROBE_EXPLAIN_API_KEY: SECRET,
+        ULTRAPROBE_EXPLAIN_BASE_URL: server.url,
+        ULTRAPROBE_EXPLAIN_MODEL: 'mock',
+      })
+      const explained = await explainGrayFindings(report, askWithRouter(config, 'mock'), { lang: 'zh-TW' })
+      assert.equal(explained.explanations?.status, 'skipped')
+      assert.match(explained.explanations?.note ?? '', /說明已略過：HTTP 401/)
+      assert.equal((explained.explanations?.note ?? '').includes(password), false)
+      assert.equal(JSON.stringify(explained).includes(password), false)
+      assert.equal(explained.verdicts[0].verdict, 'suspicious')
+    } finally {
+      await server.close()
+    }
+  })
+
+  it('strips newlines and ANSI from model explanation text', async () => {
+    const report = grayReport()
+    const explained = await explainGrayFindings(report, async () => JSON.stringify({
+      explanations: [{
+        ruleId: 'supply-example',
+        file: 'SKILL.md',
+        line: 3,
+        en: 'Line one\n\u001b[31mred\u001b[0m line two',
+        zhTW: '第一行\n第二行',
+      }],
+    }), { lang: 'en' })
+    assert.equal(explained.findings[0].explanation, 'Line one red line two')
+    assert.equal(sanitizeExplanationText('a\nb\u0007c'), 'a bc')
+    assert.equal(formatSupplyTable(explained, 'en').includes('\u001b['), false)
+  })
+
+  it('drops whole findings instead of slicing JSON at the prompt cap', () => {
+    const report = grayReport()
+    report.findings = Array.from({ length: 12 }, (_, index) => ({
+      ...report.findings[0],
+      ruleId: `supply-example-${index}`,
+      itemId: `skill:${'item'.repeat(40)}-${index}`,
+      title: { en: `Title ${'word '.repeat(40)}`, zhTW: '標題' },
+      evidence: {
+        file: `${'dir/'.repeat(30)}SKILL.md`,
+        line: index + 1,
+        snippet: `finding ${index} ${'detail '.repeat(40)}`,
+      },
+    }))
+    const prompt = buildExplainPrompt(report)
+    assert.ok(prompt.length <= 6_000)
+    const json = prompt.slice(prompt.lastIndexOf('\n') + 1)
+    const parsed = JSON.parse(json) as { findings: unknown[] }
+    assert.ok(parsed.findings.length < 12)
+    assert.ok(parsed.findings.length > 0)
   })
 })

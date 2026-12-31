@@ -41,7 +41,7 @@ Each finding has `ruleId`, `severity`, `source`, bilingual `title` and `descript
 
 - `status` is `attached` when usable commentary was merged, or `skipped` when the provider failed, timed out, or returned nothing usable.
 - `lang` is the report language (`en` or `zh-TW`).
-- `note` is set when `status` is `skipped`. The scan outcome is otherwise unchanged.
+- `note` is set when `status` is `skipped`. It records a status such as `HTTP 401`, `timeout`, or `network error`, in the report language. The scan outcome is otherwise unchanged.
 - `items[].text` stores English and Traditional Chinese. Table output prints the report language.
 
 `--explain` is off by default. When it is off, the JSON object has no `explanations` field.
