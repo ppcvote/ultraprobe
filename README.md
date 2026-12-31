@@ -236,6 +236,8 @@ ultraprobe badge scan.json supply.json --out-dir .
 
 `ultraprobe supply --mcp-config [path]` audits MCP servers listed in Claude Desktop, Claude Code, Cursor, and VS Code config files, without executing those servers. See [docs/mcp-config-audit.md](./docs/mcp-config-audit.md).
 
+`ultraprobe supply --rules [path]` scans agent instruction files such as `AGENTS.md` and `CLAUDE.md` before a coding agent obeys them. See [docs/rules-scan.md](./docs/rules-scan.md).
+
 ```bash
 ultraprobe supply ./my-skill
 ultraprobe supply ./mcp-server -o json

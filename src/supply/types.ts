@@ -7,7 +7,7 @@ import type { Severity } from '../types.js'
 
 export type { Severity }
 
-export type ArtifactKind = 'skill' | 'mcp' | 'npm' | 'pypi' | 'file' | 'directory'
+export type ArtifactKind = 'skill' | 'mcp' | 'npm' | 'pypi' | 'file' | 'directory' | 'rules'
 
 export type SupplySource = 'ultraprobe' | 'skillspector' | 'mcp-scanner' | 'atr'
 
@@ -134,6 +134,8 @@ export interface SupplyReport {
   package?: PackageScanInfo
   /** Present when `--deps` scanned added or bumped packages. */
   deps?: DepsScanSummary
+  /** Present when `--rules` scanned agent instruction files. */
+  rules?: { files: number }
   items: SupplyItem[]
   findings: SupplyFinding[]
   sources: SourceStatus[]

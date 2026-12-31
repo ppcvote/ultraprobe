@@ -32,8 +32,13 @@ export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): strin
   const zh = lang === 'zh-TW'
   const lines: string[] = []
   lines.push('')
-  lines.push(bold(zh ? 'UltraProbe 供應鏈掃描' : 'UltraProbe supply-chain scan'))
+  lines.push(bold(report.rules
+    ? (zh ? 'UltraProbe 代理指令檔掃描' : 'UltraProbe agent instruction scan')
+    : (zh ? 'UltraProbe 供應鏈掃描' : 'UltraProbe supply-chain scan')))
   lines.push(dim(`${zh ? '路徑' : 'Path'}: ${report.input.path}`))
+  if (report.rules) {
+    lines.push(dim(`${zh ? '指令檔' : 'Instruction files'}: ${report.rules.files}`))
+  }
   if (report.package) {
     const pkg = report.package
     const integrity = pkg.integrity.ok
@@ -169,12 +174,13 @@ export function formatSupplySarif(report: SupplyReport): string {
           rules,
         },
       },
-      ...(report.explanations || report.package || report.deps
+      ...(report.explanations || report.package || report.deps || report.rules
         ? {
           properties: {
             ...(report.explanations ? { explanations: report.explanations } : {}),
             ...(report.package ? { package: report.package } : {}),
             ...(report.deps ? { deps: report.deps } : {}),
+            ...(report.rules ? { rules: report.rules } : {}),
           },
         }
         : {}),

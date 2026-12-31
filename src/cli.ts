@@ -27,6 +27,7 @@ import { DEFAULT_MAX_PACKAGES, depsScanFailed, scanDependencyDiff } from './supp
 import { assertSafeGitRef } from './supply/deps-git.js'
 import { detectLang, formatSupplyJson, formatSupplySarif, formatSupplyTable } from './supply/report.js'
 import { auditMcpConfig, mcpConfigGateFailed } from './supply/mcp-config-audit.js'
+import { scanAgentRules } from './supply/rules-scan.js'
 import { formatMcpConfigJson, formatMcpConfigSarif, formatMcpConfigTable } from './supply/mcp-config-report.js'
 import { McpConfigParseError } from './supply/mcp-config-parse.js'
 import { askWithRouter, explainGrayFindings, routerFromEnv } from './supply/explain.js'
@@ -50,6 +51,7 @@ ${cyan('USAGE')}
   ultraprobe supply <path|npm:name|pypi:name> [options]  Scan skills, MCP servers, and packages
   ultraprobe supply --mcp-config [path] [options]  Audit MCP servers listed in client configs
   ultraprobe supply --deps [--base <git-ref>] [path]     Scan packages a change adds or bumps
+  ultraprobe supply --rules [path]               Scan agent instruction files before they are obeyed
   ultraprobe monitor [init|run|diff|issue]  Rescan, diff a baseline, write a workflow
   ultraprobe report monthly|compliance      Monthly or compliance mapping report
   ultraprobe outage <domain-or-url> [--json] [--out file]  Public site, DNS and routing checks
@@ -90,6 +92,7 @@ ${cyan('SUPPLY OPTIONS')}
   --deps                  Scan only packages added or bumped versus git (needs network)
   --base <git-ref>        With --deps, compare against the merge base of this ref
   --max-packages <n>      With --deps, scan at most this many packages (default: 25)
+  --rules [path]          Scan agent instruction files (AGENTS.md, CLAUDE.md, Cursor rules, and similar). Default path is the current directory. Offline; includes are never fetched.
   --offline               With --mcp-config, scan local entries only. Otherwise refuse networked supply modes.
 
 ${cyan('EXAMPLES')}
@@ -106,6 +109,7 @@ ${cyan('EXAMPLES')}
   ultraprobe supply --mcp-config
   ultraprobe supply --mcp-config .cursor/mcp.json --offline
   ultraprobe supply --deps --base origin/main --lang en
+  ultraprobe supply --rules --lang en
   ultraprobe monitor init
   ultraprobe monitor run --out .ultraprobe/current.json
   ultraprobe report monthly --lang zh
@@ -371,6 +375,7 @@ async function runSupply(argv: string[]): Promise<void> {
     deps:    { type: 'boolean' },
     base:    { type: 'string' },
     'max-packages': { type: 'string', default: String(DEFAULT_MAX_PACKAGES) },
+    rules:   { type: 'boolean' },
     offline: { type: 'boolean' },
   } as const
   const { values, positionals } = parseArgs({ args: argv, options, allowPositionals: true, strict: false })
@@ -381,6 +386,28 @@ async function runSupply(argv: string[]): Promise<void> {
   const lang = detectLang(typeof values.lang === 'string' ? values.lang : undefined)
   if (values.lang !== undefined && !['en', 'en-US', 'zh', 'zh-TW', 'zh-Hant'].includes(String(values.lang))) {
     throw new Error(`Invalid --lang ${quote(values.lang)}: expected en or zh-TW.`)
+  }
+
+  if (values.rules === true) {
+    if (values['mcp-config'] === true) throw new Error('--rules cannot be combined with --mcp-config.')
+    if (values.deps === true) throw new Error('--rules cannot be combined with --deps.')
+    if (values.explain === true) throw new Error('--explain is not supported with --rules.')
+    if (values.external === true) throw new Error('--external is not supported with --rules.')
+    if (positionals.length > 1) throw new Error(`Unexpected argument ${positionals[1]}. Usage: ultraprobe supply --rules [path]`)
+    const rulesPath = positionals[0] ?? process.cwd()
+    const report = scanAgentRules(rulesPath)
+    switch (format) {
+      case 'json':
+        process.stdout.write(formatSupplyJson(report) + '\n')
+        break
+      case 'sarif':
+        process.stdout.write(formatSupplySarif(report) + '\n')
+        break
+      case 'table':
+        process.stdout.write(formatSupplyTable(report, lang) + '\n')
+        break
+    }
+    process.exit(supplyGateFailed(report, failOn) ? 1 : 0)
   }
 
   if (values['mcp-config'] === true) {
