@@ -5,7 +5,7 @@ const labels = {
   dns: '網址設定（DNS）問題',
   host: '網站主機沒回應但網路正常',
   provider: '機房或主機商的網路有狀況',
-  mitigation: '像是正在承受大流量攻擊或正在導流清洗',
+  mitigation: '流量正在改走防護清洗網路，常見於擋大流量攻擊',
   local: '只有你這邊連不到',
 }
 
@@ -14,9 +14,9 @@ export const limitation = '公開資料無法確認是否遭到攻擊、攻擊�
 
 export function diagnose(dns: DNSStatus, local: number | null, probes: Probe[], routes: Route[], now: number, complete: boolean) {
   const evidence: string[] = []
-  function result(cause: keyof typeof labels | null, confidence: 'high' | 'medium' | 'low', note: string) {
+  function result(cause: keyof typeof labels | null, confidence: 'high' | 'medium' | 'low', note: string, label?: string) {
     evidence.push(note)
-    return { cause, label: cause ? labels[cause] : '未判定故障原因', confidence, evidence, limitation }
+    return { cause, label: label ?? (cause ? labels[cause] : '未判定故障原因'), confidence, evidence, limitation }
   }
   const reached = probes.filter(p => p.status === 'response')
   const failed = probes.filter(p => p.status === 'failed')
@@ -29,7 +29,16 @@ export function diagnose(dns: DNSStatus, local: number | null, probes: Probe[], 
   if (dns === 'missing' && !reached.length) return result('dns', 'medium', 'DNS 沒有回傳 A 或 AAAA。請先核對網域與紀錄。')
   if (dns !== 'resolved') return result(null, 'low', 'DNS 資料不足或結果不一致，請稍後再查。')
   if (local && local < 500 && !failed.length && reached.length === ok.length) {
-    return result(null, 'low', '這次未觀察到連線中斷。收到 HTTP 回應仍可能有頁面或登入問題。')
+    return result(null, probes.length ? 'high' : 'low', '這次未觀察到連線中斷。收到 HTTP 回應仍可能有頁面或登入問題。', '目前連得上，沒看到斷線')
+  }
+  // Routing archives lag by hours, so a detour counts for the whole day that was read.
+  if (!local && !reached.length) {
+    for (const { ip, updates: u } of routes) {
+      const s = u?.scrubbing[0]
+      if (s) {
+        return result('mitigation', failed.length === 2 ? 'medium' : 'low', `${ip} 從 ${s.at} 起，${s.peers} 個觀測點看到流量改走 ${s.name}（AS${s.asn}），一天前沒有。這類網路專門過濾攻擊流量。請主機商確認清洗狀況和預計恢復時間。`)
+      }
+    }
   }
   if (!local && failed.length) {
     for (const route of routes) {

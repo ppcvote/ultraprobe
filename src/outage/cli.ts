@@ -5,7 +5,7 @@ import { ripe } from './routing.js'
 import { diagnose, type DNSStatus } from './diagnosis.js'
 import { checkHealth, recommendations, records } from './health.js'
 
-export async function checkOutage(input: string, net: Network = live) {
+export async function checkOutage(input: string, net: Network = live, remote = true) {
   const url = target(input)
   const now = net.now()
   const notes: string[] = []
@@ -15,6 +15,7 @@ export async function checkOutage(input: string, net: Network = live) {
   const status: DNSStatus = ips.length ? 'resolved' : complete ? 'missing' : 'unknown'
   const version = ips.length && ips.every(ip => ip.includes(':')) ? 6 : 4
   if (!ips.length) notes.push('DNS 未取得公開位址，略過本機 GET 和 Globalping。')
+  if (!remote) notes.push('沒有用外地測點，只看你的電腦和公開路由。')
   const selected = ips.slice(0, 4)
   if (selected.length < ips.length) {
     const v6 = ips.find(ip => ip.includes(':'))
@@ -24,7 +25,7 @@ export async function checkOutage(input: string, net: Network = live) {
   const full = complete && selected.length === ips.length && selected.length > 0
   const [local, probes, routes] = await Promise.all([
     ips.length ? net.local(url).catch(() => null) : null,
-    ips.length ? globalping(net, url, version, notes) : [],
+    ips.length && remote ? globalping(net, url, version, notes) : [],
     Promise.all(selected.map(ip => ris.route(ip))),
   ])
   const health = await checkHealth(url.hostname, dns, ris, routes, full, notes)
@@ -63,6 +64,7 @@ export function formatOutage(r: Outage) {
     if (u.firstWithdrawal) lines.push('期間首次觀測到撤回 · ' + u.firstWithdrawal)
     for (const c of u.changes) lines.push(`${c.at} · ${c.prefix} 宣告來源從 AS${c.from} 改為 AS${c.to}`)
     if (!u.changes.length) lines.push('期間未觀察到宣告來源改變')
+    for (const s of u.scrubbing) lines.push(`${s.at} 起 · ${s.peers} 個觀測點改走防護清洗網路 ${s.name}（AS${s.asn}）`)
     lines.push('黑洞標記僅供參考 · ' + (u.blackholeHints.map(t => t.community + ' ' + t.at).join(', ') || '期間未觀察到'))
   }
   if (!r.routes.length) lines.push('沒有可查的 IP')
@@ -76,15 +78,15 @@ export function formatOutage(r: Outage) {
 
 export async function runOutage(argv: string[], net: Network = live) {
   const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: {
-    json: { type: 'boolean' }, out: { type: 'string' }, help: { type: 'boolean' },
+    json: { type: 'boolean' }, private: { type: 'boolean' }, out: { type: 'string' }, help: { type: 'boolean' },
   } })
-  const usage = 'ultraprobe outage <domain-or-url> [--json] [--out file]'
+  const usage = 'ultraprobe outage <domain-or-url> [--json] [--private] [--out file]'
   if (values.help) {
-    process.stdout.write(usage + '\nChecks the public site root. Shares the hostname with Globalping.\n')
+    process.stdout.write(usage + '\nChecks the public site root. Shares the hostname with Globalping.\n--private skips Globalping and uses only this computer and public routing data.\n')
     return
   }
   if (positionals.length !== 1) throw new Error(usage)
-  const result = await checkOutage(positionals[0], net)
+  const result = await checkOutage(positionals[0], net, !values.private)
   const output = (values.json ? JSON.stringify(result, null, 2) : formatOutage(result)) + '\n'
   if (values.out) writeFileSync(values.out, output, 'utf8')
   else process.stdout.write(output)

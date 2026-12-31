@@ -16,6 +16,13 @@ type Endpoints = {
   'bgp-state': State
 }
 
+// Networks that sell DDoS scrubbing. Names checked against RIPEstat as-overview on 2026-12-31.
+export const SCRUBBERS: Record<number, string> = {
+  3223: 'Voxility', 13335: 'Cloudflare', 19551: 'Imperva Incapsula', 19905: 'Arbor Cloud', 32787: 'Akamai Prolexic',
+  55002: 'F5 Defense.Net', 57724: 'DDoS-Guard', 59796: 'StormWall', 198949: 'Radware', 199524: 'Gcore',
+  200020: 'NBIP NaWas', 396998: 'Path Network',
+}
+
 function utc(value: string) {
   if (!value) return null
   const ms = Date.parse(/(Z|[+-]\d\d:\d\d)$/i.test(value) ? value : value + 'Z')
@@ -41,6 +48,8 @@ function history(data: Updates, baseline: State | null, ip: string, prefix: stri
   const paths = new Map<string, number>()
   const changes = new Map<string, { at: string, from: number, to: number, prefix: string }>()
   const tags = new Map<string, string>()
+  const usual = new Set<number>()
+  const detours = new Map<number, { at: string, peers: Set<string> }>()
   let announcements = 0, withdrawals = 0
   let firstWithdrawal: string | null = null
   let lastWithdrawal: string | null = null
@@ -53,7 +62,10 @@ function history(data: Updates, baseline: State | null, ip: string, prefix: stri
   const key = (a: Attributes) => a.source_id + '/' + a.target_prefix
   for (const a of baseline?.bgp_state ?? []) {
     const origin = Number(a.path?.at(-1))
-    if (a.source_id && Number.isInteger(origin) && origin > 0 && a.target_prefix && matches(a.target_prefix)) paths.set(key(a), origin)
+    if (a.source_id && Number.isInteger(origin) && origin > 0 && a.target_prefix && matches(a.target_prefix)) {
+      paths.set(key(a), origin)
+      for (const asn of a.path!) if (Number(asn) in SCRUBBERS) usual.add(Number(asn))
+    }
   }
   for (const event of data.updates) {
     const a = event.attrs
@@ -73,15 +85,25 @@ function history(data: Updates, baseline: State | null, ip: string, prefix: stri
           if (!changes.has(id)) changes.set(id, { at, prefix: a.target_prefix, from: previous, to: origin })
         }
         paths.set(key(a), origin)
+        // A scrubbing network that carried no path a day ago and now does is a detour, not normal transit.
+        for (const asn of new Set(a.path!.slice(0, -1).map(Number))) {
+          if (!(asn in SCRUBBERS) || usual.has(asn) || asn === origin || !paths.size || !baseline?.bgp_state?.length) continue
+          const seen = detours.get(asn) ?? { at, peers: new Set<string>() }
+          seen.peers.add(a.source_id)
+          detours.set(asn, seen)
+        }
       }
       for (const value of a.community ?? []) {
         const tag = Array.isArray(value) ? value.join(':') : String(value)
-        if (/^\d{1,10}:666$/.test(tag)) tags.set(tag, at)
+        // RFC 7999 only. Other x:666 values are private to each network: 3356:666 also appears on healthy routes.
+        if (tag === '65535:666') tags.set(tag, at)
       }
     }
   }
   return {
     start, until, announcements, withdrawals, firstWithdrawal, lastWithdrawal, changes: [...changes.values()],
+    scrubbing: [...detours].map(([asn, d]) => ({ asn, name: SCRUBBERS[asn], at: d.at, peers: d.peers.size }))
+      .filter(d => d.peers >= 3).sort((x, y) => y.peers - x.peers),
     blackholeHints: [...tags].map(([community, at]) => ({ community, at })),
     delayed: !until || now - to > 3600000 || !start || from > now - 86400000,
   }

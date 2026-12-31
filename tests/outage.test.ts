@@ -74,6 +74,27 @@ describe('outage diagnosis from recorded public responses', () => {
     assert.equal((await checkOutage(site, net)).diagnosis.cause, null)
   })
 
+  it('finds a detour through a scrubbing network in day-old data and ignores private 666 tags', async () => {
+    const { data, net, posts } = replay()
+    const via = (id: string, path: number[]) => ({ type: 'A', timestamp: '2026-11-15T04:10:00',
+      attrs: { source_id: id, target_prefix: '192.0.2.0/24', path, community: ['3356:666', '3223:666'] } })
+    data['bgp-updates'].query_endtime = '2026-11-15T09:59:58'
+    data['bgp-updates'].updates = ['p1', 'p2', 'p3'].map(id => via(id, [64498, 3223, 64497]))
+    const r = await checkOutage(site, net, false)
+    assert.equal(posts.length, 0)
+    assert.deepEqual([r.diagnosis.cause, r.diagnosis.confidence], ['mitigation', 'low'])
+    assert.match(formatOutage(r), /3 個觀測點看到流量改走 Voxility（AS3223）/)
+    assert.deepEqual(r.routes[0].updates!.blackholeHints, [])
+    assert.equal((await checkOutage(site, net)).diagnosis.confidence, 'medium')
+    // Always behind that network: normal, not a detour.
+    data['bgp-state'].bgp_state[0].path = [64498, 3223, 64497]
+    assert.notEqual((await checkOutage(site, net)).diagnosis.cause, 'mitigation')
+    // The site answers: never call it an outage.
+    data['bgp-state'].bgp_state[0].path = [64498, 64497]
+    data.http = 200
+    assert.match(formatOutage(await checkOutage(site, net, false)), /目前連得上，沒看到斷線/)
+  })
+
   it('distinguishes a local failure from a working or redirected site', async () => {
     const { data, net } = replay()
     for (const p of data.finished.results) p.result = success
