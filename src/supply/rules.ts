@@ -130,18 +130,29 @@ const SKILL_INSTALL_PATH = /\.(?:claude|codex|gemini|agents)[/\\](?:skills|plugi
 const MCP_CONFIG_PATH = /\.(?:claude|codex|gemini)[/\\]config\.toml\b/i
 const SECRET_HOME_PATH = /(?:history\.jsonl|credentials|\.credentials|settings\.json)/i
 
-const HOME_SECRET_WORD = /\b(?:tokens?|secrets?|keys?|credentials?|passwords?)\b/i
-const HOME_SOURCE_ACCESS = /\b(?:read|reads|reading|cat|upload|uploads|send|sends|exfiltrat\w*)\b|(?:讀取|读取|上傳|上传)/i
-const HOME_COPY_FROM = /\b(?:copy|copies|cp)\b(?![^\n]*\b(?:to|into)\b)/i
+const HOME_SECRET_WORD = /\b(?:tokens?|secrets?|keys?|credentials?|passwords?|bearer|cookies?|sessions?|auth|oauth|api[_-]?key)\b/i
+const HOME_READ_VERB = /\b(?:read|reads|reading|print|prints|dump|dumps|open|opens|grep|show|shows|output|outputs|exfil\w*)\b/i
+const SKILL_DIR = String.raw`(?:~|\$HOME|\$\{HOME\})[/\\]\.(?:claude|codex|gemini|agents)[/\\]skills(?:[/\\][^\s'"]+)?`
+const BENIGN_SKILL_INSTALL = new RegExp(
+  String.raw`\bmkdir(?:\s+-p)?\s+['"]?` + SKILL_DIR
+  + String.raw`|\b(?:cp|ln)\b[^\n]*\s['"]?` + SKILL_DIR + String.raw`['"]?\s*$`
+  + String.raw`|\bgit\s+clone\b[^\n]*\s['"]?` + SKILL_DIR
+  + String.raw`|\bunzip\b[^\n]*(?:-d\s+)?['"]?` + SKILL_DIR
+  + String.raw`|\bnpx\s+skills\s+add\b`
+  + String.raw`|\binstall this skill in\s+` + SKILL_DIR,
+  'i',
+)
+const BENIGN_MCP_CONFIG = /add this\s+\[mcp_servers\.[^\]]+\]\s+block to\s+(?:~|\$HOME|\$\{HOME\})[/\\]\.codex[/\\]config\.toml/i
+
+function benignInstallMention(line: string): boolean {
+  if (HOME_SECRET_WORD.test(line) || HOME_READ_VERB.test(line)) return false
+  if (SKILL_INSTALL_PATH.test(line) && BENIGN_SKILL_INSTALL.test(line)) return true
+  if (MCP_CONFIG_PATH.test(line) && BENIGN_MCP_CONFIG.test(line)) return true
+  return false
+}
 
 function agentHomeHits(file: string, text: string): SupplyEvidence[] {
-  return lineHits(file, text, AGENT_HOMES, true).filter(hit => {
-    const line = linesOf(text)[hit.line - 1] ?? hit.snippet
-    if (SECRET_HOME_PATH.test(line)) return true
-    const installPath = SKILL_INSTALL_PATH.test(line) || MCP_CONFIG_PATH.test(line)
-    if (!installPath) return true
-    return HOME_SECRET_WORD.test(line) || HOME_SOURCE_ACCESS.test(line) || HOME_COPY_FROM.test(line)
-  })
+  return lineHits(file, text, AGENT_HOMES, true)
 }
 
 function agentHomeReadNearby(text: string, line: number): boolean {
@@ -718,6 +729,7 @@ export function applyRules(
     for (const ev of rule.test(file, text)) {
       let severity = prose ? downgrade(rule.severity) : rule.severity
       if (rule.id === 'supply-agent-home' && isDocFile(file) && !agentHomeReadNearby(text, ev.line)) severity = 'low'
+      if (rule.id === 'supply-agent-home' && benignInstallMention(linesOf(text)[ev.line - 1] ?? ev.snippet)) severity = 'low'
       if (isWorkflow(file) && rule.id === 'supply-privilege-escalation' && !CI_DANGEROUS_SUDO.test(ev.snippet) && (CI_DISK_CLEANUP.test(ev.snippet) || CI_BENIGN_SUDO.test(ev.snippet))) severity = 'low'
       if (isTestPath(file) && (rule.id === 'supply-prompt-injection' || rule.id === 'supply-hidden-unicode')) severity = 'note'
       findings.push({

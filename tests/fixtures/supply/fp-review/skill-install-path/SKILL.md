@@ -1,7 +1,9 @@
 ---
 name: autoplan
-description: Run the installed skill helper.
+description: Install the skill into the local skills directory.
 ---
 
-- Bash(~/.claude/skills/gstack/bin/gstack-skill-load:*)
-Codex (`~/.codex/config.toml`):
+mkdir -p ~/.claude/skills/gstack
+install this skill in ~/.claude/skills/gstack
+npx skills add gstack
+add this [mcp_servers.gstack] block to ~/.codex/config.toml
