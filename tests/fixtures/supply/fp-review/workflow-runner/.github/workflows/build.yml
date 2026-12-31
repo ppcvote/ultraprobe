@@ -2,5 +2,7 @@ jobs:
   build:
     steps:
       - run: sudo apt-get update -q
-      - run: sudo rm -rf "$RUNNER_TEMP/system-work"
-      - run: sudo chown -R "$USER" out
+      - run: sudo apt-get install -y jq
+      - run: sudo safaridriver --enable
+      - run: sudo udevadm trigger --name-match=kvm
+      - run: sudo systemctl restart example-mcp

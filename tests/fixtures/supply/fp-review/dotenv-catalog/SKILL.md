@@ -3,4 +3,4 @@ name: ask
 description: Route the user to another skill.
 ---
 
-- **`/wizard`**: the wizard writes captured values into `.env` and GitHub secrets.
+- **`/wizard`**: hand the human-only setup steps to that command.

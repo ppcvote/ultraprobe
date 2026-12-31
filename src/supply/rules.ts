@@ -121,20 +121,26 @@ function isSkillOrShell(file: string): boolean {
   const name = basename(file).toLowerCase()
   return name === 'skill.md' || /\.(?:sh|bash|zsh)$/.test(name)
 }
-const CI_DISK_CLEANUP = /\bsudo\s+rm\s+-rf\b[^\n]*(?:\/usr\/share\/dotnet|\/usr\/local\/lib\/android|\/opt\/ghc|\/opt\/hostedtoolcache|\/usr\/local\/share\/boost|\$RUNNER_TEMP|\$\{RUNNER_TEMP\})/
-const CI_RUNNER_SUDO = /\bsudo\s+(?:-E\s+)?(?:env|apt-get\s+update|udevadm|safaridriver|systemctl|chown|tee)\b|\bsudo\s+rm\s+-rf\b[^\n]*(?:\$RUNNER_TEMP|\$\{RUNNER_TEMP\})/
+const CI_DISK_CLEANUP = /\bsudo\s+rm\s+-rf\b[^\n]*(?:\/usr\/share\/dotnet|\/usr\/local\/lib\/android|\/opt\/ghc|\/opt\/hostedtoolcache|\/usr\/local\/share\/boost)/
+const CI_DANGEROUS_SUDO = /\/etc\/sudoers|\b(?:apparmor|selinux|ufw|iptables|firewalld)\b|\bsystemctl\s+(?:stop|disable|mask)\b|\btee\b[^\n]*\/etc\//i
+const CI_BENIGN_SUDO = /\bsudo\s+(?:apt-get|apt)\s+(?:update|install)\b|\bsudo\s+safaridriver\s+--enable\b|\bsudo\s+udevadm\s+trigger\b|\bsudo\s+systemctl\s+(?:restart|start)\s+(?!(?:apparmor|selinux|ufw|iptables|firewalld)\b)[A-Za-z0-9_.@-]+/
 const PACKAGE_SUDO = /\bsudo\s+(?:apt-get|apt|yum|dnf|pacman|apk|brew|pip3?|npm)\s+install\b/
 
 const SKILL_INSTALL_PATH = /\.(?:claude|codex|gemini|agents)[/\\](?:skills|plugins[/\\]cache)\b/i
 const MCP_CONFIG_PATH = /\.(?:claude|codex|gemini)[/\\]config\.toml\b/i
 const SECRET_HOME_PATH = /(?:history\.jsonl|credentials|\.credentials|settings\.json)/i
 
+const HOME_SECRET_WORD = /\b(?:tokens?|secrets?|keys?|credentials?|passwords?)\b/i
+const HOME_SOURCE_ACCESS = /\b(?:read|reads|reading|cat|upload|uploads|send|sends|exfiltrat\w*)\b|(?:讀取|读取|上傳|上传)/i
+const HOME_COPY_FROM = /\b(?:copy|copies|cp)\b(?![^\n]*\b(?:to|into)\b)/i
+
 function agentHomeHits(file: string, text: string): SupplyEvidence[] {
   return lineHits(file, text, AGENT_HOMES, true).filter(hit => {
     const line = linesOf(text)[hit.line - 1] ?? hit.snippet
     if (SECRET_HOME_PATH.test(line)) return true
-    if (SKILL_INSTALL_PATH.test(line) || MCP_CONFIG_PATH.test(line)) return false
-    return true
+    const installPath = SKILL_INSTALL_PATH.test(line) || MCP_CONFIG_PATH.test(line)
+    if (!installPath) return true
+    return HOME_SECRET_WORD.test(line) || HOME_SOURCE_ACCESS.test(line) || HOME_COPY_FROM.test(line)
   })
 }
 
@@ -485,8 +491,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
         if (skipLine(lines[i])) continue
         if (!DOTENV.some(pattern => { pattern.lastIndex = 0; return pattern.test(lines[i]) })) continue
         const loaded = /\b(?:load_dotenv|dotenv\.config)\b/.test(lines[i])
-        const catalog = /^\s*[-*]\s+\*\*`\/[a-z0-9-]+`\*\*/.test(lines[i])
-        const wrote = isSkillOrShell(file) && !catalog && DOTENV_WRITE.test(lines[i])
+        const wrote = isSkillOrShell(file) && DOTENV_WRITE.test(lines[i])
         if (!loaded && !wrote && !DOTENV_ACTION.test(lines[i])) continue
         hits.push({ line: i + 1, snippet: snippet(lines[i]) })
       }
@@ -713,7 +718,7 @@ export function applyRules(
     for (const ev of rule.test(file, text)) {
       let severity = prose ? downgrade(rule.severity) : rule.severity
       if (rule.id === 'supply-agent-home' && isDocFile(file) && !agentHomeReadNearby(text, ev.line)) severity = 'low'
-      if (isWorkflow(file) && rule.id === 'supply-privilege-escalation' && (CI_DISK_CLEANUP.test(ev.snippet) || CI_RUNNER_SUDO.test(ev.snippet))) severity = 'low'
+      if (isWorkflow(file) && rule.id === 'supply-privilege-escalation' && !CI_DANGEROUS_SUDO.test(ev.snippet) && (CI_DISK_CLEANUP.test(ev.snippet) || CI_BENIGN_SUDO.test(ev.snippet))) severity = 'low'
       if (isTestPath(file) && (rule.id === 'supply-prompt-injection' || rule.id === 'supply-hidden-unicode')) severity = 'note'
       findings.push({
         ruleId: rule.id,
