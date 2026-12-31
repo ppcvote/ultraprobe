@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.6.0] - 2027-01-01
+
+2.5.0 was never published to npm, so 2.6.0 is the first release after 2.4.0 and includes both.
+
 ### Added
 
 - MCP Registry metadata for `ultraprobe mcp`: `server.json` (`io.github.ppcvote/ultraprobe`), `mcpName` in `package.json`, schema checks in CI, and a manual `.github/workflows/mcp-registry.yml` publish that stays off until the owner runs it. Listing is pending. See `docs/mcp-server.md` and `docs/RELEASE.md`.

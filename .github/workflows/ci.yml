@@ -169,3 +169,34 @@ jobs:
       - name: Validate server.json against the official schema
         run: node scripts/validate-server-json.mjs --schema /tmp/mcp-server.schema.json
 
+  pack-smoke:
+    name: Pack smoke ${{ matrix.os }} Node 22
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Pack the tarball
+        run: npm pack
+
+      - name: Install the tarball and smoke-test the bin offline
+        run: node scripts/pack-smoke.mjs
+        env:
+          npm_config_offline: 'true'
+          npm_config_audit: 'false'
+          npm_config_fund: 'false'
+

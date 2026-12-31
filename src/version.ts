@@ -5,6 +5,6 @@
  * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
-export const VERSION = '2.5.0'
+export const VERSION = '2.6.0'
 
 export const USER_AGENT = `UltraProbe/${VERSION} (https://ultralab.tw/probe)`

@@ -79,13 +79,13 @@ CLEAN        skill      SKILL.md
 
 **隱私。** `--explain` 會把已遮罩的摘錄送到你設定的供應商。遮罩只盡力處理憑證形狀的字串（金鑰、權杖、JWT、驗證標頭、userinfo），無法辨識每一個秘密。不能交給該供應商的內容，請不要使用 `--explain`。
 
-## 2.5.0 更新
+## 2.6.0 更新
 
-這份原始碼是 **2.5.0**。npm 目前仍是 2.4.0。擁有者推上 `v2.5.0` tag 之後，GitHub Actions 會把 2.5.0 發佈到 npm。提示詞稽核仍是 28 項防禦，供應鏈掃描仍是 20 條內建規則。
+這份原始碼是 **2.6.0**。npm 目前仍是 2.4.0，直到擁有者推上 `v2.6.0` tag。2.5.0 從未發佈到 npm，所以 2.6.0 是 2.4.0 之後的第一個發佈，並包含兩者。推上該 tag 之後，GitHub Actions 會把 2.6.0 發佈到 npm。提示詞稽核仍是 28 項防禦，供應鏈掃描仍是 20 條內建規則。
 
 2.4.0 之後新增：`ultraprobe mcp`（讓寫程式代理掃描提示詞或資料夾）、`ultraprobe outage`（檢查你管理的公開網站）、寫給老闆看的月報（`report monthly --audience owner`）、README 快速開始、用 `v*` tag 做 npm 信任發佈，以及 Windows CI。供應鏈掃描會把變更紀錄、研究筆記、CSV 與引用範例裡的命中維持在 high 以下；隱藏 Unicode、提示注入，以及技能或 README 指示 `curl | bash` 或讀取 `~/.ssh`，仍維持 high。MCP 設定見 [docs/mcp-server.md](./docs/mcp-server.md)。發行步驟見 [docs/RELEASE.md](./docs/RELEASE.md)。
 
-這份原始碼在 2.5.0 說明之後，還有這些指令：
+2.6.0 也新增：
 
 - 安裝前先掃已發佈套件：`ultraprobe supply npm:<名稱>` 或 `pypi:<名稱>`。寫程式代理可呼叫 MCP 工具 `scan_package`；`ultraprobe mcp --offline` 會關閉這個工具。見 [docs/mcp-server.md](./docs/mcp-server.md)。
 - 讓 Claude Code、Codex 或 Cursor 在信任套件、技能或 MCP 設定之前先跑 UltraProbe：[docs/agent-hooks.md](./docs/agent-hooks.md)。
@@ -109,7 +109,7 @@ npm run build
 node bin/ultraprobe.mjs version
 ```
 
-這份原始碼的 `node bin/ultraprobe.mjs version` 會印出 `ultraprobe v2.5.0`。
+這份原始碼的 `node bin/ultraprobe.mjs version` 會印出 `ultraprobe v2.6.0`。
 
 ## 其他指令
 
@@ -181,7 +181,7 @@ ultraprobe scan --url https://example.com
 
 其他儲存庫可以釘選這個 repo 的 commit SHA，用複合 Action 跑 `ultraprobe scan` 並寫出 SARIF。輸入是 `file`、`prompt`、`url`、`threshold`、`sarif-file`、`upload-sarif`。至少給 `file`、`prompt` 或 `url` 其中一個。上傳 SARIF 需要 `security-events: write`。沒有 code scanning 時把 `upload-sarif` 設成 `false`。只有傳入 `url` 才會連網。
 
-這份原始碼是 **2.5.0**。npm 目前仍是 2.4.0。推上 `v2.5.0` tag 之後，`npx ultraprobe@latest` 才會裝到 2.5.0。
+這份原始碼是 **2.6.0**。npm 目前仍是 2.4.0。推上 `v2.6.0` tag 之後，`npx ultraprobe@latest` 才會裝到 2.6.0。
 
 ## Docker
 

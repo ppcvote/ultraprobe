@@ -9,13 +9,13 @@
     "source": "github",
     "id": "1269915075"
   },
-  "version": "2.5.0",
+  "version": "2.6.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "ultraprobe",
-      "version": "2.5.0",
+      "version": "2.6.0",
       "runtimeHint": "npx",
       "runtimeArguments": [
         {
