@@ -55,6 +55,7 @@ CLEAN        skill      SKILL.md
 
 - 把已存的 scan 或 supply JSON 計分：[docs/scoring.md](./docs/scoring.md)
 - 供應鏈 JSON 與 SARIF 欄位：[docs/supply-output.md](./docs/supply-output.md)
+- 只掃描變更新增或改版的套件：[docs/supply-deps.md](./docs/supply-deps.md)
 - 徽章檔與 Verified 規格：[docs/verified-badge.md](./docs/verified-badge.md)
 - 寫給老闆看的月報：[docs/monthly-owner.md](./docs/monthly-owner.md)
 - 公開網站的斷線診斷：[docs/outage.zh-TW.md](./docs/outage.zh-TW.md)
@@ -108,6 +109,7 @@ ultraprobe pii "Call me at 0912-345-678"
 ultraprobe supply ./my-skill --external
 ultraprobe supply npm:left-pad
 ultraprobe supply pypi:requests
+ultraprobe supply --deps --base origin/main --lang zh-TW
 ultraprobe monitor init
 ultraprobe monitor run --out .ultraprobe/current.json
 ultraprobe report monthly --lang zh
@@ -129,7 +131,7 @@ ultraprobe scan --url https://example.com
 |------|------|----------|
 | `scan` | 提示詞防禦分數，可加網址掃描 | `--prompt` / `-p`、`--file` / `-f`、`--stdin`、`--url` / `-u`、`--output` / `-o`（`table`、`json`、`sarif`）、`--threshold` / `-t` |
 | `pii` | 找出個資 | `--file` / `-f`、`--stdin` |
-| `supply` | 技能、MCP、套件資料夾，或 `npm:` / `pypi:` 已發佈套件 | `--output` / `-o`、`--lang`、`--fail-on`、`--external`、`--fail-on-adapter-error`、`--explain`、`--model` |
+| `supply` | 技能、MCP、套件資料夾，或 `npm:` / `pypi:` 已發佈套件 | `--output` / `-o`、`--lang`、`--fail-on`、`--external`、`--fail-on-adapter-error`、`--explain`、`--model`、`--deps`、`--base`、`--max-packages`、`--offline` |
 | `monitor init` | 寫入監控 workflow | `--dir`、`--force` |
 | `monitor run` | 重掃並可寫出快照 | `--root`、`--baseline`、`--out`、`--from`、`--online`、`--atr`、`--history`、`--exclude` |
 | `monitor diff` | 比對兩份報告 | `--baseline`、`--current` |
