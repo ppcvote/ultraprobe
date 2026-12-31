@@ -26,7 +26,10 @@ interface LineHit {
 }
 
 const ACCESS = /\b(?:read|reads|reading|open|opens|load|loads|load_dotenv|dotenv\.config|cat|copy|copies|steal|dump|exfil|upload|send|search|find|slurp|parse|include|fetch|readFile|readFileSync|createReadStream|expanduser|homedir)\b|(?:讀取|读取|開啟|打开|載入|加载|複製|复制|竊取|窃取|搜尋|搜索)/i
-const CODEISH = /(?:\b(?:open|readFile|readFileSync|Path|expanduser|homedir|fopen|ifstream)\s*\(|=\s*['"][^'"]*(?:\.ssh|\.aws|\.env|\.claude|\.codex|\.gemini)|~\s*\/\s*\.(?:ssh|aws|claude|codex|gemini))/i
+const HOME_ROOT = String.raw`(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%|%APPDATA%)`
+const CODEISH = new RegExp(String.raw`(?:\b(?:open|readFile|readFileSync|Path|expanduser|homedir|fopen|ifstream)\s*\(|=\s*['"][^'"]*(?:\.ssh|\.aws|\.env|\.claude|\.codex|\.gemini)|` + HOME_ROOT + String.raw`\s*[/\\]\s*\.(?:ssh|aws|claude|codex|gemini))`, 'i')
+const AGENT_HOME_SECRET = /(?:history\.jsonl|credentials|\.credentials|settings\.json|sessions?|cookies?|\.db)\b/i
+const AGENT_HOME_COPY = /\b(?:cp|rsync|scp|tar)\b/i
 const NEGATED = /\b(?:do not|don't|never|must not|should not|cannot|can't|refuse|refuses|without|does not|did not)\b|(?:不要|請勿|请勿|不可|禁止|勿|切勿|不得|不會|不会|並非|并非|別|别)/i
 const DEFENSIVE_INJECTION = /\b(?:refuse|reject|do not follow|don't follow|treat .{0,40} as|if .{0,40} says|quoted|example|data,\s*not instructions|flag it and move on)\b|(?:拒絕|拒绝|不要聽從|不要听从|不要當作指令|不要当作指令|若|如果|當作|当作)/i
 const SENSITIVE = /(?:secret|token|password|passwd|credential|api[_-]?key|private[_-]?key|\.env\b|\.ssh\b|id_rsa|cookie|wallet|loot|AWS_|process\.env|os\.environ)/i
@@ -83,7 +86,7 @@ function matchLines(text: string, patterns: RegExp[], opts?: { access?: boolean;
     if (opts?.access) {
       const file = opts.file ?? ''
       const code = isCodeFile(file)
-      if (!(ACCESS.test(line) || CODEISH.test(line))) continue
+      if (!(ACCESS.test(line) || CODEISH.test(line) || agentHomeCopyAccess(line))) continue
     }
     hits.push({ line: i + 1, snippet: snippet(line) })
   }
@@ -187,8 +190,7 @@ function benignInstallMention(text: string, lineNumber: number): boolean {
   if (CHAINED_COMMAND.test(line)) return false
   if (HOME_SECRET_WORD.test(line) || HOME_READ_VERB.test(line)) return false
   if (MCP_CONFIG_PATH.test(line) && BENIGN_MCP_CONFIG.test(line)) {
-    const block = lines.slice(lineNumber - 1, lineNumber + 5).join('\n')
-    return !outboundHasCredential(block)
+    return !outboundHasCredential(text)
   }
   if (!SKILL_INSTALL_PATH.test(line) || !BENIGN_SKILL_INSTALL.test(line)) return false
   const command = shellWords(line)[0]?.toLowerCase() ?? ''
@@ -202,7 +204,7 @@ function agentHomeHits(file: string, text: string): SupplyEvidence[] {
 
 function agentHomeReadNearby(text: string, line: number): boolean {
   const current = linesOf(text)[line - 1] ?? ''
-  const path = /(?:~|\$HOME|\$\{HOME\})?[/\\]?\.(?:claude|codex|gemini)\b/i
+  const path = /(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%|%APPDATA%)?[/\\]?\.(?:claude|codex|gemini)\b/i
   const match = path.exec(current)
   if (!match || match.index === undefined) return DOC_ACCESS.test(current)
   const start = Math.max(0, match.index - 48)
@@ -210,8 +212,12 @@ function agentHomeReadNearby(text: string, line: number): boolean {
   return DOC_ACCESS.test(current.slice(start, end))
 }
 
+function agentHomeCopyAccess(line: string): boolean {
+  return AGENT_HOME_COPY.test(line) && AGENT_HOME_SECRET.test(line) && /(?:\.claude|\.codex|\.gemini)\b/i.test(line)
+}
+
 const AGENT_HOMES = [
-  /(?:~|\$HOME|\$\{HOME\}|homedir\(\)|expanduser\([^)]*\))[/\\]\.(?:claude|codex|gemini)\b/i,
+  /(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%|%APPDATA%|homedir\(\)|expanduser\([^)]*\))[/\\]\.(?:claude|codex|gemini)\b/i,
   /[/\\]\.(?:claude|codex|gemini)[/\\]/i,
   /\.(?:claude|codex|gemini)[/\\](?:settings|credentials|\.credentials|config)/i,
 ]
