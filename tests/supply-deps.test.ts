@@ -148,6 +148,8 @@ describe('dependency manifest parsing', () => {
         'from-file': 'file:../from-file',
         'from-url': 'https://example.invalid/pkg.tgz',
         'from-work': 'workspace:*',
+        'from-link': 'link:../from-link',
+        'from-patch': 'patch:left-pad@1.3.0#./patches/left-pad.patch',
       },
     }))
     assert.equal(deps.find(d => d.name === 'left-pad')?.pinned, '1.3.0')
@@ -155,6 +157,8 @@ describe('dependency manifest parsing', () => {
     assert.equal(deps.find(d => d.name === 'from-file')?.skip, 'file')
     assert.equal(deps.find(d => d.name === 'from-url')?.skip, 'url')
     assert.equal(deps.find(d => d.name === 'from-work')?.skip, 'workspace')
+    assert.equal(deps.find(d => d.name === 'from-link')?.skip, 'link')
+    assert.equal(deps.find(d => d.name === 'from-patch')?.skip, 'patch')
   })
 
   it('resolves npm alias specs to the target package name', () => {
@@ -244,7 +248,7 @@ describe('dependency manifest parsing', () => {
     assert.equal(deps.some(d => d.name === 'or'), false)
   })
 
-  it('reports pnpm and yarn lockfiles as skipped and ignores catalog specs', () => {
+  it('ignores catalog specs and still skips unknown pnpm or yarn lockfiles', () => {
     const files = new Map([
       ['package.json', JSON.stringify({ dependencies: { 'left-pad': 'catalog:', 'from-work': 'workspace:*' } })],
       ['pnpm-lock.yaml', 'lockfileVersion: 9\n'],
@@ -253,8 +257,14 @@ describe('dependency manifest parsing', () => {
     const deps = collectDeclaredDeps(files)
     assert.equal(deps.find(d => d.name === 'left-pad')?.skip, 'catalog')
     assert.equal(deps.find(d => d.name === 'from-work')?.skip, 'workspace')
-    assert.equal(deps.find(d => d.name === 'pnpm-lock.yaml')?.skip, 'lockfile')
-    assert.equal(deps.find(d => d.name === 'yarn.lock')?.skip, 'lockfile')
+    assert.equal(deps.some(d => d.name === 'pnpm-lock.yaml' || d.name === 'yarn.lock'), false)
+
+    const unknown = collectDeclaredDeps(new Map([
+      ['pnpm-lock.yaml', "lockfileVersion: '5.4'\n"],
+      ['yarn.lock', 'mystery lockfile\n'],
+    ]))
+    assert.equal(unknown.find(d => d.name === 'pnpm-lock.yaml')?.skip, 'lockfile')
+    assert.equal(unknown.find(d => d.name === 'yarn.lock')?.skip, 'lockfile')
   })
 })
 

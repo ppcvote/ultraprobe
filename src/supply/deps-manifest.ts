@@ -6,9 +6,17 @@
  */
 
 import { basename } from 'node:path'
+import {
+  isCappedLockfilePath,
+  lockfileLimitReason,
+  parsePoetryLock,
+  parsePnpmLock,
+  parseUvLock,
+  parseYarnLock,
+} from './deps-lockfiles.js'
 
 export type DepEcosystem = 'npm' | 'pypi'
-export type DepSkipKind = 'git' | 'file' | 'url' | 'workspace' | 'catalog' | 'lockfile' | 'other'
+export type DepSkipKind = 'git' | 'file' | 'url' | 'workspace' | 'link' | 'patch' | 'catalog' | 'lockfile' | 'other'
 
 export interface DeclaredDep {
   ecosystem: DepEcosystem
@@ -17,7 +25,16 @@ export interface DeclaredDep {
   /** Exact version from a lockfile or a pinned spec, when known. */
   pinned?: string
   skip?: DepSkipKind
+  /** Clear skip text for unsupported, oversized, or malformed lockfiles. */
+  skipReason?: string
   file: string
+}
+
+export {
+  parsePnpmLock,
+  parseYarnLock,
+  parseUvLock,
+  parsePoetryLock,
 }
 
 const SKIP_DIR_NAMES = new Set([
@@ -37,6 +54,8 @@ export function isManifestPath(rel: string): boolean {
     || base === 'pyproject.toml'
     || base === 'pnpm-lock.yaml'
     || base === 'yarn.lock'
+    || base === 'uv.lock'
+    || base === 'poetry.lock'
   ) return true
   return /^requirements.*\.txt$/i.test(base)
 }
@@ -65,7 +84,9 @@ export function classifyNpmSpec(spec: string): { skip?: DepSkipKind; pinned?: st
   const lower = value.toLowerCase()
   if (lower.startsWith('catalog:')) return { skip: 'catalog' }
   if (lower.startsWith('workspace:')) return { skip: 'workspace' }
-  if (lower.startsWith('file:') || lower.startsWith('link:') || lower.startsWith('portal:')) return { skip: 'file' }
+  if (lower.startsWith('file:')) return { skip: 'file' }
+  if (lower.startsWith('link:') || lower.startsWith('portal:')) return { skip: 'link' }
+  if (lower.startsWith('patch:')) return { skip: 'patch' }
   if (
     lower.startsWith('git+')
     || lower.startsWith('git:')
@@ -231,6 +252,17 @@ function parseLockDependencies(file: string, deps: Record<string, unknown>, out:
 }
 
 export function parsePackageLock(file: string, text: string): DeclaredDep[] {
+  const limit = lockfileLimitReason(text)
+  if (limit) {
+    return [{
+      ecosystem: 'npm',
+      name: basename(file.replace(/\\/g, '/')),
+      spec: limit,
+      skip: 'lockfile',
+      skipReason: limit,
+      file,
+    }]
+  }
   let json: unknown
   try {
     json = JSON.parse(text) as unknown
@@ -361,36 +393,39 @@ export function parseManifest(file: string, text: string): DeclaredDep[] {
   if (base === 'package-lock.json' || base === 'npm-shrinkwrap.json') return parsePackageLock(file, text)
   if (base === 'pyproject.toml') return parsePyproject(file, text)
   if (/^requirements.*\.txt$/i.test(base)) return parseRequirements(file, text)
-  if (base === 'pnpm-lock.yaml' || base === 'yarn.lock') {
-    return [{
-      ecosystem: 'npm',
-      name: base,
-      spec: base,
-      skip: 'lockfile',
-      file,
-    }]
-  }
+  if (base === 'pnpm-lock.yaml') return parsePnpmLock(file, text)
+  if (base === 'yarn.lock') return parseYarnLock(file, text)
+  if (base === 'uv.lock') return parseUvLock(file, text)
+  if (base === 'poetry.lock') return parsePoetryLock(file, text)
   return []
 }
 
+function isNpmLockfile(file: string): boolean {
+  return /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock)$/i.test(file.replace(/\\/g, '/'))
+}
+
+function isPypiLockfile(file: string): boolean {
+  return /(?:^|\/)(?:uv\.lock|poetry\.lock)$/i.test(file.replace(/\\/g, '/'))
+}
+
 function isLockfile(file: string): boolean {
-  return /(?:^|\/)(?:package-lock|npm-shrinkwrap)\.json$/i.test(file.replace(/\\/g, '/'))
+  return isNpmLockfile(file) || isPypiLockfile(file)
 }
 
 /**
- * Merge manifests so lockfile pins win over ranges for the same npm name.
+ * Merge manifests so lockfile pins win over ranges for the same name.
  * Transitive lockfile packages stay in the inventory.
  */
 export function mergeDeclaredDeps(deps: DeclaredDep[]): DeclaredDep[] {
   const lockedNames = new Set<string>()
   for (const dep of deps) {
-    if (dep.ecosystem === 'npm' && isLockfile(dep.file) && !dep.skip) lockedNames.add(depKey(dep))
+    if (isLockfile(dep.file) && !dep.skip) lockedNames.add(depKey(dep))
   }
 
   const merged: DeclaredDep[] = []
   const seen = new Set<string>()
   for (const dep of deps) {
-    if (dep.ecosystem === 'npm' && !dep.skip && !isLockfile(dep.file) && lockedNames.has(depKey(dep))) {
+    if (!dep.skip && !isLockfile(dep.file) && lockedNames.has(depKey(dep))) {
       continue
     }
     const id = `${scanIdentity(dep)}:${dep.skip ?? ''}`

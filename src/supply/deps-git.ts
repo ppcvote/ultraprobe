@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { isManifestPath, isSkippedDir } from './deps-manifest.js'
+import { isCappedLockfilePath, LOCKFILE_OVERSIZED_MARK, MAX_LOCKFILE_BYTES } from './deps-lockfiles.js'
 
 export interface GitRun {
   code: number | null
@@ -105,7 +106,12 @@ export function readWorkingManifests(root: string): Map<string, string> {
   for (const rel of listWorkingManifests(root)) {
     const abs = resolve(root, rel)
     try {
-      if (!statSync(abs).isFile()) continue
+      const st = statSync(abs)
+      if (!st.isFile()) continue
+      if (isCappedLockfilePath(rel) && st.size > MAX_LOCKFILE_BYTES) {
+        files.set(rel, LOCKFILE_OVERSIZED_MARK)
+        continue
+      }
       files.set(rel, readFileSync(abs, 'utf8'))
     } catch {
       // Unreadable manifests are skipped; the scan reports remaining packages.
@@ -119,6 +125,10 @@ export function readRefManifests(cwd: string, ref: string): Map<string, string> 
   for (const rel of listRefManifests(cwd, ref)) {
     const shown = runGit(cwd, ['show', `${ref}:${rel}`])
     if (shown.code !== 0) continue
+    if (isCappedLockfilePath(rel) && shown.stdout.length > MAX_LOCKFILE_BYTES) {
+      files.set(rel, LOCKFILE_OVERSIZED_MARK)
+      continue
+    }
     files.set(rel, shown.stdout)
   }
   return files

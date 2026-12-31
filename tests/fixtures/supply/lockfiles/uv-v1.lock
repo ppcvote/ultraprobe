@@ -1,0 +1,28 @@
+version = 1
+revision = 1
+requires-python = ">=3.11"
+
+[[package]]
+name = "six"
+version = "1.16.0"
+source = { registry = "https://pypi.org/simple" }
+
+[[package]]
+name = "from-git"
+version = "0.1.0"
+source = { git = "https://github.com/example/from-git.git" }
+
+[[package]]
+name = "from-file"
+version = "0.1.0"
+source = { path = "vendor/from-file" }
+
+[[package]]
+name = "from-url"
+version = "0.1.0"
+source = { url = "https://example.invalid/from-url.whl" }
+
+[[package]]
+name = "app"
+version = "0.1.0"
+source = { virtual = "." }

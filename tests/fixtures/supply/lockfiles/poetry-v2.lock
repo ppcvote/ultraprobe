@@ -1,0 +1,45 @@
+[[package]]
+name = "six"
+version = "1.16.0"
+description = "Python 2 and 3 compatibility utilities"
+optional = false
+python-versions = ">=2.7"
+
+[[package]]
+name = "from-git"
+version = "0.1.0"
+description = "git dependency"
+optional = false
+python-versions = "*"
+
+[package.source]
+type = "git"
+url = "https://github.com/example/from-git.git"
+reference = "main"
+
+[[package]]
+name = "from-file"
+version = "0.1.0"
+description = "file dependency"
+optional = false
+python-versions = "*"
+
+[package.source]
+type = "file"
+url = "vendor/from-file"
+
+[[package]]
+name = "from-url"
+version = "0.1.0"
+description = "url dependency"
+optional = false
+python-versions = "*"
+
+[package.source]
+type = "url"
+url = "https://example.invalid/from-url.tar.gz"
+
+[metadata]
+lock-version = "2.0"
+python-versions = "^3.11"
+content-hash = "abc"
