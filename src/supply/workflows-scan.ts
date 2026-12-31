@@ -1,5 +1,5 @@
 /**
- * ultraprobe — offline scan of GitHub Actions `uses:` supply-chain risks.
+ * ultraprobe — offline scan of GitHub Actions workflow supply-chain and hardening risks.
  * Does not resolve tags, call the network, or execute workflow files.
  *
  * MIT License — Copyright (c) 2026 Ultra Lab
@@ -15,6 +15,7 @@ import { discoverWorkflowFiles, isActionManifest, isCompositeActionText, isWorkf
 import { resolveCompareRefs, runGit } from './deps-git.js'
 import { SEVERITY_RANK, type SupplyFinding, type SupplyItem, type SupplyReport } from './types.js'
 import { HARD_FILE_BYTES, MAX_FILE_BYTES, type DiscoveredFile } from './discover.js'
+import { findingsForHardening, hardeningIdentity } from './workflows-harden.js'
 
 const FULL_SHA = /^[0-9a-f]{40}$/i
 const DIGEST = /@sha256:[0-9a-f]{64}$/i
@@ -86,6 +87,17 @@ function isBlockScalarStart(trimmed: string): boolean {
   return /:\s*[|>][+-]?\s*(?:#.*)?$/.test(trimmed)
 }
 
+function addInlineTriggers(names: Set<string>, rest: string): void {
+  if (rest.startsWith('{')) {
+    for (const match of rest.matchAll(/([A-Za-z0-9_]+)\s*:/g)) names.add(match[1]!)
+    return
+  }
+  for (const part of rest.replace(/^\[/, '').replace(/\]$/, '').split(',')) {
+    const name = stripQuotes(part)
+    if (name) names.add(name)
+  }
+}
+
 function triggerNames(text: string): Set<string> {
   const names = new Set<string>()
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/)
@@ -113,10 +125,7 @@ function triggerNames(text: string): Set<string> {
       onIndent = indent
       const rest = onLine[1]!.replace(/#.*$/, '').trim()
       if (rest !== '') {
-        for (const part of rest.replace(/^\[/, '').replace(/\]$/, '').split(',')) {
-          const name = stripQuotes(part)
-          if (name) names.add(name)
-        }
+        addInlineTriggers(names, rest)
         inOn = false
       }
       continue
@@ -128,6 +137,11 @@ function triggerNames(text: string): Set<string> {
       if (onLine && indent === 0) {
         inOn = true
         onIndent = indent
+        const rest = onLine[1]!.replace(/#.*$/, '').trim()
+        if (rest !== '') {
+          addInlineTriggers(names, rest)
+          inOn = false
+        }
       }
       continue
     }
@@ -550,7 +564,7 @@ function buildWorkflowReport(
 
 /**
  * Scan proposed workflow or composite action text.
- * When `baseText` is set, only newly introduced or changed `uses:` refs are reported.
+ * When `baseText` is set, only newly introduced or changed findings are reported.
  */
 export function scanWorkflowContent(
   filePath: string,
@@ -641,8 +655,21 @@ function scanFiles(
     if (file.oversized || file.unscanned) findings.push(oversizedFinding(itemId, file.path, file.unscanned === true))
     if (file.unscanned) continue
     const current = extractUses(file.text)
-    const selected = baseFiles ? changedUses(current, baseFiles.get(file.path.replace(/\\/g, '/'))) : current
+    const baseText = baseFiles ? baseFiles.get(file.path.replace(/\\/g, '/')) : undefined
+    const selected = baseFiles ? changedUses(current, baseText) : current
     for (const uses of selected) findings.push(...findingsForUses(itemId, file.path, file.text, uses))
+    const hardened = findingsForHardening({ itemId, file: file.path, text: file.text })
+    if (!baseFiles) {
+      findings.push(...hardened)
+      continue
+    }
+    const previous = new Set(
+      (baseText === undefined ? [] : findingsForHardening({ itemId, file: file.path, text: baseText }))
+        .map(hardeningIdentity),
+    )
+    for (const hit of hardened) {
+      if (!previous.has(hardeningIdentity(hit))) findings.push(hit)
+    }
   }
   return { items, findings }
 }
