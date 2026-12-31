@@ -18,6 +18,7 @@ import { fetchAllowlistedJson } from '../src/monitor/fetch.js'
 import { runMonitor } from '../src/monitor/scan.js'
 import { discoverMonitorFiles } from '../src/monitor/discover.js'
 import { runSupplyScan } from '../src/monitor/scan.js'
+import { collectExcludes, DEFAULT_MONITOR_EXCLUDES } from '../src/monitor/exclude.js'
 import { initMonitorWorkflow, readWorkflowTemplate, renderWorkflowTemplate } from '../src/monitor/workflow.js'
 import { formatIssueBody, upsertMonitorIssue, ISSUE_MARKER } from '../src/monitor/issue.js'
 import { spawnTs } from './fixtures/spawn-ts.js'
@@ -228,6 +229,7 @@ describe('discover skips symlinks outside the scan root', () => {
       writeFileSync(join(dir, '.ultraprobe', 'prev', 'baseline.json'), snapshot)
       writeFileSync(join(dir, '.ultraprobe', 'history', 'first.json'), snapshot)
 
+      assert.deepEqual(collectExcludes(dir), [...DEFAULT_MONITOR_EXCLUDES])
       const second = await runMonitor({ root: dir })
       assert.equal(second.findings.some(f => (f.path ?? '').startsWith('.ultraprobe/')), false)
       assert.deepEqual(

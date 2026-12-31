@@ -2,6 +2,7 @@
   "exclude": [
     "tests",
     "README.md",
+    "contrib/atr",
     ".ultraprobe/baseline.json",
     ".ultraprobe/current.json",
     ".ultraprobe/history",
