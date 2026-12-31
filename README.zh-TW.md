@@ -97,7 +97,7 @@ CLEAN        skill      SKILL.md
 - `--deps` 會讀 `pnpm-lock.yaml`（v6/v9）、`yarn.lock`（classic 與 Berry）、`uv.lock`、`poetry.lock` 的確切版本：[docs/supply-deps.md](./docs/supply-deps.md)。
 - GitHub Action 會寫 Markdown job summary（`summary-lang` 為 `en` 或 `zh-TW`），並可選擇貼一則固定 PR 留言（`pr-comment`；需要 `pull-requests: write`；fork PR 與 HTTP 403 會略過；拒絕 `pull_request_target`；只在留言時傳入 token；deps 掃描只跑一次）：[docs/github-action.md](./docs/github-action.md)。
 - MCP 工具 `scan_deps` 執行與 `--deps` 相同的掃描。路徑與 git 根目錄必須落在伺服器根目錄內；以 `-` 開頭的 `base` 會被拒絕；`--offline` 會隱藏這個工具：[docs/mcp-server.md](./docs/mcp-server.md)。
-- GitHub Action 輸入 `scan-rules` 與 `scan-mcp-config` 預設關閉。MCP 稽核只讀儲存庫內的 `.mcp.json`、`.cursor/mcp.json`、`.vscode/mcp.json`。把目錄傳給 `--mcp-config` 時，也只稽核這些專案檔：[docs/github-action.md](./docs/github-action.md)。
+- GitHub Action 輸入 `scan-rules`、`scan-mcp-config` 與 `scan-workflows` 預設關閉。MCP 稽核只讀儲存庫內的 `.mcp.json`、`.cursor/mcp.json`、`.vscode/mcp.json`。把目錄傳給 `--mcp-config` 時，也只稽核這些專案檔：[docs/github-action.md](./docs/github-action.md)。
 - 後續實測修正：Yarn Berry metadata 10、pnpm 帶 peer 後綴的版本、外掛 `.mcp.json` 的遠端項目、從其他工作目錄使用 `scan_deps --root`，以及兩項誤報修正：[docs/supply-deps.md](./docs/supply-deps.md)。
 - 稽核用戶端已設定的 MCP 伺服器，而且不會啟動那些伺服器：[docs/mcp-config-audit.md](./docs/mcp-config-audit.md)。
 - 用 `ultraprobe supply --rules`、MCP `scan_rules` 或寫入時的 hook 掃描代理指令檔：[docs/rules-scan.md](./docs/rules-scan.md)。
@@ -194,7 +194,7 @@ ultraprobe scan --url https://example.com
 
 ## GitHub Action
 
-其他儲存庫可以釘選這個 repo 的 commit SHA，用複合 Action 跑 `ultraprobe scan` 並寫出 SARIF。輸入是 `file`、`prompt`、`url`、`scan-deps`、`scan-rules`、`scan-mcp-config`、`threshold`、`sarif-file`、`upload-sarif`、`summary-lang`、`pr-comment`、`baseline`。在 `pull_request` 上，`baseline` 只讀目標 commit 的基準檔，不讀 PR 開頭那一份。至少給 `file`、`prompt` 或 `url` 其中一個，或在 pull request 上把 `scan-deps` 設成 `true`，或開啟 `scan-rules` / `scan-mcp-config`。`scan-rules` 與 `scan-mcp-config` 預設關閉。MCP 稽核只看儲存庫內設定，不讀 runner 家目錄。上傳 SARIF 需要 `security-events: write`。沒有 code scanning 時把 `upload-sarif` 設成 `false`。只有傳入 `url` 才會連網。Action 會把摘要寫進 job summary；`pr-comment` 需要 `pull-requests: write`。說明見 [docs/github-action.md](./docs/github-action.md)。
+其他儲存庫可以釘選這個 repo 的 commit SHA，用複合 Action 跑 `ultraprobe scan` 並寫出 SARIF。輸入是 `file`、`prompt`、`url`、`scan-deps`、`scan-rules`、`scan-mcp-config`、`scan-workflows`、`threshold`、`sarif-file`、`upload-sarif`、`summary-lang`、`pr-comment`、`baseline`。在 `pull_request` 上，`baseline` 只讀目標 commit 的基準檔，不讀 PR 開頭那一份。至少給 `file`、`prompt` 或 `url` 其中一個，或在 pull request 上把 `scan-deps` 設成 `true`，或開啟 `scan-rules` / `scan-mcp-config` / `scan-workflows`。`scan-rules`、`scan-mcp-config` 與 `scan-workflows` 預設關閉。MCP 稽核只看儲存庫內設定，不讀 runner 家目錄。`scan-workflows` 在 `pull_request` 上只回報變更的 `uses:` 行。上傳 SARIF 需要 `security-events: write`。沒有 code scanning 時把 `upload-sarif` 設成 `false`。只有傳入 `url` 才會連網。Action 會把摘要寫進 job summary；`pr-comment` 需要 `pull-requests: write`。說明見 [docs/github-action.md](./docs/github-action.md)。台灣使用時可把 `summary-lang` 設成 `zh-TW`。
 
 這份原始碼是 **2.6.0**。npm 目前仍是 2.4.0。推上 `v2.6.0` tag 之後，`npx ultraprobe@latest` 才會裝到 2.6.0。
 

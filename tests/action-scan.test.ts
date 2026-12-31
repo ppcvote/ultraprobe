@@ -73,6 +73,7 @@ function runScanSh(options: {
     INPUT_SCAN_DEPS: 'false',
     INPUT_SCAN_RULES: 'false',
     INPUT_SCAN_MCP_CONFIG: 'false',
+    INPUT_SCAN_WORKFLOWS: 'false',
     INPUT_PR_COMMENT: 'false',
     INPUT_SUMMARY_LANG: 'en',
     GITHUB_TOKEN: 'scanner-must-not-see-this-token',
@@ -80,6 +81,9 @@ function runScanSh(options: {
     ...options.env,
   }
   if (!options.env?.PR_BASE_SHA) delete env.PR_BASE_SHA
+  if (!options.env?.GITHUB_EVENT_NAME) delete env.GITHUB_EVENT_NAME
+  if (!options.env?.GITHUB_BASE_REF) delete env.GITHUB_BASE_REF
+  if (!options.env?.GITHUB_HEAD_REF) delete env.GITHUB_HEAD_REF
 
   const args = [bashPath(SCAN_SH)]
   let guardDir: string | undefined
@@ -120,10 +124,11 @@ function assertNoSecret(text: string): void {
 }
 
 describe('action.yml opt-in scanner defaults', () => {
-  it('defaults scan-rules and scan-mcp-config to false', () => {
+  it('defaults scan-rules, scan-mcp-config, and scan-workflows to false', () => {
     const action = readFileSync(join(ROOT, 'action.yml'), 'utf8')
     assert.match(action, /scan-rules:[\s\S]*?default: 'false'/)
     assert.match(action, /scan-mcp-config:[\s\S]*?default: 'false'/)
+    assert.match(action, /scan-workflows:[\s\S]*?default: 'false'/)
     assert.match(action, /GITHUB_TOKEN: \$\{\{ inputs\.pr-comment == 'true' && github\.token \|\| '' \}\}/)
   })
 })
@@ -171,6 +176,25 @@ describe('saved JSON render for rules and MCP config', () => {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  it('re-renders a workflows scan from JSON with the same fail-on exit code', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-render-workflows-'))
+    try {
+      const jsonPath = join(dir, 'workflows.json')
+      const fixture = fileURLToPath(new URL('./fixtures/workflows-scan/branch', import.meta.url))
+      const scanned = spawnTs('./run-cli.ts', ['supply', '--workflows', fixture, '--lang', 'en', '--fail-on', 'high', '-o', 'json'])
+      assert.equal(scanned.code, 1, scanned.err)
+      writeFileSync(jsonPath, scanned.out)
+      const table = spawnTs('./run-cli.ts', ['report', 'supply', '--from', jsonPath, '--lang', 'en', '--fail-on', 'high', '-o', 'table'])
+      const sarif = spawnTs('./run-cli.ts', ['report', 'supply', '--from', jsonPath, '--lang', 'en', '--fail-on', 'high', '-o', 'sarif'])
+      assert.equal(table.code, 1, table.err)
+      assert.equal(sarif.code, 1, sarif.err)
+      assert.match(table.out, /workflow scan/)
+      assert.equal(JSON.parse(sarif.out).version, '2.1.0')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })
 
 describe('scan.sh rules and MCP config', { skip: !bashAvailable() }, () => {
@@ -186,9 +210,11 @@ describe('scan.sh rules and MCP config', { skip: !bashAvailable() }, () => {
       assert.equal(r.scanExit, '0', r.err + r.out)
       assert.doesNotMatch(r.out, /Rules SARIF:/)
       assert.doesNotMatch(r.out, /MCP config SARIF:/)
+      assert.doesNotMatch(r.out, /Workflows SARIF:/)
       assert.match(r.summary, /Prompt scan/)
       assert.doesNotMatch(r.summary, /Agent instruction scan/)
       assert.doesNotMatch(r.summary, /MCP config audit/)
+      assert.doesNotMatch(r.summary, /Workflow pin scan/)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -268,6 +294,96 @@ describe('scan.sh rules and MCP config', { skip: !bashAvailable() }, () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
       rmSync(home, { recursive: true, force: true })
+    }
+  })
+
+  it('scans workspace workflows once, writes the summary, and fails on high findings', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-action-workflows-'))
+    try {
+      mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
+      writeFileSync(
+        join(dir, '.github', 'workflows', 'ci.yml'),
+        readFileSync(join(ROOT, 'tests/fixtures/workflows-scan/branch/.github/workflows/ci.yml')),
+      )
+      const r = runScanSh({
+        cwd: dir,
+        env: { INPUT_SCAN_WORKFLOWS: 'true' },
+        tokenGuard: true,
+      })
+      assert.equal(r.code, 0, r.err + r.out)
+      assert.equal(r.scanExit, '1', r.err + r.out)
+      assert.match(r.out, /workflow scan/)
+      assert.match(r.out, /Workflows SARIF:/)
+      assert.equal([...r.out.matchAll(/Workflows SARIF:/g)].length, 1)
+      assert.match(r.summary, /Workflow pin scan/)
+      assert.match(r.summary, /supply-workflow-branch/)
+      assert.equal(JSON.parse(r.sarif).version, '2.1.0')
+      assert.doesNotMatch(r.err, /scanner received a GitHub token/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('on pull_request, scan-workflows reports only uses: lines changed versus the PR base', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-action-workflows-base-'))
+    try {
+      const git = (args: string[]) => spawnSync('git', args, { cwd: dir, encoding: 'utf8' })
+      assert.equal(git(['init']).status, 0)
+      git(['config', 'user.email', 'workflows@example.invalid'])
+      git(['config', 'user.name', 'Workflows Test'])
+      git(['config', 'commit.gpgsign', 'false'])
+      mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
+      writeFileSync(join(dir, '.github', 'workflows', 'ci.yml'), [
+        'name: CI',
+        'on: push',
+        'jobs:',
+        '  build:',
+        '    runs-on: ubuntu-latest',
+        '    steps:',
+        '      - uses: actions/checkout@v4',
+        '      - uses: actions/setup-node@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7',
+        '',
+      ].join('\n'))
+      assert.equal(git(['add', '.github/workflows/ci.yml']).status, 0)
+      assert.equal(git(['commit', '-m', 'base']).status, 0)
+      const baseSha = git(['rev-parse', 'HEAD']).stdout.trim()
+      writeFileSync(join(dir, '.github', 'workflows', 'ci.yml'), [
+        'name: CI',
+        'on: push',
+        'jobs:',
+        '  build:',
+        '    runs-on: ubuntu-latest',
+        '    steps:',
+        '      - uses: actions/checkout@v4',
+        '      - uses: actions/setup-node@v4',
+        '',
+      ].join('\n'))
+
+      const full = runScanSh({
+        cwd: dir,
+        env: { INPUT_SCAN_WORKFLOWS: 'true' },
+      })
+      assert.equal(full.scanExit, '0', full.err + full.out)
+      assert.match(full.out, /actions\/checkout@v4/)
+      assert.match(full.out, /actions\/setup-node@v4/)
+
+      const pr = runScanSh({
+        cwd: dir,
+        env: {
+          INPUT_SCAN_WORKFLOWS: 'true',
+          GITHUB_EVENT_NAME: 'pull_request',
+          PR_BASE_SHA: baseSha,
+        },
+        tokenGuard: true,
+      })
+      assert.equal(pr.scanExit, '0', pr.err + pr.out)
+      assert.match(pr.out, /actions\/setup-node@v4/)
+      assert.doesNotMatch(pr.out, /actions\/checkout@v4/)
+      assert.match(pr.out, /Workflows SARIF:/)
+      assert.equal([...pr.out.matchAll(/Workflows SARIF:/g)].length, 1)
+      assert.doesNotMatch(pr.err, /scanner received a GitHub token/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
     }
   })
 

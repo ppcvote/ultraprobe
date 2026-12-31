@@ -11,6 +11,7 @@ sarif_file="${INPUT_SARIF_FILE:-ultraprobe.sarif}"
 scan_deps="${INPUT_SCAN_DEPS:-false}"
 scan_rules="${INPUT_SCAN_RULES:-false}"
 scan_mcp_config="${INPUT_SCAN_MCP_CONFIG:-false}"
+scan_workflows="${INPUT_SCAN_WORKFLOWS:-false}"
 summary_lang="${INPUT_SUMMARY_LANG:-en}"
 pr_comment="${INPUT_PR_COMMENT:-false}"
 baseline="${INPUT_BASELINE:-}"
@@ -149,6 +150,7 @@ prompt_json="${workdir}/prompt.json"
 deps_json="${workdir}/deps.json"
 rules_json="${workdir}/rules.json"
 mcp_json="${workdir}/mcp.json"
+workflows_json="${workdir}/workflows.json"
 payload_json="${workdir}/payload.json"
 summary_md="${workdir}/summary.md"
 
@@ -161,6 +163,45 @@ rules_ran=0
 rules_error=0
 mcp_ran=0
 mcp_error=0
+workflows_ran=0
+workflows_error=0
+
+compare_ref=""
+compare_ref_resolved=0
+
+fetch_base() {
+  local spec="$1"
+  if [[ -z "$spec" || "$spec" == -* ]]; then
+    return 1
+  fi
+  git fetch --no-tags origin --end-of-options "$spec" >/dev/null 2>&1 || return 1
+  if [[ "$(git rev-parse --is-shallow-repository 2>/dev/null || echo false)" == "true" ]]; then
+    git fetch --unshallow --no-tags origin >/dev/null 2>&1 \
+      || git fetch --deepen=1000 --no-tags origin >/dev/null 2>&1 \
+      || true
+  fi
+}
+
+# Same pull_request compare ref as scan-deps: PR base SHA, else GITHUB_BASE_REF.
+resolve_compare_ref() {
+  if [[ "$compare_ref_resolved" -eq 1 ]]; then
+    return 0
+  fi
+  compare_ref_resolved=1
+  local base_sha="${PR_BASE_SHA:-}"
+  local base_ref="${GITHUB_BASE_REF:-}"
+  if [[ -n "$base_sha" && "$base_sha" != -* ]]; then
+    fetch_base "$base_sha" || true
+    compare_ref="$base_sha"
+  elif [[ -n "$base_ref" && "$base_ref" != -* ]]; then
+    fetch_base "$base_ref" || true
+    if git rev-parse --verify --end-of-options "origin/${base_ref}" >/dev/null 2>&1; then
+      compare_ref="origin/${base_ref}"
+    else
+      compare_ref="FETCH_HEAD"
+    fi
+  fi
+}
 
 run_prompt_scan=0
 if [[ -n "$file" || -n "$prompt" || -n "$url" ]]; then
@@ -169,8 +210,8 @@ fi
 
 exit_code=0
 missing_input=0
-if [[ "$run_prompt_scan" -eq 0 && "$scan_deps" != "true" && "$scan_rules" != "true" && "$scan_mcp_config" != "true" ]]; then
-  echo "UltraProbe Action: provide file, prompt, or url, or enable scan-deps, scan-rules, or scan-mcp-config." >&2
+if [[ "$run_prompt_scan" -eq 0 && "$scan_deps" != "true" && "$scan_rules" != "true" && "$scan_mcp_config" != "true" && "$scan_workflows" != "true" ]]; then
+  echo "UltraProbe Action: provide file, prompt, or url, or enable scan-deps, scan-rules, scan-mcp-config, or scan-workflows." >&2
   missing_input=1
   exit_code=2
 fi
@@ -261,34 +302,7 @@ if [[ "$missing_input" -eq 0 && "$scan_deps" == "true" ]]; then
     echo "UltraProbe Action: scan-deps runs on pull_request only; skipped."
     deps_skipped="scan-deps runs on pull_request only"
   else
-    base_sha="${PR_BASE_SHA:-}"
-    base_ref="${GITHUB_BASE_REF:-}"
-    compare_ref=""
-
-    fetch_base() {
-      local spec="$1"
-      if [[ -z "$spec" || "$spec" == -* ]]; then
-        return 1
-      fi
-      git fetch --no-tags origin --end-of-options "$spec" >/dev/null 2>&1 || return 1
-      if [[ "$(git rev-parse --is-shallow-repository 2>/dev/null || echo false)" == "true" ]]; then
-        git fetch --unshallow --no-tags origin >/dev/null 2>&1 \
-          || git fetch --deepen=1000 --no-tags origin >/dev/null 2>&1 \
-          || true
-      fi
-    }
-
-    if [[ -n "$base_sha" && "$base_sha" != -* ]]; then
-      fetch_base "$base_sha" || true
-      compare_ref="$base_sha"
-    elif [[ -n "$base_ref" && "$base_ref" != -* ]]; then
-      fetch_base "$base_ref" || true
-      if git rev-parse --verify --end-of-options "origin/${base_ref}" >/dev/null 2>&1; then
-        compare_ref="origin/${base_ref}"
-      else
-        compare_ref="FETCH_HEAD"
-      fi
-    fi
+    resolve_compare_ref
     if [[ -z "$compare_ref" ]]; then
       echo "UltraProbe Action: scan-deps needs the pull request base SHA or GITHUB_BASE_REF." >&2
       deps_error=1
@@ -423,15 +437,48 @@ if [[ "$missing_input" -eq 0 && "$scan_mcp_config" == "true" ]]; then
   exit_code=$(worse "$exit_code" "$mcp_exit")
 fi
 
+if [[ "$missing_input" -eq 0 && "$scan_workflows" == "true" ]]; then
+  workflows_ran=1
+  workflows_sarif="${sarif_file%.sarif}-workflows.sarif"
+  workflows_args=(supply --workflows "$workspace" --lang en --fail-on high)
+  workflows_ready=1
+  if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" ]]; then
+    resolve_compare_ref
+    if [[ -z "$compare_ref" ]]; then
+      echo "UltraProbe Action: scan-workflows needs the pull request base SHA or GITHUB_BASE_REF." >&2
+      workflows_error=1
+      workflows_ready=0
+      exit_code=$(worse "$exit_code" 2)
+    else
+      workflows_args+=(--base "$compare_ref")
+    fi
+  fi
+  if [[ "$workflows_ready" -eq 1 ]]; then
+    workflows_args+=("${baseline_args[@]}")
+    set +e
+    scan_cli "${workflows_args[@]}" -o json > "$workflows_json"
+    workflows_json_status=$?
+    set -e
+    render_saved_supply "$workflows_json" "$workflows_sarif" "$workflows_json_status"
+    workflows_exit="$RENDER_EXIT"
+    if [[ "$workflows_exit" -eq 2 ]]; then
+      workflows_error=1
+    fi
+    echo "Workflows SARIF: ${workflows_sarif}"
+    exit_code=$(worse "$exit_code" "$workflows_exit")
+  fi
+fi
+
 # When the prompt scan did not write the main SARIF file, merge the extra reports.
 if [[ "$run_prompt_scan" -eq 0 ]]; then
   SARIF_OUT="$sarif_file" \
   DEPS_SARIF="${sarif_file%.sarif}-deps.sarif" \
   RULES_SARIF="${sarif_file%.sarif}-rules.sarif" \
   MCP_SARIF="${sarif_file%.sarif}-mcp-config.sarif" \
+  WORKFLOWS_SARIF="${sarif_file%.sarif}-workflows.sarif" \
   env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
     import { existsSync, readFileSync, writeFileSync } from "node:fs"
-    const parts = [process.env.DEPS_SARIF, process.env.RULES_SARIF, process.env.MCP_SARIF]
+    const parts = [process.env.DEPS_SARIF, process.env.RULES_SARIF, process.env.MCP_SARIF, process.env.WORKFLOWS_SARIF]
       .filter(path => path && existsSync(path))
     if (parts.length === 0) process.exit(0)
     if (parts.length === 1) {
@@ -457,6 +504,7 @@ PROMPT_JSON="$prompt_json" \
 DEPS_JSON="$deps_json" \
 RULES_JSON="$rules_json" \
 MCP_JSON="$mcp_json" \
+WORKFLOWS_JSON="$workflows_json" \
 INPUT_THRESHOLD="$threshold" \
 SCAN_EXIT="$exit_code" \
 PROMPT_RAN="$prompt_ran" \
@@ -468,6 +516,8 @@ RULES_RAN="$rules_ran" \
 RULES_ERROR="$rules_error" \
 MCP_RAN="$mcp_ran" \
 MCP_ERROR="$mcp_error" \
+WORKFLOWS_RAN="$workflows_ran" \
+WORKFLOWS_ERROR="$workflows_error" \
 BASELINE_FROM_BASE="$baseline_from_base" \
 BASELINE_CHANGED="$baseline_changed" \
 BASELINE_ADDED="$baseline_added" \
@@ -493,6 +543,9 @@ env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
     mcpRan: process.env.MCP_RAN === "1",
     mcpError: process.env.MCP_ERROR === "1",
     mcp: readJson(process.env.MCP_JSON),
+    workflowsRan: process.env.WORKFLOWS_RAN === "1",
+    workflowsError: process.env.WORKFLOWS_ERROR === "1",
+    workflows: readJson(process.env.WORKFLOWS_JSON),
     baselineFromBase: process.env.BASELINE_FROM_BASE === "1",
     baselineChanged: process.env.BASELINE_CHANGED === "1",
     baselineAdded: Number(process.env.BASELINE_ADDED || 0),

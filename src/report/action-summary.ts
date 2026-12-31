@@ -63,6 +63,9 @@ export interface ActionSummaryInput {
   mcpRan?: boolean
   mcpError?: boolean
   mcp?: McpConfigAuditReport | null
+  workflowsRan?: boolean
+  workflowsError?: boolean
+  workflows?: SupplyReport | null
   baselineFromBase?: boolean
   baselineChanged?: boolean
   baselineAdded?: number
@@ -75,6 +78,7 @@ const COPY = {
     depsHeading: 'Dependency scan',
     rulesHeading: 'Agent instruction scan',
     mcpHeading: 'MCP config audit',
+    workflowsHeading: 'Workflow pin scan',
     score: 'Score',
     grade: 'Grade',
     result: 'Result',
@@ -102,6 +106,8 @@ const COPY = {
     depsSkipped: 'Dependency scan skipped',
     rulesFailed: 'The agent instruction scan did not produce a report.',
     mcpFailed: 'The MCP config audit did not produce a report.',
+    workflowsFailed: 'The workflow pin scan did not produce a report.',
+    workflowFiles: 'Workflow files',
     urlScore: 'URL score',
     footer: 'This summary is a scan signal, not a certification. Full results are in the SARIF report.',
     truncated: 'Summary truncated. More detail is in SARIF.',
@@ -115,6 +121,7 @@ const COPY = {
     depsHeading: '依賴套件掃描',
     rulesHeading: '代理指令檔掃描',
     mcpHeading: 'MCP 設定稽核',
+    workflowsHeading: '工作流程釘選掃描',
     score: '分數',
     grade: '等級',
     result: '結果',
@@ -142,6 +149,8 @@ const COPY = {
     depsSkipped: '已略過依賴套件掃描',
     rulesFailed: '代理指令檔掃描沒有產出報告。',
     mcpFailed: 'MCP 設定稽核沒有產出報告。',
+    workflowsFailed: '工作流程釘選掃描沒有產出報告。',
+    workflowFiles: '工作流程檔',
     urlScore: '網址分數',
     footer: '這份摘要是掃描訊號，不是安全認證。完整結果在 SARIF 報告。',
     truncated: '摘要已截斷。其餘細節見 SARIF。',
@@ -258,6 +267,9 @@ export function parseActionSummaryInput(raw: unknown): ActionSummaryInput {
     mcpRan: data.mcpRan === true,
     mcpError: data.mcpError === true,
     mcp: asMcpReport(data.mcp),
+    workflowsRan: data.workflowsRan === true,
+    workflowsError: data.workflowsError === true,
+    workflows: asSupplyReport(data.workflows),
     baselineFromBase: data.baselineFromBase === true,
     baselineChanged: data.baselineChanged === true,
     baselineAdded: typeof data.baselineAdded === 'number' && data.baselineAdded >= 0 ? data.baselineAdded : 0,
@@ -379,6 +391,27 @@ function rulesSection(input: ActionSummaryInput, lang: ActionSummaryLang): strin
   return lines
 }
 
+function workflowsSection(input: ActionSummaryInput, lang: ActionSummaryLang): string[] {
+  const t = COPY[lang]
+  if (!input.workflowsRan && !input.workflowsError) return []
+  const lines = [`### ${t.workflowsHeading}`, '']
+  if (input.workflowsError || !input.workflows) {
+    lines.push(t.workflowsFailed, '')
+    return lines
+  }
+  const files = typeof input.workflows.workflows?.files === 'number' ? input.workflows.workflows.files : input.workflows.summary.items
+  lines.push(`- **${t.workflowFiles}:** ${files}`)
+  lines.push(`- **${t.scanned}:** ${input.workflows.summary.items}`)
+  lines.push('')
+  const findings = highFindings(input.workflows)
+  if (findings.length === 0) {
+    lines.push(t.noHigh, '')
+    return lines
+  }
+  lines.push(...findingTable(findings, lang, t.file, finding => finding.evidence?.file || finding.itemId || 'unknown'))
+  return lines
+}
+
 function mcpSection(input: ActionSummaryInput, lang: ActionSummaryLang): string[] {
   const t = COPY[lang]
   if (!input.mcpRan && !input.mcpError) return []
@@ -420,6 +453,7 @@ export function formatActionSummaryMarkdown(input: ActionSummaryInput, lang: Act
     ...depsSection(input, lang),
     ...rulesSection(input, lang),
     ...mcpSection(input, lang),
+    ...workflowsSection(input, lang),
     ...baselineSection(input, lang),
     t.footer,
     '',

@@ -114,7 +114,7 @@ Since 2.4.0 this release adds `ultraprobe mcp` so coding agents can scan a promp
 - `--deps` reads exact pins from `pnpm-lock.yaml` (v6/v9), `yarn.lock` (classic and Berry), `uv.lock`, and `poetry.lock`: [docs/supply-deps.md](./docs/supply-deps.md).
 - GitHub Action writes a Markdown job summary (`summary-lang` `en` or `zh-TW`) and an optional sticky PR comment (`pr-comment`; needs `pull-requests: write`; skipped on fork PRs and HTTP 403; refuses `pull_request_target`; token only when commenting; deps scan runs once): [docs/github-action.md](./docs/github-action.md).
 - MCP tool `scan_deps` runs the same `--deps` scan. Path and git root stay inside the server root, a `base` that starts with `-` is refused, and `--offline` hides the tool: [docs/mcp-server.md](./docs/mcp-server.md).
-- GitHub Action inputs `scan-rules` and `scan-mcp-config` default to false. MCP audit reads only repo-local `.mcp.json`, `.cursor/mcp.json`, and `.vscode/mcp.json`. A directory passed to `--mcp-config` audits only those project files: [docs/github-action.md](./docs/github-action.md).
+- GitHub Action inputs `scan-rules`, `scan-mcp-config`, and `scan-workflows` default to false. MCP audit reads only repo-local `.mcp.json`, `.cursor/mcp.json`, and `.vscode/mcp.json`. A directory passed to `--mcp-config` audits only those project files: [docs/github-action.md](./docs/github-action.md).
 - Later eval fixes: Yarn Berry metadata 10, pnpm peer-suffixed versions, plugin `.mcp.json` remote entries, `scan_deps --root` from another cwd, and two false-positive fixes: [docs/supply-deps.md](./docs/supply-deps.md).
 - Audit MCP servers already listed in client configs, without starting them: [docs/mcp-config-audit.md](./docs/mcp-config-audit.md).
 - Scan agent instruction files with `ultraprobe supply --rules`, MCP `scan_rules`, or hooks on write: [docs/rules-scan.md](./docs/rules-scan.md).
@@ -707,6 +707,7 @@ jobs:
 | `scan-deps` | `false` | On `pull_request`, scan packages the change adds or bumps against the PR base |
 | `scan-rules` | `false` | Scan agent instruction files in the workspace. Offline |
 | `scan-mcp-config` | `false` | Audit repo-local MCP configs offline. Never reads the runner home directory |
+| `scan-workflows` | `false` | Scan GitHub Actions `uses:` pins offline. On `pull_request`, report only changed `uses:` lines |
 | `baseline` | | Path to a findings baseline file. Empty uses `.ultraprobe-baseline.json` when present. On `pull_request`, the base-commit copy is used |
 | `threshold` | `60` | Minimum score to pass. The action fails below this value |
 | `sarif-file` | `ultraprobe.sarif` | Where the SARIF report is written |
@@ -714,7 +715,7 @@ jobs:
 | `summary-lang` | `en` | Job summary language: `en` or `zh-TW` |
 | `pr-comment` | `false` | On `pull_request`, create or update one sticky summary comment. Needs `pull-requests: write` |
 
-Give at least one of `file`, `prompt`, or `url`, or set `scan-deps: 'true'` on a pull request, or enable `scan-rules` or `scan-mcp-config`. The action prints the table report in the job log. Set `upload-sarif: 'false'` when code scanning is unavailable, for example on a private repository without GitHub Code Security. The prompt scan stays offline unless you pass `url`. `scan-deps` talks to the official npm and PyPI registries. `scan-rules` and `scan-mcp-config` stay offline.
+Give at least one of `file`, `prompt`, or `url`, or set `scan-deps: 'true'` on a pull request, or enable `scan-rules`, `scan-mcp-config`, or `scan-workflows`. The action prints the table report in the job log. Set `upload-sarif: 'false'` when code scanning is unavailable, for example on a private repository without GitHub Code Security. The prompt scan stays offline unless you pass `url`. `scan-deps` talks to the official npm and PyPI registries. `scan-rules`, `scan-mcp-config`, and `scan-workflows` stay offline.
 
 > 中文：其他專案可以在自己的 workflow 裡用這個 Action 跑 `ultraprobe scan`，並把 SARIF 上傳到 GitHub code scanning。請釘選 commit SHA 或含有 `action.yml` 的發行標籤。上傳需要 `security-events: write`；沒有 code scanning 時把 `upload-sarif` 設成 `false`。只有傳入 `url` 才會連網。
 
