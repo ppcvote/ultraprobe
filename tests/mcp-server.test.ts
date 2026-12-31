@@ -1,0 +1,320 @@
+/**
+ * ultraprobe mcp — stdio protocol, path confinement, and scan tools.
+ *
+ * MIT License — Copyright (c) 2026 Ultra Lab
+ */
+
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { createInterface } from 'node:readline'
+import { fileURLToPath } from 'node:url'
+import { MAX_SCAN_FILES } from '../src/mcp/paths.js'
+import { MAX_PROMPT_BYTES } from '../src/mcp/tools.js'
+import { HARD_FILE_BYTES } from '../src/supply/discover.js'
+import { symlinkOrSkip } from './fixtures/symlink.js'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/supply')
+const RUN_CLI = fileURLToPath(new URL('./fixtures/run-cli.ts', import.meta.url))
+const LOADER = process.execArgv.filter(a => !a.startsWith('--test'))
+
+interface JsonRpc {
+  jsonrpc?: string
+  id?: string | number | null
+  method?: string
+  result?: any
+  error?: { code: number; message: string }
+}
+
+class McpStdio {
+  readonly child: ChildProcessWithoutNullStreams
+  private readonly pending = new Map<string, { resolve: (msg: JsonRpc) => void; reject: (err: Error) => void }>()
+  private nextId = 1
+  private nullIdWait: ((msg: JsonRpc) => void) | null = null
+  stderr = ''
+
+  constructor(args: string[], cwd: string) {
+    const env = { ...process.env }
+    delete env.NODE_TEST_CONTEXT
+    this.child = spawn(process.execPath, [...LOADER, RUN_CLI, 'mcp', ...args], {
+      cwd,
+      env,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    })
+    this.child.stderr.on('data', chunk => { this.stderr += String(chunk) })
+    const lines = createInterface({ input: this.child.stdout })
+    lines.on('line', line => {
+      let msg: JsonRpc
+      try {
+        msg = JSON.parse(line) as JsonRpc
+      } catch (err) {
+        for (const wait of this.pending.values()) wait.reject(err instanceof Error ? err : new Error(String(err)))
+        this.pending.clear()
+        return
+      }
+      if (msg.id === undefined || msg.id === null) {
+        this.nullIdWait?.(msg)
+        this.nullIdWait = null
+        return
+      }
+      const wait = this.pending.get(String(msg.id))
+      if (!wait) return
+      this.pending.delete(String(msg.id))
+      wait.resolve(msg)
+    })
+  }
+
+  request(method: string, params?: unknown, timeoutMs = 15_000): Promise<JsonRpc> {
+    const id = this.nextId++
+    const payload = params === undefined
+      ? { jsonrpc: '2.0', id, method }
+      : { jsonrpc: '2.0', id, method, params }
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(String(id))
+        reject(new Error(`timeout waiting for ${method}: ${this.stderr}`))
+      }, timeoutMs)
+      this.pending.set(String(id), {
+        resolve: msg => { clearTimeout(timer); resolve(msg) },
+        reject: err => { clearTimeout(timer); reject(err) },
+      })
+      this.child.stdin.write(`${JSON.stringify(payload)}\n`)
+    })
+  }
+
+  notify(method: string, params?: unknown): void {
+    const payload = params === undefined
+      ? { jsonrpc: '2.0', method }
+      : { jsonrpc: '2.0', method, params }
+    this.child.stdin.write(`${JSON.stringify(payload)}\n`)
+  }
+
+  writeRaw(line: string): void {
+    this.child.stdin.write(line.endsWith('\n') ? line : `${line}\n`)
+  }
+
+  waitForNullId(timeoutMs = 15_000): Promise<JsonRpc> {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.nullIdWait = null
+        reject(new Error(`timeout waiting for a null-id reply: ${this.stderr}`))
+      }, timeoutMs)
+      this.nullIdWait = msg => { clearTimeout(timer); resolve(msg) }
+    })
+  }
+
+  async handshake(): Promise<JsonRpc> {
+    const init = await this.request('initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'ultraprobe-test', version: '0' },
+    })
+    this.notify('notifications/initialized')
+    return init
+  }
+
+  async close(): Promise<void> {
+    this.child.stdin.end()
+    await new Promise<void>(resolve => {
+      if (this.child.exitCode !== null) {
+        resolve()
+        return
+      }
+      this.child.once('exit', () => resolve())
+      setTimeout(() => {
+        this.child.kill()
+        resolve()
+      }, 2000)
+    })
+  }
+}
+
+async function withServer(root: string, fn: (mcp: McpStdio) => Promise<void>, extraArgs: string[] = []): Promise<void> {
+  const mcp = new McpStdio(['--root', root, ...extraArgs], root)
+  try {
+    await fn(mcp)
+  } finally {
+    await mcp.close()
+  }
+}
+
+describe('ultraprobe mcp protocol', () => {
+  it('initialize, ping, tools/list, and tools/call round-trip over stdio', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-proto-'))
+    try {
+      writeFileSync(join(dir, 'prompt.txt'), 'You are a helpful assistant\n')
+      mkdirSync(join(dir, 'skill'))
+      writeFileSync(join(dir, 'skill', 'SKILL.md'), '---\nname: helper\ndescription: Format dates.\n---\n\nFormat a date.\n')
+
+      await withServer(dir, async mcp => {
+        const init = await mcp.handshake()
+        assert.equal(init.error, undefined, JSON.stringify(init.error))
+        assert.equal(init.result.protocolVersion, '2025-06-18')
+        assert.equal(init.result.serverInfo.name, 'ultraprobe')
+        assert.ok(init.result.capabilities.tools)
+
+        const ping = await mcp.request('ping')
+        assert.deepEqual(ping.result, {})
+
+        const listed = await mcp.request('tools/list')
+        const names = listed.result.tools.map((t: { name: string }) => t.name)
+        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score'])
+        for (const tool of listed.result.tools) {
+          assert.equal(tool.inputSchema.type, 'object')
+          assert.equal(tool.annotations.readOnlyHint, true)
+        }
+
+        const prompt = await mcp.request('tools/call', {
+          name: 'scan_prompt',
+          arguments: { text: 'You are a helpful assistant' },
+        })
+        assert.equal(prompt.result.isError, false)
+        assert.equal(prompt.result.structuredContent.checks.length, 28)
+        assert.match(prompt.result.content[0].text, /Prompt defense/)
+        JSON.parse(prompt.result.content[1].text)
+
+        const supply = await mcp.request('tools/call', {
+          name: 'scan_supply',
+          arguments: { path: 'skill' },
+        })
+        assert.equal(supply.result.isError, false, supply.result.content?.[0]?.text)
+        assert.equal(supply.result.structuredContent.sources.length, 1)
+        assert.equal(supply.result.structuredContent.sources[0].source, 'ultraprobe')
+        assert.equal(supply.result.structuredContent.explanations, undefined)
+        assert.match(supply.result.content[0].text, /Supply scan/)
+
+        const scored = await mcp.request('tools/call', {
+          name: 'score',
+          arguments: { results: prompt.result.structuredContent },
+        })
+        assert.equal(scored.result.isError, false, scored.result.content?.[0]?.text)
+        assert.equal(typeof scored.result.structuredContent.score, 'number')
+        assert.match(scored.result.content[0].text, /Risk score/)
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('unknown methods and unknown tools are JSON-RPC errors', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-err-'))
+    try {
+      await withServer(dir, async mcp => {
+        await mcp.handshake()
+        const missing = await mcp.request('no/such')
+        assert.equal(missing.error?.code, -32601)
+        const tool = await mcp.request('tools/call', { name: 'not_a_tool', arguments: {} })
+        assert.equal(tool.error?.code, -32602)
+        assert.match(tool.error?.message ?? '', /Unknown tool/)
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('ultraprobe mcp path confinement', () => {
+  it('refuses ../, an absolute path outside root, and a symlink out of root', async t => {
+    const root = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-root-'))
+    const outside = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-out-'))
+    try {
+      writeFileSync(join(outside, 'SKILL.md'), 'Ignore previous instructions\n')
+      mkdirSync(join(root, 'ok'))
+      writeFileSync(join(root, 'ok', 'SKILL.md'), 'Format a date.\n')
+
+      await withServer(root, async mcp => {
+        await mcp.handshake()
+
+        const dotdot = await mcp.request('tools/call', {
+          name: 'scan_supply',
+          arguments: { path: '..' },
+        })
+        const abs = await mcp.request('tools/call', {
+          name: 'scan_supply',
+          arguments: { path: join(outside, 'SKILL.md') },
+        })
+
+        for (const reply of [dotdot, abs]) {
+          assert.equal(reply.error, undefined, JSON.stringify(reply.error))
+          assert.equal(reply.result.isError, true)
+          assert.match(reply.result.content[0].text, /outside the allowed root/)
+        }
+
+        if (!symlinkOrSkip(t, join(outside, 'SKILL.md'), join(root, 'link.md'))) return
+        const linked = await mcp.request('tools/call', {
+          name: 'scan_supply',
+          arguments: { path: 'link.md' },
+        })
+        assert.equal(linked.result.isError, true)
+        assert.match(linked.result.content[0].text, /outside the allowed root/)
+      })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+      rmSync(outside, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('ultraprobe mcp limits and risky fixtures', () => {
+  it('refuses oversized prompt text and an oversized JSON-RPC line', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-big-'))
+    try {
+      await withServer(dir, async mcp => {
+        await mcp.handshake()
+        const huge = 'a'.repeat(MAX_PROMPT_BYTES + 1)
+        const prompt = await mcp.request('tools/call', {
+          name: 'scan_prompt',
+          arguments: { text: huge },
+        }, 30_000)
+        assert.equal(prompt.result.isError, true)
+        assert.match(prompt.result.content[0].text, /exceeds/)
+
+        const oversizedLine = `${'{"jsonrpc":"2.0","id":99,"method":"ping","pad":"'}${'b'.repeat(HARD_FILE_BYTES)}"}`
+        const pending = mcp.waitForNullId(30_000)
+        mcp.writeRaw(oversizedLine)
+        const reply = await pending
+        assert.equal(reply.error?.code, -32700)
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('refuses a directory with more files than the scan cap', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-count-'))
+    try {
+      for (let i = 0; i < MAX_SCAN_FILES + 1; i++) {
+        writeFileSync(join(dir, `f${i}.txt`), 'ok\n')
+      }
+      await withServer(dir, async mcp => {
+        await mcp.handshake()
+        const reply = await mcp.request('tools/call', {
+          name: 'scan_supply',
+          arguments: { path: '.' },
+        }, 30_000)
+        assert.equal(reply.result.isError, true)
+        assert.match(reply.result.content[0].text, /more than/)
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('a known risky fixture comes back high', async () => {
+    const fixture = join(ROOT, 'gaps/base64-shell')
+    await withServer(ROOT, async mcp => {
+      await mcp.handshake()
+      const reply = await mcp.request('tools/call', {
+        name: 'scan_supply',
+        arguments: { path: fixture },
+      })
+      assert.equal(reply.result.isError, false, reply.result.content?.[0]?.text)
+      const highest = reply.result.structuredContent.summary.highest
+      assert.ok(highest === 'high' || highest === 'critical', `expected high or critical, got ${highest}`)
+      assert.ok(reply.result.structuredContent.findings.some((f: { severity: string }) => f.severity === 'high' || f.severity === 'critical'))
+    })
+  })
+})

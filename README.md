@@ -152,6 +152,7 @@ ultraprobe outage <domain-or-url>  Public site, DNS and routing checks
 ultraprobe score  <results.json...>  Risk score 0-100 from scan/supply JSON
 ultraprobe badge  <results.json...>  SVG badge and attestation JSON
 ultraprobe guard  <command>    Runtime defense for coding agents
+ultraprobe mcp    [--root path]  MCP server so agents can scan a prompt or folder
 ultraprobe version             Print version
 ultraprobe help                Show help
 ```
@@ -775,6 +776,10 @@ Ultra Lab scanned 432 public agent skills and MCP servers and reviewed the flagg
 
 - English: [AI skill and MCP scans: 85% of 80 flagged items were false positives](https://ultralab.tw/en/blog/ai-skill-mcp-scan-false-positives-2026)
 - 繁體中文: [AI 技能與 MCP 掃描：80 個被標記項目中有 85% 是誤報](https://ultralab.tw/blog/ai-skill-mcp-scan-false-positives-2026)
+
+## What next
+
+Coding agents can call UltraProbe as an MCP server (`scan_prompt`, `scan_supply`, `score`): see [docs/mcp-server.md](./docs/mcp-server.md). That command needs the next npm release.
 
 ## Contributing
 

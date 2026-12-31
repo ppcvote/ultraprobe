@@ -40,7 +40,7 @@ describe('docs match the CLI', () => {
   it('help lists the 2.4.0 commands', () => {
     const help = run(['help'])
     assert.equal(help.status, 0)
-    for (const command of ['scan', 'pii', 'supply', 'monitor', 'report', 'outage', 'score', 'badge', 'guard']) {
+    for (const command of ['scan', 'pii', 'supply', 'monitor', 'report', 'outage', 'score', 'badge', 'guard', 'mcp']) {
       assert.match(help.stdout, new RegExp(`ultraprobe ${command}\\b`))
     }
     const guard = run(['guard', 'help'])
