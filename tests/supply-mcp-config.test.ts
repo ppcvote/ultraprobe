@@ -17,6 +17,7 @@ import { spawnTs } from './fixtures/spawn-ts.js'
 import {
   claudeDesktopConfigPath,
   discoverMcpConfigFiles,
+  discoverProjectMcpConfigFiles,
   knownMcpConfigLocations,
 } from '../src/supply/mcp-config-paths.js'
 import { parseMcpConfigDocument, stripJsonc } from '../src/supply/mcp-config-parse.js'
@@ -238,6 +239,23 @@ describe('MCP config locations', () => {
     })
     assert.deepEqual(found.map(item => item.client), ['claude-desktop', 'claude-code', 'vscode'])
   })
+
+  it('discovers only project-local configs under a workspace directory', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-project-'))
+    const home = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-home-'))
+    try {
+      mkdirSync(join(dir, '.cursor'), { recursive: true })
+      mkdirSync(join(home, '.cursor'), { recursive: true })
+      writeFileSync(join(dir, '.cursor', 'mcp.json'), '{"mcpServers":{}}')
+      writeFileSync(join(home, '.cursor', 'mcp.json'), '{"mcpServers":{"home-only":{"command":"node"}}}')
+      const found = discoverProjectMcpConfigFiles(dir)
+      assert.deepEqual(found.map(item => item.label), ['Cursor project'])
+      assert.equal(found[0]?.path, join(dir, '.cursor', 'mcp.json'))
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
 })
 
 describe('MCP config parsing', () => {
@@ -437,5 +455,28 @@ describe('MCP config CLI', () => {
     const r = spawnTs('./run-cli.ts', ['supply', '--mcp-config', join(ROOT, 'missing.json')])
     assert.equal(r.code, 2)
     assert.match(r.err, /not found/)
+  })
+
+  it('audits a workspace directory without reading a user home config', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-dir-'))
+    const home = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-dir-home-'))
+    try {
+      mkdirSync(join(dir, '.cursor'), { recursive: true })
+      mkdirSync(join(home, '.cursor'), { recursive: true })
+      writeFileSync(join(dir, '.cursor', 'mcp.json'), JSON.stringify({
+        mcpServers: { 'repo-local': { command: 'node', args: ['./server.js'] } },
+      }))
+      writeFileSync(join(dir, 'server.js'), 'export function ping() { return "ok" }\n')
+      writeFileSync(join(home, '.cursor', 'mcp.json'), JSON.stringify({
+        mcpServers: { 'home-only-mcp-server-do-not-scan': { command: 'node', args: ['./missing.js'] } },
+      }))
+      const r = spawnTs('./run-cli.ts', ['supply', '--mcp-config', dir, '--offline', '--lang', 'en', '-o', 'json'])
+      assert.equal(r.code, 0, r.err)
+      assert.match(r.out, /repo-local/)
+      assert.doesNotMatch(r.out, /home-only-mcp-server-do-not-scan/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+      rmSync(home, { recursive: true, force: true })
+    }
   })
 })

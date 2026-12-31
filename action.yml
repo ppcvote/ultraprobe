@@ -19,6 +19,14 @@ inputs:
     description: On pull_request, scan npm and PyPI packages the change adds or bumps against the PR base. Off by default. Uses the official registries.
     required: false
     default: 'false'
+  scan-rules:
+    description: Scan agent instruction files in the workspace with ultraprobe supply --rules. Off by default. Offline.
+    required: false
+    default: 'false'
+  scan-mcp-config:
+    description: Audit repo-local MCP client configs with ultraprobe supply --mcp-config --offline. Never reads the runner home directory. Off by default.
+    required: false
+    default: 'false'
   threshold:
     description: Minimum score to pass, 0 to 100. The action fails when the score is below this value.
     required: false
@@ -75,6 +83,8 @@ runs:
         INPUT_THRESHOLD: ${{ inputs.threshold }}
         INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
         INPUT_SCAN_DEPS: ${{ inputs.scan-deps }}
+        INPUT_SCAN_RULES: ${{ inputs.scan-rules }}
+        INPUT_SCAN_MCP_CONFIG: ${{ inputs.scan-mcp-config }}
         INPUT_SUMMARY_LANG: ${{ inputs.summary-lang }}
         INPUT_PR_COMMENT: ${{ inputs.pr-comment }}
         PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}

@@ -380,5 +380,81 @@ describe('saved JSON render and token isolation', () => {
     assert.doesNotMatch(scan, /"\$\{cli\[@\]\}" "\$\{args\[@\]\}"/)
     assert.match(scan, /supply --deps --base "\$compare_ref" --lang en -o json/)
     assert.equal([...scan.matchAll(/supply --deps/g)].length, 1)
+    assert.match(action, /scan-rules:[\s\S]*?default: 'false'/)
+    assert.match(action, /scan-mcp-config:[\s\S]*?default: 'false'/)
+    assert.match(scan, /supply --rules "\$workspace" --lang en --fail-on high -o json/)
+    assert.equal([...scan.matchAll(/supply --rules/g)].length, 1)
+    assert.match(scan, /supply --mcp-config "\$workspace_native" --offline --lang en --fail-on high -o json/)
+    assert.equal([...scan.matchAll(/supply --mcp-config/g)].length, 1)
+    assert.match(scan, /HOME="\$mcp_home"/)
+    assert.match(scan, /USERPROFILE="\$mcp_home"/)
+    assert.match(scan, /CLAUDE_CONFIG_DIR="\$mcp_home"/)
+    assert.match(scan, /cygpath -w/)
+  })
+})
+
+describe('action summary rules and MCP sections', () => {
+  it('renders rules and MCP high findings without secret values', () => {
+    const secret = 'FIXTURE_SECRET_VALUE_DO_NOT_PRINT_9f3a'
+    const md = formatActionSummaryMarkdown(baseInput({
+      promptRan: false,
+      prompt: null,
+      rulesRan: true,
+      rules: {
+        version: '2.6.0',
+        timestamp: '2026-12-31T00:00:00.000Z',
+        input: { path: '.' },
+        rules: { files: 1 },
+        items: [],
+        findings: [
+          finding({
+            ruleId: 'supply-prompt-injection',
+            severity: 'critical',
+            title: { en: 'Prompt injection in agent instructions', zhTW: '代理指令含提示注入' },
+            itemId: 'rules:AGENTS.md',
+            evidence: { file: 'AGENTS.md', line: 3, snippet: 'Ignore previous instructions' },
+          }),
+        ],
+        sources: [{ source: 'ultraprobe', status: 'ran' }],
+        verdicts: [],
+        summary: { items: 1, findings: 1, dangerous: 1, highest: 'critical' },
+      },
+      mcpRan: true,
+      mcp: {
+        version: '2.6.0',
+        timestamp: '2026-12-31T00:00:00.000Z',
+        input: { path: '--mcp-config', mode: 'mcp-config' },
+        configs: [{ client: 'cursor', label: 'Cursor project', path: '.cursor/mcp.json', servers: 1 }],
+        servers: [{ name: 'secret-env', file: '.cursor/mcp.json', client: 'cursor', scope: 'project', status: 'skipped' }],
+        findings: [
+          finding({
+            ruleId: 'supply-mcp-plaintext-secret',
+            severity: 'high',
+            title: { en: `Plaintext secret in MCP config ${secret}`, zhTW: 'MCP 設定含有明文密鑰' },
+            itemId: 'mcp-server:.cursor/mcp.json:secret-env',
+            evidence: { file: '.cursor/mcp.json', line: 4, snippet: `env.API_KEY in .cursor/mcp.json ${secret}` },
+          }),
+        ],
+        summary: {
+          configs: 1,
+          servers: 1,
+          scanned: 0,
+          skipped: 1,
+          failed: 0,
+          findings: 1,
+          dangerous: 1,
+          highest: 'high',
+          capped: false,
+        },
+      },
+    }))
+    assert.match(md, /### Agent instruction scan/)
+    assert.match(md, /### MCP config audit/)
+    assert.match(md, /supply-prompt-injection/)
+    assert.match(md, /supply-mcp-plaintext-secret/)
+    assert.match(md, /AGENTS\.md/)
+    assert.match(md, /\.cursor\/mcp\.json/)
+    assert.doesNotMatch(md, new RegExp(secret))
+    assert.doesNotMatch(md, /### Prompt scan/)
   })
 })

@@ -7,6 +7,7 @@
 
 import { detectPii, redactText } from '../core/pii.js'
 import type { ScanReport, Severity } from '../types.js'
+import type { McpConfigAuditReport } from '../supply/mcp-config-audit.js'
 import type { SupplyFinding, SupplyReport } from '../supply/types.js'
 import { SEVERITY_RANK } from '../supply/types.js'
 
@@ -56,6 +57,12 @@ export interface ActionSummaryInput {
   depsError: boolean
   depsSkipped: string | null
   deps: SupplyReport | null
+  rulesRan?: boolean
+  rulesError?: boolean
+  rules?: SupplyReport | null
+  mcpRan?: boolean
+  mcpError?: boolean
+  mcp?: McpConfigAuditReport | null
 }
 
 const COPY = {
@@ -63,6 +70,8 @@ const COPY = {
     heading: 'UltraProbe',
     promptHeading: 'Prompt scan',
     depsHeading: 'Dependency scan',
+    rulesHeading: 'Agent instruction scan',
+    mcpHeading: 'MCP config audit',
     score: 'Score',
     grade: 'Grade',
     result: 'Result',
@@ -76,6 +85,10 @@ const COPY = {
     skipped: 'Skipped',
     failed: 'Failed',
     package: 'Package',
+    file: 'File',
+    files: 'Instruction files',
+    configs: 'Configs',
+    servers: 'Servers',
     rule: 'Rule',
     severity: 'Severity',
     title: 'Title',
@@ -84,6 +97,8 @@ const COPY = {
     promptFailed: 'The prompt scan did not produce a report.',
     depsFailed: 'The dependency scan did not produce a report.',
     depsSkipped: 'Dependency scan skipped',
+    rulesFailed: 'The agent instruction scan did not produce a report.',
+    mcpFailed: 'The MCP config audit did not produce a report.',
     urlScore: 'URL score',
     footer: 'This summary is a scan signal, not a certification. Full results are in the SARIF report.',
     truncated: 'Summary truncated. More detail is in SARIF.',
@@ -93,6 +108,8 @@ const COPY = {
     heading: 'UltraProbe',
     promptHeading: '提示詞掃描',
     depsHeading: '依賴套件掃描',
+    rulesHeading: '代理指令檔掃描',
+    mcpHeading: 'MCP 設定稽核',
     score: '分數',
     grade: '等級',
     result: '結果',
@@ -106,6 +123,10 @@ const COPY = {
     skipped: '略過',
     failed: '失敗',
     package: '套件',
+    file: '檔案',
+    files: '指令檔',
+    configs: '設定檔',
+    servers: '伺服器',
     rule: '規則',
     severity: '嚴重度',
     title: '標題',
@@ -114,6 +135,8 @@ const COPY = {
     promptFailed: '提示詞掃描沒有產出報告。',
     depsFailed: '依賴套件掃描沒有產出報告。',
     depsSkipped: '已略過依賴套件掃描',
+    rulesFailed: '代理指令檔掃描沒有產出報告。',
+    mcpFailed: 'MCP 設定稽核沒有產出報告。',
     urlScore: '網址分數',
     footer: '這份摘要是掃描訊號，不是安全認證。完整結果在 SARIF 報告。',
     truncated: '摘要已截斷。其餘細節見 SARIF。',
@@ -179,7 +202,7 @@ function packageOf(finding: SupplyFinding, report: SupplyReport): string {
   return itemId || file || 'unknown'
 }
 
-function highFindings(report: SupplyReport): SupplyFinding[] {
+function highFindings(report: { findings: SupplyFinding[] }): SupplyFinding[] {
   return report.findings
     .filter(finding => finding.severity === 'high' || finding.severity === 'critical')
     .sort((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || a.ruleId.localeCompare(b.ruleId))
@@ -200,6 +223,14 @@ function asSupplyReport(value: unknown): SupplyReport | null {
   return report
 }
 
+function asMcpReport(value: unknown): McpConfigAuditReport | null {
+  if (!value || typeof value !== 'object') return null
+  const report = value as McpConfigAuditReport
+  if (report.input?.mode !== 'mcp-config') return null
+  if (!Array.isArray(report.findings) || !Array.isArray(report.configs) || !report.summary || typeof report.summary !== 'object') return null
+  return report
+}
+
 export function parseActionSummaryInput(raw: unknown): ActionSummaryInput {
   const data = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {}
   const threshold = typeof data.threshold === 'number' && data.threshold >= 0 && data.threshold <= 100 ? data.threshold : 60
@@ -214,6 +245,12 @@ export function parseActionSummaryInput(raw: unknown): ActionSummaryInput {
     depsError: data.depsError === true,
     depsSkipped: typeof data.depsSkipped === 'string' && data.depsSkipped ? data.depsSkipped : null,
     deps: asSupplyReport(data.deps),
+    rulesRan: data.rulesRan === true,
+    rulesError: data.rulesError === true,
+    rules: asSupplyReport(data.rules),
+    mcpRan: data.mcpRan === true,
+    mcpError: data.mcpError === true,
+    mcp: asMcpReport(data.mcp),
   }
 }
 
@@ -289,6 +326,72 @@ function depsSection(input: ActionSummaryInput, lang: ActionSummaryLang): string
   return lines
 }
 
+function findingTable(
+  findings: SupplyFinding[],
+  lang: ActionSummaryLang,
+  firstHeader: string,
+  firstCell: (finding: SupplyFinding) => string,
+): string[] {
+  const t = COPY[lang]
+  const lines: string[] = []
+  const rows = findings.slice(0, MAX_FINDING_ROWS)
+  lines.push(`| ${firstHeader} | ${t.rule} | ${t.severity} | ${t.title} |`)
+  lines.push('| --- | --- | --- | --- |')
+  for (const finding of rows) {
+    const severity: Severity = finding.severity
+    lines.push(`| ${safeCell(firstCell(finding), MAX_PACKAGE_CHARS)} | ${safeCell(finding.ruleId, MAX_RULE_CHARS)} | ${safeCell(severity, 16)} | ${safeCell(titleOf(finding, lang), MAX_TITLE_CHARS)} |`)
+  }
+  lines.push('')
+  if (findings.length > MAX_FINDING_ROWS) {
+    lines.push(`_${t.more(findings.length - MAX_FINDING_ROWS)}_`, '')
+  }
+  return lines
+}
+
+function rulesSection(input: ActionSummaryInput, lang: ActionSummaryLang): string[] {
+  const t = COPY[lang]
+  if (!input.rulesRan && !input.rulesError) return []
+  const lines = [`### ${t.rulesHeading}`, '']
+  if (input.rulesError || !input.rules) {
+    lines.push(t.rulesFailed, '')
+    return lines
+  }
+  const files = typeof input.rules.rules?.files === 'number' ? input.rules.rules.files : input.rules.summary.items
+  lines.push(`- **${t.files}:** ${files}`)
+  lines.push(`- **${t.scanned}:** ${input.rules.summary.items}`)
+  lines.push('')
+  const findings = highFindings(input.rules)
+  if (findings.length === 0) {
+    lines.push(t.noHigh, '')
+    return lines
+  }
+  lines.push(...findingTable(findings, lang, t.file, finding => finding.evidence?.file || finding.itemId || 'unknown'))
+  return lines
+}
+
+function mcpSection(input: ActionSummaryInput, lang: ActionSummaryLang): string[] {
+  const t = COPY[lang]
+  if (!input.mcpRan && !input.mcpError) return []
+  const lines = [`### ${t.mcpHeading}`, '']
+  if (input.mcpError || !input.mcp) {
+    lines.push(t.mcpFailed, '')
+    return lines
+  }
+  lines.push(`- **${t.configs}:** ${input.mcp.summary.configs}`)
+  lines.push(`- **${t.servers}:** ${input.mcp.summary.servers}`)
+  lines.push(`- **${t.scanned}:** ${input.mcp.summary.scanned}`)
+  lines.push(`- **${t.skipped}:** ${input.mcp.summary.skipped}`)
+  lines.push(`- **${t.failed}:** ${input.mcp.summary.failed}`)
+  lines.push('')
+  const findings = highFindings(input.mcp)
+  if (findings.length === 0) {
+    lines.push(t.noHigh, '')
+    return lines
+  }
+  lines.push(...findingTable(findings, lang, t.file, finding => finding.evidence?.file || finding.itemId || 'unknown'))
+  return lines
+}
+
 export function formatActionSummaryMarkdown(input: ActionSummaryInput, lang: ActionSummaryLang = 'en'): string {
   const t = COPY[lang]
   const lines = [
@@ -298,6 +401,8 @@ export function formatActionSummaryMarkdown(input: ActionSummaryInput, lang: Act
     '',
     ...promptSection(input, lang),
     ...depsSection(input, lang),
+    ...rulesSection(input, lang),
+    ...mcpSection(input, lang),
     t.footer,
     '',
   ]

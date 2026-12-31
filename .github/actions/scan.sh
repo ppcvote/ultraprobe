@@ -9,9 +9,12 @@ url="${INPUT_URL:-}"
 threshold="${INPUT_THRESHOLD:-60}"
 sarif_file="${INPUT_SARIF_FILE:-ultraprobe.sarif}"
 scan_deps="${INPUT_SCAN_DEPS:-false}"
+scan_rules="${INPUT_SCAN_RULES:-false}"
+scan_mcp_config="${INPUT_SCAN_MCP_CONFIG:-false}"
 summary_lang="${INPUT_SUMMARY_LANG:-en}"
 pr_comment="${INPUT_PR_COMMENT:-false}"
 cli=(node "${ACTION_PATH}/bin/ultraprobe.mjs")
+workspace="${GITHUB_WORKSPACE:-$PWD}"
 
 # Keep the token for the comment step only. Scanners never inherit it.
 comment_token="${GITHUB_TOKEN:-}"
@@ -47,6 +50,8 @@ workdir="$(mktemp -d)"
 trap 'rm -rf "$workdir"' EXIT
 prompt_json="${workdir}/prompt.json"
 deps_json="${workdir}/deps.json"
+rules_json="${workdir}/rules.json"
+mcp_json="${workdir}/mcp.json"
 payload_json="${workdir}/payload.json"
 summary_md="${workdir}/summary.md"
 
@@ -55,6 +60,10 @@ prompt_error=0
 deps_ran=0
 deps_error=0
 deps_skipped=""
+rules_ran=0
+rules_error=0
+mcp_ran=0
+mcp_error=0
 
 run_prompt_scan=0
 if [[ -n "$file" || -n "$prompt" || -n "$url" ]]; then
@@ -63,11 +72,45 @@ fi
 
 exit_code=0
 missing_input=0
-if [[ "$run_prompt_scan" -eq 0 && "$scan_deps" != "true" ]]; then
-  echo "UltraProbe Action: provide file, prompt, or url." >&2
+if [[ "$run_prompt_scan" -eq 0 && "$scan_deps" != "true" && "$scan_rules" != "true" && "$scan_mcp_config" != "true" ]]; then
+  echo "UltraProbe Action: provide file, prompt, or url, or enable scan-deps, scan-rules, or scan-mcp-config." >&2
   missing_input=1
   exit_code=2
 fi
+
+# Render saved supply or MCP JSON once to table and SARIF. The scan itself already ran to JSON.
+# Sets RENDER_EXIT. Table output stays on stdout for the job log.
+RENDER_EXIT=2
+render_saved_supply() {
+  local json_file="$1"
+  local sarif_path="$2"
+  local json_status="$3"
+  local render_exit=2
+  local render_status=2
+  local table_status=2
+  local sarif_status=2
+
+  set +e
+  scan_cli report supply --from "$json_file" --lang en --fail-on high -o json >/dev/null
+  render_status=$?
+  set -e
+  if [[ -s "$json_file" && ( "$render_status" -eq 0 || "$render_status" -eq 1 || "$render_status" -eq 2 ) ]]; then
+    set +e
+    scan_cli report supply --from "$json_file" --lang en --fail-on high -o table
+    table_status=$?
+    scan_cli report supply --from "$json_file" --lang en --fail-on high -o sarif > "$sarif_path"
+    sarif_status=$?
+    set -e
+    if [[ "$json_status" -eq 0 || "$json_status" -eq 1 || "$json_status" -eq 2 ]]; then
+      if [[ "$table_status" -eq "$json_status" && "$sarif_status" -eq "$json_status" ]]; then
+        render_exit="$json_status"
+      elif [[ "$json_status" -eq 1 || "$table_status" -eq 1 || "$sarif_status" -eq 1 ]]; then
+        render_exit=1
+      fi
+    fi
+  fi
+  RENDER_EXIT="$render_exit"
+}
 
 if [[ "$missing_input" -eq 0 && "$run_prompt_scan" -eq 1 ]]; then
   prompt_ran=1
@@ -180,18 +223,138 @@ if [[ "$missing_input" -eq 0 && "$scan_deps" == "true" ]]; then
         deps_error=1
       fi
       echo "Dependency SARIF: ${deps_sarif}"
-      if [[ "$run_prompt_scan" -eq 0 && -f "$deps_sarif" ]]; then
-        cp "$deps_sarif" "$sarif_file"
-      fi
       exit_code=$(worse "$exit_code" "$deps_exit")
     fi
   fi
+fi
+
+if [[ "$missing_input" -eq 0 && "$scan_rules" == "true" ]]; then
+  rules_ran=1
+  rules_sarif="${sarif_file%.sarif}-rules.sarif"
+  set +e
+  scan_cli supply --rules "$workspace" --lang en --fail-on high -o json > "$rules_json"
+  rules_json_status=$?
+  set -e
+  render_saved_supply "$rules_json" "$rules_sarif" "$rules_json_status"
+  rules_exit="$RENDER_EXIT"
+  if [[ "$rules_exit" -eq 2 ]]; then
+    rules_error=1
+  fi
+  echo "Rules SARIF: ${rules_sarif}"
+  exit_code=$(worse "$exit_code" "$rules_exit")
+fi
+
+if [[ "$missing_input" -eq 0 && "$scan_mcp_config" == "true" ]]; then
+  mcp_ran=1
+  mcp_sarif="${sarif_file%.sarif}-mcp-config.sarif"
+  isolated_home="${workdir}/mcp-home"
+  mkdir -p "$isolated_home" "${isolated_home}/.config" "${isolated_home}/AppData/Roaming"
+  mcp_home="$isolated_home"
+  mcp_appdata="${isolated_home}/AppData/Roaming"
+  mcp_xdg="${isolated_home}/.config"
+  workspace_native="$workspace"
+  # Node on Windows ignores Git Bash paths in USERPROFILE/HOME, so convert them.
+  if command -v cygpath >/dev/null 2>&1; then
+    mcp_home="$(cygpath -w "$isolated_home")"
+    mcp_appdata="$(cygpath -w "${isolated_home}/AppData/Roaming")"
+    mcp_xdg="$(cygpath -w "${isolated_home}/.config")"
+    workspace_native="$(cygpath -w "$workspace")"
+  fi
+  # Discover only repo-local configs. Override every home-related variable the
+  # CLI uses so the runner home directory is never read.
+  set +e
+  (
+    cd "$workspace"
+    env -u GITHUB_TOKEN -u GH_TOKEN \
+      HOME="$mcp_home" \
+      USERPROFILE="$mcp_home" \
+      HOMEDRIVE="" \
+      HOMEPATH="" \
+      APPDATA="$mcp_appdata" \
+      XDG_CONFIG_HOME="$mcp_xdg" \
+      CLAUDE_CONFIG_DIR="$mcp_home" \
+      "${cli[@]}" supply --mcp-config "$workspace_native" --offline --lang en --fail-on high -o json
+  ) > "$mcp_json"
+  mcp_json_status=$?
+  set -e
+
+  mcp_exit=2
+  if [[ -s "$mcp_json" ]]; then
+    set +e
+    WORKSPACE="$workspace_native" MCP_JSON="$mcp_json" env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
+      import { readFileSync, realpathSync } from "node:fs"
+      import { isAbsolute, relative, resolve } from "node:path"
+      const realOrResolved = (path) => {
+        try { return realpathSync(path) } catch { return resolve(path) }
+      }
+      const inside = (root, target) => {
+        const rel = relative(root, target)
+        if (rel === "") return true
+        if (isAbsolute(rel)) return false
+        const norm = rel.replace(/\\/g, "/")
+        return norm !== ".." && !norm.startsWith("../")
+      }
+      const workspace = realOrResolved(process.env.WORKSPACE)
+      const report = JSON.parse(readFileSync(process.env.MCP_JSON, "utf8"))
+      const outside = []
+      for (const config of report.configs ?? []) {
+        if (!config || typeof config.path !== "string") continue
+        const target = realOrResolved(config.path)
+        if (!inside(workspace, target)) outside.push(target)
+      }
+      if (outside.length) {
+        console.error("UltraProbe Action: scan-mcp-config refused a config outside the workspace.")
+        process.exit(2)
+      }
+    '
+    mcp_scope_status=$?
+    set -e
+    if [[ "$mcp_scope_status" -eq 0 ]]; then
+      render_saved_supply "$mcp_json" "$mcp_sarif" "$mcp_json_status"
+      mcp_exit="$RENDER_EXIT"
+    fi
+  fi
+  if [[ "$mcp_exit" -eq 2 ]]; then
+    mcp_error=1
+  fi
+  echo "MCP config SARIF: ${mcp_sarif}"
+  exit_code=$(worse "$exit_code" "$mcp_exit")
+fi
+
+# When the prompt scan did not write the main SARIF file, merge the extra reports.
+if [[ "$run_prompt_scan" -eq 0 ]]; then
+  SARIF_OUT="$sarif_file" \
+  DEPS_SARIF="${sarif_file%.sarif}-deps.sarif" \
+  RULES_SARIF="${sarif_file%.sarif}-rules.sarif" \
+  MCP_SARIF="${sarif_file%.sarif}-mcp-config.sarif" \
+  env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
+    import { existsSync, readFileSync, writeFileSync } from "node:fs"
+    const parts = [process.env.DEPS_SARIF, process.env.RULES_SARIF, process.env.MCP_SARIF]
+      .filter(path => path && existsSync(path))
+    if (parts.length === 0) process.exit(0)
+    if (parts.length === 1) {
+      writeFileSync(process.env.SARIF_OUT, readFileSync(parts[0]))
+      process.exit(0)
+    }
+    const runs = []
+    let schema
+    let version = "2.1.0"
+    for (const path of parts) {
+      const sarif = JSON.parse(readFileSync(path, "utf8"))
+      schema = sarif.$schema ?? schema
+      version = sarif.version ?? version
+      if (Array.isArray(sarif.runs)) runs.push(...sarif.runs)
+    }
+    writeFileSync(process.env.SARIF_OUT, JSON.stringify({ $schema: schema, version, runs }, null, 2) + "\n")
+  ' || true
 fi
 
 # Assemble the renderer payload from files. Scan JSON never enters the shell as code.
 PAYLOAD_JSON="$payload_json" \
 PROMPT_JSON="$prompt_json" \
 DEPS_JSON="$deps_json" \
+RULES_JSON="$rules_json" \
+MCP_JSON="$mcp_json" \
 INPUT_THRESHOLD="$threshold" \
 SCAN_EXIT="$exit_code" \
 PROMPT_RAN="$prompt_ran" \
@@ -199,6 +362,10 @@ PROMPT_ERROR="$prompt_error" \
 DEPS_RAN="$deps_ran" \
 DEPS_ERROR="$deps_error" \
 DEPS_SKIPPED="$deps_skipped" \
+RULES_RAN="$rules_ran" \
+RULES_ERROR="$rules_error" \
+MCP_RAN="$mcp_ran" \
+MCP_ERROR="$mcp_error" \
 env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
   import { existsSync, readFileSync, writeFileSync } from "node:fs"
   const readJson = (path) => {
@@ -215,6 +382,12 @@ env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
     depsError: process.env.DEPS_ERROR === "1",
     depsSkipped: process.env.DEPS_SKIPPED || null,
     deps: readJson(process.env.DEPS_JSON),
+    rulesRan: process.env.RULES_RAN === "1",
+    rulesError: process.env.RULES_ERROR === "1",
+    rules: readJson(process.env.RULES_JSON),
+    mcpRan: process.env.MCP_RAN === "1",
+    mcpError: process.env.MCP_ERROR === "1",
+    mcp: readJson(process.env.MCP_JSON),
   }
   writeFileSync(process.env.PAYLOAD_JSON, JSON.stringify(payload))
 '

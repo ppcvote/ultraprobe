@@ -45,6 +45,10 @@ The scan reuses the offline supply rule engine, then adds checks that matter for
 
 Quoted examples in backticks or fenced blocks are not treated as live imports.
 
+## GitHub Action
+
+The composite action accepts `scan-rules`. The default is `false`. When it is `true`, the action runs `ultraprobe supply --rules` on the workspace once to JSON, then renders the table and SARIF from that JSON. The scan stays offline. The job summary lists the instruction-file count and a capped table of high or critical findings. The same Markdown is reused for the optional sticky PR comment. The gate is `--fail-on high`. Scanner processes run with `GITHUB_TOKEN` and `GH_TOKEN` unset. See [github-action.md](./github-action.md).
+
 ## Limits
 
 - Pattern checks can miss a novel phrasing.
@@ -60,3 +64,4 @@ Quoted examples in backticks or fenced blocks are not treated as live imports.
 - 這些檔案視為代理會載入的內容：隱藏 Unicode、提示注入、下載後執行、憑證外送都維持完整嚴重度。
 - 另外檢查略過安全提示、自動核准工具、把儲存庫或環境變數送到外部網址、遠端匯入、以及逃出儲存庫根目錄的匯入。
 - 輸出可用表格、JSON、SARIF，以及 `--lang en` / `zh-TW`。結束碼與其他 supply 指令相同。
+- GitHub Action 的 `scan-rules` 預設關閉。設成 `true` 時，會對工作區跑一次 `ultraprobe supply --rules` JSON，再從該 JSON 產出表格與 SARIF，並寫進 job summary。

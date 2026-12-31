@@ -6,6 +6,7 @@
  */
 
 import { dirname, resolve } from 'node:path'
+import { readFileSync, statSync } from 'node:fs'
 import { VERSION } from '../version.js'
 import type { Severity } from '../types.js'
 import { scanPublishedPackage } from './package-scan.js'
@@ -14,6 +15,7 @@ import { scanSupply, supplyGateFailed } from './scan.js'
 import {
   clientForConfigPath,
   discoverMcpConfigFiles,
+  discoverProjectMcpConfigFiles,
   type DiscoverMcpConfigOptions,
   type McpConfigLocation,
 } from './mcp-config-paths.js'
@@ -26,7 +28,17 @@ import {
 import { hygieneFindings, isBroadScanRoot } from './mcp-config-hygiene.js'
 import { resolveMcpServer, type McpResolvedServer } from './mcp-config-resolve.js'
 import { SEVERITY_RANK, type SupplyFinding, type SupplyReport } from './types.js'
-import { readFileSync } from 'node:fs'
+
+function pathKind(path: string): 'file' | 'directory' | 'missing' {
+  try {
+    const st = statSync(path)
+    if (st.isDirectory()) return 'directory'
+    if (st.isFile()) return 'file'
+    return 'missing'
+  } catch {
+    return 'missing'
+  }
+}
 
 export const DEFAULT_MCP_SERVER_CAP = 25
 
@@ -124,16 +136,24 @@ export async function auditMcpConfig(options: AuditMcpConfigOptions = {}): Promi
   }
 
   const cwd = options.discover?.cwd ?? process.cwd()
-  const locations: McpConfigLocation[] = options.path
-    ? [{
-      client: clientForConfigPath(options.path) === 'unknown' ? 'claude-code' : clientForConfigPath(options.path) as McpConfigLocation['client'],
-      label: options.path,
-      path: resolve(options.path),
-      docs: '',
-    }]
-    : discoverMcpConfigFiles({ ...options.discover, cwd })
+  const requested = options.path ? resolve(options.path) : undefined
+  const requestedKind = requested ? pathKind(requested) : undefined
+  if (requested && requestedKind === 'missing') {
+    throw new McpConfigParseError(`MCP config not found: ${options.path}`)
+  }
+  const directoryRoot = requestedKind === 'directory'
+  const locations: McpConfigLocation[] = !requested
+    ? discoverMcpConfigFiles({ ...options.discover, cwd })
+    : directoryRoot
+      ? discoverProjectMcpConfigFiles(requested)
+      : [{
+        client: clientForConfigPath(requested) === 'unknown' ? 'claude-code' : clientForConfigPath(requested) as McpConfigLocation['client'],
+        label: options.path!,
+        path: requested,
+        docs: '',
+      }]
 
-  if (options.path && locations.length === 1) {
+  if (requested && !directoryRoot && locations.length === 1) {
     try {
       readMcpConfigFile(locations[0].path, { cwd })
     } catch (err) {
@@ -167,7 +187,7 @@ export async function auditMcpConfig(options: AuditMcpConfigOptions = {}): Promi
         servers: 0,
         error: message,
       })
-      if (options.path) throw err
+      if (requested && !directoryRoot) throw err
       continue
     }
 

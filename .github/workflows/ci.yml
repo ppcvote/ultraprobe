@@ -153,6 +153,139 @@ jobs:
       - name: Gate step failed as expected
         run: test "${{ steps.gate.outcome }}" = "failure"
 
+      - name: scan-rules and scan-mcp-config default to false
+        run: |
+          set -euo pipefail
+          grep -A3 'scan-rules:' action.yml | grep -F "default: 'false'"
+          grep -A3 'scan-mcp-config:' action.yml | grep -F "default: 'false'"
+
+  action-supply:
+    name: GitHub Action rules and MCP
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Rules scan fails on a high finding and keeps the token off the scanner
+        env:
+          GITHUB_TOKEN: scanner-must-not-see-this-token
+          GH_TOKEN: scanner-must-not-see-this-gh-token
+        run: |
+          set -euo pipefail
+          workspace="${RUNNER_TEMP}/rules-ws"
+          mkdir -p "$workspace"
+          cp tests/fixtures/rules-scan/malicious/AGENTS.md "$workspace/AGENTS.md"
+          real_node="$(command -v node)"
+          guard="${RUNNER_TEMP}/token-guard-rules"
+          mkdir -p "$guard"
+          cat > "${guard}/node" << EOF
+          #!/usr/bin/env bash
+          if [[ -n "\${GITHUB_TOKEN:-}" || -n "\${GH_TOKEN:-}" ]]; then
+            echo "scanner received a GitHub token" >&2
+            exit 99
+          fi
+          exec "${real_node}" "\$@"
+          EOF
+          chmod +x "${guard}/node"
+          export ACTION_PATH="${GITHUB_WORKSPACE}"
+          export GITHUB_WORKSPACE="$workspace"
+          export GITHUB_OUTPUT="${RUNNER_TEMP}/rules-output.txt"
+          export GITHUB_STEP_SUMMARY="${RUNNER_TEMP}/rules-step-summary.md"
+          export INPUT_SCAN_RULES=true
+          export INPUT_SCAN_DEPS=false
+          export INPUT_SCAN_MCP_CONFIG=false
+          export INPUT_PR_COMMENT=false
+          export INPUT_SARIF_FILE="${workspace}/rules.sarif"
+          : > "$GITHUB_OUTPUT"
+          PATH="${guard}:${PATH}" bash .github/actions/scan.sh
+          grep -F 'exit-code=1' "$GITHUB_OUTPUT"
+          grep -F 'Agent instruction scan' "${RUNNER_TEMP}/ultraprobe-action-summary.md"
+          grep -F 'supply-prompt-injection' "${RUNNER_TEMP}/ultraprobe-action-summary.md"
+          test -s "${workspace}/rules.sarif"
+
+      - name: MCP audit stays in the repo, redacts secrets, and keeps the token off the scanner
+        env:
+          GITHUB_TOKEN: scanner-must-not-see-this-token
+          GH_TOKEN: scanner-must-not-see-this-gh-token
+        run: |
+          set -euo pipefail
+          workspace="${RUNNER_TEMP}/mcp-ws"
+          fake_home="${RUNNER_TEMP}/runner-home"
+          mkdir -p "$workspace/.cursor" "$fake_home/.cursor"
+          cat > "$workspace/server.js" << 'EOF'
+          export function ping() { return "ok" }
+          EOF
+          cat > "$workspace/.cursor/mcp.json" << 'EOF'
+          {
+            "mcpServers": {
+              "repo-local": {
+                "command": "node",
+                "args": ["./server.js"],
+                "env": { "API_KEY": "FIXTURE_SECRET_VALUE_DO_NOT_PRINT_9f3a" }
+              }
+            }
+          }
+          EOF
+          cat > "$fake_home/.cursor/mcp.json" << 'EOF'
+          {
+            "mcpServers": {
+              "home-only-mcp-server-do-not-scan": {
+                "command": "node",
+                "args": ["./missing.js"],
+                "env": { "API_KEY": "FIXTURE_SECRET_VALUE_DO_NOT_PRINT_9f3a" }
+              }
+            }
+          }
+          EOF
+          real_node="$(command -v node)"
+          guard="${RUNNER_TEMP}/token-guard-mcp"
+          mkdir -p "$guard"
+          cat > "${guard}/node" << EOF
+          #!/usr/bin/env bash
+          if [[ -n "\${GITHUB_TOKEN:-}" || -n "\${GH_TOKEN:-}" ]]; then
+            echo "scanner received a GitHub token" >&2
+            exit 99
+          fi
+          exec "${real_node}" "\$@"
+          EOF
+          chmod +x "${guard}/node"
+          export ACTION_PATH="${GITHUB_WORKSPACE}"
+          export GITHUB_WORKSPACE="$workspace"
+          export HOME="$fake_home"
+          export GITHUB_OUTPUT="${RUNNER_TEMP}/mcp-output.txt"
+          export GITHUB_STEP_SUMMARY="${RUNNER_TEMP}/mcp-step-summary.md"
+          export INPUT_SCAN_RULES=false
+          export INPUT_SCAN_DEPS=false
+          export INPUT_SCAN_MCP_CONFIG=true
+          export INPUT_PR_COMMENT=false
+          export INPUT_SARIF_FILE="${workspace}/mcp.sarif"
+          : > "$GITHUB_OUTPUT"
+          log="${RUNNER_TEMP}/mcp-scan.log"
+          PATH="${guard}:${PATH}" bash .github/actions/scan.sh | tee "$log"
+          grep -F 'exit-code=1' "$GITHUB_OUTPUT"
+          grep -F 'MCP config audit' "${RUNNER_TEMP}/ultraprobe-action-summary.md"
+          grep -F 'supply-mcp-plaintext-secret' "${RUNNER_TEMP}/ultraprobe-action-summary.md"
+          grep -F 'repo-local' "$log"
+          if grep -F 'home-only-mcp-server-do-not-scan' "$log" "${RUNNER_TEMP}/ultraprobe-action-summary.md" "${workspace}/mcp.sarif"; then
+            echo "MCP audit read the runner home directory" >&2
+            exit 1
+          fi
+          if grep -F 'FIXTURE_SECRET_VALUE_DO_NOT_PRINT_9f3a' "$log" "${RUNNER_TEMP}/ultraprobe-action-summary.md" "${workspace}/mcp.sarif"; then
+            echo "MCP audit printed a secret value" >&2
+            exit 1
+          fi
+          test -s "${workspace}/mcp.sarif"
+
   docker:
     name: Docker image
     runs-on: ubuntu-latest
