@@ -32,6 +32,7 @@ import { runScore } from './score/cli.js'
 import { runBadge } from './badge/cli.js'
 import { runGuard } from './guard/cli.js'
 import { runMcpCli } from './mcp/cli.js'
+import { runHooksCli } from './hooks/cli.js'
 
 const OUTPUT_FORMATS: readonly OutputFormat[] = ['table', 'json', 'sarif']
 
@@ -49,6 +50,7 @@ ${cyan('USAGE')}
   ultraprobe badge  <results.json...>  SVG badge + attestation JSON
   ultraprobe guard  <command>    Runtime defense for coding agents
   ultraprobe mcp    [--root path] [--offline]  MCP server for coding agents (stdio)
+  ultraprobe hooks  <command>    Print or install agent hooks that scan before trust
   ultraprobe version             Print version
   ultraprobe help                Show this help
 
@@ -472,6 +474,9 @@ export function run(): void {
       break
     case 'mcp':
       handleAsync(runMcpCli(args.slice(1)))
+      break
+    case 'hooks':
+      handleAsync(runHooksCli(args.slice(1)))
       break
     case 'version':
     case '--version':
