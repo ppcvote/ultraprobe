@@ -10,7 +10,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- Real-world 2.6.0 eval fixes: `--deps` skips npm lockfile workspace folders and pnpm/yarn lockfiles, reads PEP 621 markers with nested quotes, ignores pnpm `catalog:` specs, and resolves `npm:` alias specs to the target package. `hooks run` keeps install detection across comments, wrappers, `npm --prefix` flags, pip extras, and PowerShell `&`. `--rules` keeps hidden Unicode and prompt injection at full severity, and treats a bare agent-home path mention in an instruction file as low unless nearby wording shows a read. `--mcp-config` resolves Windows `cmd /c npx` entries. Ordinary BOM checks and strips in package source stay below high.
+- Real-world 2.6.0 eval fixes: `--deps` skips npm lockfile workspace folders and pnpm/yarn lockfiles, reads PEP 621 markers with nested quotes, ignores pnpm `catalog:` specs, and resolves `npm:` alias specs to the target package. `hooks run` keeps install detection across comments, wrappers, `npm --prefix` flags, pip extras, and PowerShell `&`. `--rules` keeps hidden Unicode and prompt injection at full severity, and treats a bare agent-home path mention in an instruction file as low unless nearby wording shows a read. `--mcp-config` resolves Windows `cmd /c npx` entries. A BOM inside a source-code string or regex stays below high; the same character in markdown, referenced files, or MCP tool descriptions stays high.
 
 ### Added
 

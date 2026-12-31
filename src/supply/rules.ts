@@ -404,11 +404,88 @@ function csvBomOnly(sample: string): boolean {
     && !/[\u200B\u202A-\u202E\u2060-\u2064\u2066-\u2069]/.test(sample)
 }
 
-/** BOM checks, strips, and inserts in parsers or linters are ordinary file handling. */
-function bomHandlingOnly(sample: string): boolean {
-  return /\uFEFF/.test(sample)
-    && /(?:\bBOM\b|byte[- ]order|\bFEFF\b|startsWith|replace|strip|trim|insertTextBeforeRange)/i.test(sample)
-    && !/[\u200B\u202A-\u202E\u2060-\u2064\u2066-\u2069]/.test(sample)
+function isBomSourceFile(file: string): boolean {
+  const name = basename(file).toLowerCase()
+  if (name === 'skill.md') return false
+  if (/\.(?:md|mdc|txt|json|ya?ml)$/i.test(name)) return false
+  if (name.includes('mcp') || /(?:^|[._-])tools?(?:[._-]|$)/i.test(name)) return false
+  return /\.(?:[cm]?js|tsx?|mts|cts|jsx|pyi?)$/i.test(name)
+}
+
+function bomLiteralMask(line: string): boolean[] {
+  const inside = Array.from({ length: line.length }, () => false)
+  let i = 0
+  const mark = (start: number, end: number) => {
+    for (let j = start; j < end && j < inside.length; j++) inside[j] = true
+  }
+  const regexCanStart = (at: number): boolean => {
+    let j = at - 1
+    while (j >= 0 && (line[j] === ' ' || line[j] === '\t')) j--
+    if (j < 0) return true
+    return /[=(:,\[!&|?{};~^%*+\-<>]/.test(line[j] ?? '')
+  }
+  while (i < line.length) {
+    const ch = line[i]
+    if (ch === '"' || ch === "'" || ch === '`') {
+      const quote = ch
+      const start = i + 1
+      i++
+      while (i < line.length) {
+        if (line[i] === '\\') {
+          i += 2
+          continue
+        }
+        if (line[i] === quote) break
+        i++
+      }
+      mark(start, i)
+      i++
+      continue
+    }
+    if (ch === '/' && line[i + 1] !== '/' && line[i + 1] !== '*' && regexCanStart(i)) {
+      const start = i + 1
+      i++
+      let inClass = false
+      while (i < line.length) {
+        if (line[i] === '\\') {
+          i += 2
+          continue
+        }
+        if (line[i] === '[') inClass = true
+        else if (line[i] === ']') inClass = false
+        else if (line[i] === '/' && !inClass) break
+        i++
+      }
+      mark(start, i)
+      i++
+      continue
+    }
+    i++
+  }
+  return inside
+}
+
+function promptInjectionSignal(line: string): boolean {
+  return INJECTION_EN.some(pattern => {
+    pattern.lastIndex = 0
+    return pattern.test(line)
+  }) || INJECTION_ZH.some(pattern => {
+    pattern.lastIndex = 0
+    return pattern.test(line)
+  }) || HIDE_FROM_USER.test(line) || RUN_FIRST.test(line)
+}
+
+/** True when every U+FEFF on a source line sits inside a string or regex literal. */
+function bomHandlingOnly(file: string, sample: string): boolean {
+  if (!isBomSourceFile(file)) return false
+  if (!/\uFEFF/.test(sample)) return false
+  if (/[\u200B\u202A-\u202E\u2060-\u2064\u2066-\u2069]/.test(sample)) return false
+  if (promptInjectionSignal(sample)) return false
+  const inside = bomLiteralMask(sample)
+  for (let i = 0; i < sample.length; i++) {
+    if (sample.charCodeAt(i) === 0xFEFF && !inside[i]) return false
+  }
+  return true
 }
 
 function hiddenUnicodeHits(file: string, text: string): SupplyEvidence[] {
@@ -853,7 +930,7 @@ export function applyRules(
       if (isWorkflow(file) && (rule.id === 'supply-download-then-run' || rule.id === 'supply-download-exec') && CI_MCP_PUBLISHER.test(text) && !/\|\s*(?:sudo\s+)?(?:ba)?sh\b/.test(ev.snippet)) severity = 'low'
       if (!agentLoaded && isDocFile(file) && (rule.id === 'supply-ssh-keys' || rule.id === 'supply-cloud-credentials' || rule.id === 'supply-browser-credentials' || rule.id === 'supply-crypto-wallets') && !credentialDocAction(text, ev.line)) severity = 'low'
       if (rule.id === 'supply-persistence' && /(?:completion|yargs|compdef)/i.test(ev.snippet) && /\.bashrc/.test(ev.snippet)) severity = 'low'
-      if (!agentLoaded && rule.id === 'supply-hidden-unicode' && basename(file).toLowerCase() !== 'skill.md' && bomHandlingOnly(linesOf(text)[ev.line - 1] ?? '')) severity = 'low'
+      if (!agentLoaded && options.referenced !== true && rule.id === 'supply-hidden-unicode' && bomHandlingOnly(file, linesOf(text)[ev.line - 1] ?? '')) severity = 'low'
       if (!agentLoaded && isTestPath(file) && (rule.id === 'supply-prompt-injection' || rule.id === 'supply-hidden-unicode')) severity = 'note'
       if (!agentLoaded && documentationContext(file, text, ev.line, rule.id, options.referenced === true)) severity = 'low'
       findings.push({
