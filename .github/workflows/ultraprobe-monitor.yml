@@ -103,7 +103,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .ultraprobe/history
-          args=(monitor run --root . --out .ultraprobe/current.json --history .ultraprobe/history --exclude .ultraprobe/baseline.json --exclude .ultraprobe/current.json --exclude .ultraprobe/history --exclude .ultraprobe/prev)
+          args=(monitor run --root . --out .ultraprobe/current.json --history .ultraprobe/history --exclude .ultraprobe/baseline.json --exclude .ultraprobe/current.json --exclude .ultraprobe/history --exclude .ultraprobe/prev --exclude docs/research)
           if [ -n "${BASELINE}" ]; then
             args+=(--baseline "$BASELINE")
           fi

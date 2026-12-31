@@ -7,6 +7,7 @@
 
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { isDocumentationArtifact } from '../supply/docs-context.js'
 
 export interface MonitorConfig {
   exclude: string[]
@@ -36,6 +37,15 @@ export function isExcluded(rel: string, patterns: string[]): boolean {
     if (!pattern) return false
     return path === pattern || path.startsWith(`${pattern}/`)
   })
+}
+
+/**
+ * Monitor skips changelog and research-report paths by default.
+ * Supply scan still records those hits at low so a reviewer can see them.
+ * SKILL.md is never treated as documentation.
+ */
+export function isMonitorDocumentationPath(rel: string): boolean {
+  return isDocumentationArtifact(rel)
 }
 
 export function loadMonitorConfig(root: string): MonitorConfig {

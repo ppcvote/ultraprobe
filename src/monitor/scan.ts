@@ -17,7 +17,7 @@ import { ingestReport } from './ingest.js'
 import { kevFindings, loadKevCatalog, matchKev } from './kev.js'
 import { loadAtrIndex, matchAtr } from './atr.js'
 import type { FetchLike } from './fetch.js'
-import { collectExcludes, isExcluded } from './exclude.js'
+import { collectExcludes, isExcluded, isMonitorDocumentationPath } from './exclude.js'
 import { redactExcerpt } from './redact.js'
 import { fingerprintOf, type DependencyRef, type MonitorSnapshot, type NormalizedFinding } from './types.js'
 
@@ -103,7 +103,12 @@ export function runSupplyScan(root: string, exclude: string[] = []): NormalizedF
   if (!report || typeof report !== 'object' || !Array.isArray((report as { findings?: unknown }).findings)) {
     throw new Error('supply scan produced no JSON findings')
   }
-  return ingestReport(report).filter(finding => !finding.path || !isExcluded(finding.path, exclude))
+  return ingestReport(report).filter(finding => {
+    if (!finding.path) return true
+    if (isExcluded(finding.path, exclude)) return false
+    if (isMonitorDocumentationPath(finding.path)) return false
+    return true
+  })
 }
 
 export interface RunMonitorOptions {

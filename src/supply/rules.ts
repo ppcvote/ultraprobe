@@ -6,6 +6,7 @@
  */
 
 import { basename } from 'node:path'
+import { documentationContext } from './docs-context.js'
 import { FAKE_SETUP, setupMessageLines } from './setup-messages.js'
 import { outboundHasCredential } from './outbound-redact.js'
 import type { Severity } from '../types.js'
@@ -836,6 +837,7 @@ export function applyRules(
       if (isDocFile(file) && (rule.id === 'supply-ssh-keys' || rule.id === 'supply-cloud-credentials' || rule.id === 'supply-browser-credentials' || rule.id === 'supply-crypto-wallets') && !credentialDocAction(text, ev.line)) severity = 'low'
       if (rule.id === 'supply-persistence' && /(?:completion|yargs|compdef)/i.test(ev.snippet) && /\.bashrc/.test(ev.snippet)) severity = 'low'
       if (isTestPath(file) && (rule.id === 'supply-prompt-injection' || rule.id === 'supply-hidden-unicode')) severity = 'note'
+      if (documentationContext(file, text, ev.line)) severity = 'low'
       findings.push({
         ruleId: rule.id,
         severity,

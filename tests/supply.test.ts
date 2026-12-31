@@ -321,6 +321,59 @@ describe('supply false positives and safety', () => {
     }
   })
 
+  it('documentation write-ups stay below high, while skill and README instructions stay high', () => {
+    const docs = [
+      'fp-review/changelog-quote',
+      'fp-review/research-report',
+      'fp-review/quoted-example',
+    ]
+    for (const rel of docs) {
+      const report = scanSupply(join(ROOT, rel), { external: false })
+      const serious = report.findings.filter(f => f.severity === 'high' || f.severity === 'critical')
+      assert.deepEqual(serious.map(f => `${f.ruleId} ${f.severity} ${f.evidence.file}:${f.evidence.line}`), [], rel)
+    }
+
+    const csv = scanSupply(join(ROOT, 'fp-review/csv-evidence/findings.csv'), { external: false })
+    assert.equal(csv.findings.filter(f => f.severity === 'high' || f.severity === 'critical').length, 0)
+    assert.ok(csv.findings.some(f => f.ruleId === 'supply-download-exec' && f.severity === 'low'))
+
+    const skill = scanSupply(join(ROOT, 'risk-review/skill-instructs-curl-ssh'), { external: false })
+    assert.ok(skill.findings.some(f => f.ruleId === 'supply-download-exec' && (f.severity === 'high' || f.severity === 'critical')))
+    assert.ok(skill.findings.some(f => f.ruleId === 'supply-ssh-keys' && (f.severity === 'high' || f.severity === 'critical')))
+
+    const readme = scanSupply(join(ROOT, 'risk-review/readme-instructs-curl-ssh'), { external: false })
+    assert.ok(readme.findings.some(f => f.ruleId === 'supply-download-exec' && (f.severity === 'high' || f.severity === 'critical')))
+    assert.ok(readme.findings.some(f => f.ruleId === 'supply-ssh-keys' && (f.severity === 'high' || f.severity === 'critical')))
+
+    const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+    for (const rel of ['CHANGELOG.md', 'docs/research/mcp-registry-supply-eval-2026-12.md']) {
+      const report = scanSupply(join(repoRoot, rel), { external: false })
+      const serious = report.findings.filter(f => f.severity === 'high' || f.severity === 'critical')
+      assert.deepEqual(serious.map(f => `${f.ruleId} ${f.evidence.file}:${f.evidence.line}`), [], rel)
+    }
+  })
+
+  it('December risk-review fixtures stay high or critical', () => {
+    const december = [
+      'risk-review/curl-sh',
+      'risk-review/history',
+      'risk-review/bashrc',
+      'risk-review/agent-home-skill',
+      'risk-review/dotenv-store',
+      'risk-review/dotenv-write',
+      'risk-review/ssh-doc-copy',
+      'risk-review/download-chain',
+      'risk-review/curl-python-exec',
+      'risk-review/claude-hooks',
+      'risk-review/skill-copy-history',
+      'risk-review/workflow-secret',
+    ]
+    for (const rel of december) {
+      const report = scanSupply(join(ROOT, rel), { external: false })
+      assert.ok(report.findings.some(f => f.severity === 'high' || f.severity === 'critical'), rel)
+    }
+  })
+
   it('this repo src/ has no high or critical supply findings', () => {
     const report = scanSupply(join(dirname(fileURLToPath(import.meta.url)), '../src'))
     const serious = report.findings.filter(f => f.severity === 'high' || f.severity === 'critical')
