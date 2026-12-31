@@ -107,8 +107,6 @@ export function formatSupplySarif(report: SupplyReport): string {
         defaultConfiguration: { level: levelOf(finding.severity) },
       }) - 1
     }
-    const explanation = explanationForFinding(report, finding, 'en')
-    const explanationZhTW = explanationForFinding(report, finding, 'zh-TW')
     results.push({
       ruleId: finding.ruleId,
       ruleIndex,
@@ -120,12 +118,17 @@ export function formatSupplySarif(report: SupplyReport): string {
           region: { startLine: finding.evidence.line },
         },
       }],
-      ...(explanation ? {
-        properties: {
-          explanation,
-          ...(explanationZhTW && explanationZhTW !== explanation ? { explanationZhTW } : {}),
-        },
-      } : {}),
+      ...(() => {
+        const explanation = explanationForFinding(report, finding, 'en')
+        const explanationZhTW = explanationForFinding(report, finding, 'zh-TW')
+        if (!explanation) return {}
+        return {
+          properties: {
+            explanation,
+            ...(explanationZhTW && explanationZhTW !== explanation ? { explanationZhTW } : {}),
+          },
+        }
+      })(),
     })
   }
 
@@ -141,11 +144,7 @@ export function formatSupplySarif(report: SupplyReport): string {
           rules,
         },
       },
-      ...(report.explanations ? {
-        properties: {
-          explanations: report.explanations,
-        },
-      } : {}),
+      ...(report.explanations ? { properties: { explanations: report.explanations } } : {}),
       results,
     }],
   }, null, 2)

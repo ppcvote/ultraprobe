@@ -16,7 +16,7 @@
 | `summary` | Item count, finding count, dangerous item count, highest severity |
 | `explanations` | Present only when `--explain` ran. See below |
 
-Each finding has `ruleId`, `severity`, `source`, bilingual `title` and `description`, `evidence` (`file`, `line`, `snippet`), `itemId`, and optional `atrIds`. Older reports may also carry `findings[].explanation`. New reports put commentary on `explanations` instead.
+Each finding has `ruleId`, `severity`, `source`, bilingual `title` and `description`, `evidence` (`file`, `line`, `snippet`), `itemId`, and optional `atrIds`. When `--explain` succeeds, `findings[].explanation` holds the report-language commentary for that finding.
 
 ### `explanations`
 
@@ -42,7 +42,7 @@ Each finding has `ruleId`, `severity`, `source`, bilingual `title` and `descript
 - `status` is `attached` when usable commentary was merged, or `skipped` when the provider failed, timed out, or returned nothing usable.
 - `lang` is the report language (`en` or `zh-TW`).
 - `note` is set when `status` is `skipped`. The scan outcome is otherwise unchanged.
-- `items[].text` always stores English and Traditional Chinese. Table output prints the report language.
+- `items[].text` stores English and Traditional Chinese. Table output prints the report language.
 
 `--explain` is off by default. When it is off, the JSON object has no `explanations` field.
 
@@ -52,7 +52,7 @@ The SARIF log uses `ultraprobe-supply` as the tool name. Each finding is a resul
 
 When an explanation is present, the result carries:
 
-- `properties.explanation` — English text
+- `properties.explanation` — English text when bilingual commentary is available, otherwise the stored explanation
 - `properties.explanationZhTW` — Traditional Chinese text, when it differs
 
 The run may also carry `properties.explanations`, the same object as JSON `explanations`, including a skip note.

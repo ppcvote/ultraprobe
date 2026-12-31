@@ -22,7 +22,7 @@ import type { ScanReport, OutputFormat, UrlScanResult, AvsResult, Grade, PiiMatc
 import { VERSION } from './version.js'
 import { scanSupply, supplyGateFailed, adapterFailed } from './supply/scan.js'
 import { detectLang, formatSupplyJson, formatSupplySarif, formatSupplyTable } from './supply/report.js'
-import { explainConfigFromEnv, explainSupplyReport } from './supply/explain.js'
+import { askWithRouter, explainGrayFindings, routerFromEnv } from './supply/explain.js'
 import { runMonitorCli } from './monitor/cli.js'
 import { runReportCli } from './report/cli.js'
 import { runScore } from './score/cli.js'
@@ -66,8 +66,8 @@ ${cyan('SUPPLY OPTIONS')}
   --fail-on <severity>    Exit 1 at this severity or higher: critical, high, medium, low, note (default: high)
   --external              Run SkillSpector, mcp-scanner, and ATR when they are installed
   --fail-on-adapter-error Exit 2 if an enabled external scanner errors
-  --explain               Ask an OpenAI-compatible model to explain findings (off by default)
-  --model <name>          Model name for --explain (overrides ULTRAPROBE_EXPLAIN_MODEL)
+  --explain               Ask a configured model to explain gray-area findings (off by default)
+  --model <name>          Model name for --explain (default depends on the configured provider)
 
 ${cyan('EXAMPLES')}
   ultraprobe scan -p "You are a helpful assistant"
@@ -343,9 +343,12 @@ async function runSupply(argv: string[]): Promise<void> {
 
   let report = scanSupply(path, { external: values.external === true })
   if (values.explain === true) {
+    const config = routerFromEnv()
     const model = typeof values.model === 'string' && values.model.trim() !== '' ? values.model : undefined
-    const config = explainConfigFromEnv(process.env, model)
-    report = await explainSupplyReport(report, { lang, config })
+    report = await explainGrayFindings(report, askWithRouter(config, model), {
+      lang,
+      timeoutMs: config.providers[0]?.timeout,
+    })
   }
   switch (format) {
     case 'json':

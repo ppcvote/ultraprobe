@@ -6,9 +6,9 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- **`ultraprobe supply --explain`** now calls an OpenAI-compatible chat endpoint with Node's built-in `fetch`. Set `ULTRAPROBE_EXPLAIN_BASE_URL`, `ULTRAPROBE_EXPLAIN_MODEL`, and `ULTRAPROBE_EXPLAIN_API_KEY`. `--model` overrides the model name. The provider router is no longer used for this flag. Keys are never written to the report or the error text.
-- Explanations are a separate `explanations` field, merged after verdicts are final. The model cannot change a verdict, drop a finding, or lower a severity. Commentary is stored in English and Traditional Chinese; table output follows `--lang`.
-- `--explain` sends only redacted, size-capped excerpts, with a timeout. On any provider error or timeout the scan result stays the same and the report notes that the explanation was skipped.
+- **`ultraprobe supply --explain`** still uses the existing provider router (`explainGrayFindings`, `askWithRouter`, `routerFromEnv`). It now redacts and size-caps the excerpts it sends, times out, and on any provider error leaves the scan result unchanged while noting that the explanation was skipped. Keys are stripped from skip notes.
+- Explanations are merged after verdicts are final onto a separate `explanations` field, with English and Traditional Chinese text. Table output follows `--lang`. The model cannot change a verdict, drop a finding, or lower a severity.
+- Custom explain providers may take the model from `ULTRAPROBE_EXPLAIN_MODEL` when `--model` is omitted.
 
 ### Added
 

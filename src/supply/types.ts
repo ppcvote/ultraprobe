@@ -34,7 +34,7 @@ export interface SupplyFinding {
   itemId: string
   /** Related Agent Threat Rules IDs, when this finding maps to that catalog. */
   atrIds?: string[]
-  /** Optional model commentary from older reports. Never used to drop a finding or lower severity. */
+  /** Optional model commentary. Never used to drop a finding or lower severity. */
   explanation?: string
 }
 
@@ -51,7 +51,7 @@ export interface SupplyExplanationItem {
   text: SupplyExplanationText
 }
 
-/** Separate from findings and verdicts. Present only when `--explain` ran. */
+/** Separate from verdicts. Present only when `--explain` ran. */
 export interface SupplyExplanations {
   status: 'attached' | 'skipped'
   lang: 'en' | 'zh-TW'
