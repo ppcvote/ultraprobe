@@ -34,6 +34,14 @@ export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): strin
   lines.push('')
   lines.push(bold(zh ? 'UltraProbe 供應鏈掃描' : 'UltraProbe supply-chain scan'))
   lines.push(dim(`${zh ? '路徑' : 'Path'}: ${report.input.path}`))
+  if (report.package) {
+    const pkg = report.package
+    const integrity = pkg.integrity.ok
+      ? (zh ? '通過' : 'ok')
+      : (zh ? '失敗' : 'failed')
+    lines.push(dim(`${zh ? '套件' : 'Package'}: ${pkg.ecosystem}:${pkg.name}@${pkg.version}`))
+    lines.push(dim(`${zh ? '完整性' : 'Integrity'}: ${pkg.integrity.algorithm} ${integrity}`))
+  }
   lines.push(dim(`${zh ? '項目' : 'Items'}: ${report.summary.items}  ${zh ? '發現' : 'Findings'}: ${report.summary.findings}`))
   lines.push('')
 
@@ -144,7 +152,14 @@ export function formatSupplySarif(report: SupplyReport): string {
           rules,
         },
       },
-      ...(report.explanations ? { properties: { explanations: report.explanations } } : {}),
+      ...(report.explanations || report.package
+        ? {
+          properties: {
+            ...(report.explanations ? { explanations: report.explanations } : {}),
+            ...(report.package ? { package: report.package } : {}),
+          },
+        }
+        : {}),
       results,
     }],
   }, null, 2)

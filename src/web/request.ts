@@ -86,7 +86,20 @@ export interface GetResult {
   body: string
 }
 
-export async function getPublic(url: URL, { headers, signal, blocked, headersOnly }: GetOptions): Promise<GetResult> {
+export interface GetBytesResult {
+  status: number
+  location: string | undefined
+  /** Raw decoded body; empty for a redirect. */
+  body: Buffer
+}
+
+export async function getPublic(url: URL, options: GetOptions): Promise<GetResult> {
+  const res = await getPublicBytes(url, options)
+  return { status: res.status, location: res.location, body: new TextDecoder().decode(res.body) }
+}
+
+/** Same SSRF-safe GET as `getPublic`, returning the body as bytes (tarballs, wheels). */
+export async function getPublicBytes(url: URL, { headers, signal, blocked, headersOnly }: GetOptions): Promise<GetBytesResult> {
   const { dns, http, https, zlib, guard } = await (nodeModules ??= loadNode())
   const { hostname } = url
 
@@ -130,7 +143,7 @@ export async function getPublic(url: URL, { headers, signal, blocked, headersOnl
     if (headersOnly || REDIRECT_STATUSES.has(status)) {
       res.destroy()
       // Node reads headers as Latin-1; a Location may hold raw UTF-8.
-      return { status, location: location && Buffer.from(location, 'latin1').toString('utf8'), body: '' }
+      return { status, location: location && Buffer.from(location, 'latin1').toString('utf8'), body: Buffer.alloc(0) }
     }
 
     const codings = encoding.toLowerCase().split(',').map(c => c.trim()).reverse()
@@ -161,7 +174,7 @@ export async function getPublic(url: URL, { headers, signal, blocked, headersOnl
         body = (body[0] & 0x0f) === 8 ? zlib.inflateSync(body, lenient) : zlib.inflateRawSync(body, lenient)
       }
     }
-    return { status, location, body: new TextDecoder().decode(body) }
+    return { status, location, body }
   } catch (err) {
     if (err instanceof RequestError) throw new Error(err.message)
     throw new Error(`Request to ${hostname} failed: ${messageOf(err)}`)

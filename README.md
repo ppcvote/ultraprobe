@@ -125,6 +125,8 @@ ultraprobe scan -f system-prompt.txt -o json
 ultraprobe scan -f system-prompt.txt -o sarif > results.sarif
 ultraprobe pii "Call me at 0912-345-678"
 ultraprobe supply ./my-skill --external
+ultraprobe supply npm:left-pad
+ultraprobe supply pypi:requests
 ultraprobe monitor init
 ultraprobe monitor run --out .ultraprobe/current.json
 ultraprobe report monthly --lang zh
@@ -138,7 +140,7 @@ ultraprobe guard log
 ultraprobe scan --url https://example.com
 ```
 
-`--url` is the only scan mode that sends a network request. Only scan sites you own or are allowed to test.
+`--url` sends a network request to the site you name. `ultraprobe supply npm:<name>` and `ultraprobe supply pypi:<name>` download that package from the official registry. Only scan sites and packages you are allowed to inspect.
 
 ---
 
@@ -147,14 +149,14 @@ ultraprobe scan --url https://example.com
 ```
 ultraprobe scan   [options]    Scan prompt + URL
 ultraprobe pii    [options]    Detect PII in text
-ultraprobe supply <path>       Scan skills, MCP servers, and packages
+ultraprobe supply <path|npm:name|pypi:name>  Scan skills, MCP servers, packages, or a published package
 ultraprobe monitor [init|run|diff|issue]
 ultraprobe report monthly|compliance
 ultraprobe outage <domain-or-url>  Public site, DNS and routing checks
 ultraprobe score  <results.json...>  Risk score 0-100 from scan/supply JSON
 ultraprobe badge  <results.json...>  SVG badge and attestation JSON
 ultraprobe guard  <command>    Runtime defense for coding agents
-ultraprobe mcp    [--root path]  MCP server so agents can scan a prompt or folder
+ultraprobe mcp    [--root path] [--offline]  MCP server so agents can scan a prompt or folder
 ultraprobe version             Print version
 ultraprobe help                Show help
 ```
@@ -229,7 +231,7 @@ ultraprobe badge scan.json supply.json --out-dir .
 
 ## Supply-chain scan
 
-`ultraprobe supply <path>` reads a skill folder (`SKILL.md` and its scripts), MCP server code or config, or an npm / PyPI package folder. It does not install, import, or execute anything it finds. The scan is offline and deterministic.
+`ultraprobe supply <path>` reads a skill folder (`SKILL.md` and its scripts), MCP server code or config, or an npm / PyPI package folder. It does not install, import, or execute anything it finds. A path scan is offline and deterministic. `ultraprobe supply npm:<name>[@version]` and `ultraprobe supply pypi:<name>[==version]` download the published archive from the official registry, verify its integrity hash, and scan the extracted files. See [docs/supply-output.md](./docs/supply-output.md).
 
 ```bash
 ultraprobe supply ./my-skill

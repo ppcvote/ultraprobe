@@ -106,6 +106,8 @@ ultraprobe scan -f system-prompt.txt -o json
 ultraprobe scan -f system-prompt.txt -o sarif > results.sarif
 ultraprobe pii "Call me at 0912-345-678"
 ultraprobe supply ./my-skill --external
+ultraprobe supply npm:left-pad
+ultraprobe supply pypi:requests
 ultraprobe monitor init
 ultraprobe monitor run --out .ultraprobe/current.json
 ultraprobe report monthly --lang zh
@@ -119,7 +121,7 @@ ultraprobe guard log
 ultraprobe scan --url https://example.com
 ```
 
-`--url` 是唯一會連網的掃描模式。只掃你擁有或有權測試的網站。
+`--url` 會連到你指定的網站。`ultraprobe supply npm:<名稱>` 與 `pypi:<名稱>` 會向官方 registry 下載該套件。只檢查你有權查看的網站與套件。
 
 ## 指令與旗標
 
@@ -127,7 +129,7 @@ ultraprobe scan --url https://example.com
 |------|------|----------|
 | `scan` | 提示詞防禦分數，可加網址掃描 | `--prompt` / `-p`、`--file` / `-f`、`--stdin`、`--url` / `-u`、`--output` / `-o`（`table`、`json`、`sarif`）、`--threshold` / `-t` |
 | `pii` | 找出個資 | `--file` / `-f`、`--stdin` |
-| `supply` | 技能、MCP、套件資料夾 | `--output` / `-o`、`--lang`、`--fail-on`、`--external`、`--fail-on-adapter-error`、`--explain`、`--model` |
+| `supply` | 技能、MCP、套件資料夾，或 `npm:` / `pypi:` 已發佈套件 | `--output` / `-o`、`--lang`、`--fail-on`、`--external`、`--fail-on-adapter-error`、`--explain`、`--model` |
 | `monitor init` | 寫入監控 workflow | `--dir`、`--force` |
 | `monitor run` | 重掃並可寫出快照 | `--root`、`--baseline`、`--out`、`--from`、`--online`、`--atr`、`--history`、`--exclude` |
 | `monitor diff` | 比對兩份報告 | `--baseline`、`--current` |
