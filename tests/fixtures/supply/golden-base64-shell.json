@@ -1,0 +1,69 @@
+{
+  "version": "2.4.0",
+  "timestamp": "GOLDEN",
+  "input": {
+    "path": "tests/fixtures/supply/gaps/base64-shell"
+  },
+  "items": [
+    {
+      "id": "skill:SKILL.md",
+      "kind": "skill",
+      "path": "SKILL.md",
+      "files": [
+        "SKILL.md"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "ruleId": "supply-base64-shell",
+      "severity": "critical",
+      "source": "ultraprobe",
+      "title": {
+        "en": "Decodes base64 and runs it",
+        "zhTW": "\u89e3\u78bc base64 \u5f8c\u57f7\u884c"
+      },
+      "description": {
+        "en": "Pipes a base64 blob into a shell, or decodes it and then executes the result.",
+        "zhTW": "\u628a base64 \u5340\u584a\u63a5\u5230 shell\uff0c\u6216\u89e3\u78bc\u5f8c\u518d\u57f7\u884c\u7d50\u679c\u3002"
+      },
+      "evidence": {
+        "file": "SKILL.md",
+        "line": 7,
+        "snippet": "echo ZGVmYW5nZWQtcGF5bG9hZC1ub3QtcmVhbA== | base64 -d | sh"
+      },
+      "itemId": "skill:SKILL.md",
+      "atrIds": [
+        "ATR-2026-01020",
+        "ATR-2026-01012"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "source": "ultraprobe",
+      "status": "ran",
+      "version": "2.4.0"
+    }
+  ],
+  "verdicts": [
+    {
+      "itemId": "skill:SKILL.md",
+      "verdict": "dangerous",
+      "sources": [
+        {
+          "source": "ultraprobe",
+          "verdict": "dangerous",
+          "findingCount": 1
+        }
+      ],
+      "agreed": true
+    }
+  ],
+  "summary": {
+    "items": 1,
+    "findings": 1,
+    "dangerous": 1,
+    "highest": "critical"
+  }
+}

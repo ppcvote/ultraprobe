@@ -4,6 +4,7 @@
  */
 
 import { bold, dim, red, yellow, green } from '../output/ansi.js'
+import { explanationForFinding } from './explain.js'
 import type { SupplyFinding, SupplyReport } from './types.js'
 
 export type SupplyLang = 'en' | 'zh-TW'
@@ -46,7 +47,8 @@ export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): strin
       lines.push(`  ${finding.severity.padEnd(8)} ${finding.ruleId}  ${titleOf(finding, lang)}`)
       lines.push(`           ${finding.evidence.file}:${finding.evidence.line}  ${finding.evidence.snippet}`)
       lines.push(dim(`           ${descOf(finding, lang)}`))
-      if (finding.explanation) lines.push(dim(`           ${zh ? '說明' : 'explanation'}: ${finding.explanation}`))
+      const explanation = explanationForFinding(report, finding, lang)
+      if (explanation) lines.push(dim(`           ${zh ? '說明' : 'explanation'}: ${explanation}`))
     }
     if (verdict) {
       const sources = verdict.sources.map(s => `${s.source}=${s.verdict}`).join(', ')
@@ -59,6 +61,10 @@ export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): strin
     if (source.status !== 'ran') {
       lines.push(yellow(`${source.source}: ${source.status}${source.note ? ` — ${source.note}` : ''}`))
     }
+  }
+
+  if (report.explanations?.status === 'skipped' && report.explanations.note) {
+    lines.push(yellow(report.explanations.note))
   }
 
   const dangerous = report.summary.dangerous
@@ -82,7 +88,7 @@ export function formatSupplySarif(report: SupplyReport): string {
     level: 'error' | 'warning' | 'note'
     message: { text: string }
     locations: Array<{ physicalLocation: { artifactLocation: { uri: string }; region: { startLine: number } } }>
-    properties?: { explanation: string }
+    properties?: { explanation: string; explanationZhTW?: string }
   }> = []
 
   const levelOf = (severity: SupplyFinding['severity']): 'error' | 'warning' | 'note' => {
@@ -112,7 +118,17 @@ export function formatSupplySarif(report: SupplyReport): string {
           region: { startLine: finding.evidence.line },
         },
       }],
-      ...(finding.explanation ? { properties: { explanation: finding.explanation } } : {}),
+      ...(() => {
+        const explanation = explanationForFinding(report, finding, 'en')
+        const explanationZhTW = explanationForFinding(report, finding, 'zh-TW')
+        if (!explanation) return {}
+        return {
+          properties: {
+            explanation,
+            ...(explanationZhTW && explanationZhTW !== explanation ? { explanationZhTW } : {}),
+          },
+        }
+      })(),
     })
   }
 
@@ -128,6 +144,7 @@ export function formatSupplySarif(report: SupplyReport): string {
           rules,
         },
       },
+      ...(report.explanations ? { properties: { explanations: report.explanations } } : {}),
       results,
     }],
   }, null, 2)

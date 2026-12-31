@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- **`ultraprobe supply --explain`** still uses the existing provider router (`explainGrayFindings`, `askWithRouter`, `routerFromEnv`). Every outbound field is normalized, then default-deny redacted: credential headers, known token prefixes, JWTs, and opaque 20+ character tokens. Download URLs keep ordinary DNS labels and IP hosts. Slash-bearing AWS secrets in paths are masked, and URL matchers leave trailing punctuation in place. Letter-only runs of 20+ characters, including CamelCase, are masked at entropy 3.5 or higher unless they are word-like; low-entropy words and identifiers stay readable. Host labels are judged on the original text before the URL parser lowercases them. Query values stay only for allowlisted enum or version values; fragments stay only for plain or line anchors. Secret redaction runs before PII substitution. The prompt drops whole findings at the 6,000-character cap. On timeout or provider error the scan result stays the same and the skip note records only a status such as `HTTP 401`, `timeout`, or `network error`.
+- Explanations are merged after verdicts are final onto a separate `explanations` field, with English and Traditional Chinese text. Table output follows `--lang`. The model cannot change a verdict, drop a finding, or lower a severity.
+- Custom explain providers may take the model from `ULTRAPROBE_EXPLAIN_MODEL` when `--model` is omitted.
+
+### Added
+
+- Supply JSON and SARIF field notes in `docs/supply-output.md`.
+
 ## [2.4.0] - 2026-12-31
 
 Everything merged since 2.3.0. Prompt defense stays at 28 vectors. Supply scan ships 20 deterministic rules. `ultraprobe monitor init` writes a GitHub Actions workflow pinned to this version. That workflow needs ultraprobe 2.4.0 or newer on npm.

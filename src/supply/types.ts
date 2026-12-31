@@ -38,6 +38,27 @@ export interface SupplyFinding {
   explanation?: string
 }
 
+export interface SupplyExplanationText {
+  en: string
+  zhTW: string
+}
+
+export interface SupplyExplanationItem {
+  itemId: string
+  ruleId: string
+  file: string
+  line: number
+  text: SupplyExplanationText
+}
+
+/** Separate from verdicts. Present only when `--explain` ran. */
+export interface SupplyExplanations {
+  status: 'attached' | 'skipped'
+  lang: 'en' | 'zh-TW'
+  note?: string
+  items: SupplyExplanationItem[]
+}
+
 export interface SupplyItem {
   id: string
   kind: ArtifactKind
@@ -77,6 +98,8 @@ export interface SupplyReport {
     dangerous: number
     highest: Severity | null
   }
+  /** Optional commentary merged after verdicts are final. Never changes a verdict or severity. */
+  explanations?: SupplyExplanations
 }
 
 export const SEVERITY_RANK: Record<Severity, number> = {

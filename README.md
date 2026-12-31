@@ -224,14 +224,16 @@ Findings from every source are normalized. If any scanner or rule says an item i
 | `--fail-on` | `high` | Exit `1` when any finding is at this severity or higher |
 | `--external` | off | Run SkillSpector, mcp-scanner, and ATR when installed |
 | `--fail-on-adapter-error` | off | Exit `2` if an enabled external scanner errors |
-| `--explain` | off | Ask a configured model to explain gray-area findings. Needs a provider key. The model cannot drop a finding or lower a severity |
-| `--model` | provider default | Model name used with `--explain` |
+| `--explain` | off | Ask a configured model to explain gray-area findings. Needs a provider key. The model cannot drop a finding, lower a severity, or change a verdict |
+| `--model` | provider default | Model name used with `--explain`. A custom provider may also use `ULTRAPROBE_EXPLAIN_MODEL` |
 
 Exit codes: `0` below `--fail-on`, `1` at or above it, `2` for a usage or runtime error. Existing `scan` and `pii` commands are unchanged.
 
-The default supply scan stays offline and makes no model calls. `--explain` is the exception: it sends gray-area findings and their snippets to the provider router (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, or a custom `ULTRAPROBE_EXPLAIN_BASE_URL`). Snippets are treated as untrusted. The reply may add an explanation only.
+The default supply scan stays offline and makes no model calls. `--explain` is the exception: it sends gray-area findings to the existing provider router (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, or a custom `ULTRAPROBE_EXPLAIN_BASE_URL` with `ULTRAPROBE_EXPLAIN_API_KEY`). Optional `ULTRAPROBE_EXPLAIN_TIMEOUT_MS` defaults to 15000. Every outbound field, including `ruleId`, is normalized and default-deny redacted, then size-capped and treated as untrusted. Items where scanners disagreed are explained first. The reply may add bilingual explanations only. Those explanations are merged after verdicts are final. If the provider errors or times out, the scan result is unchanged and the report notes that the explanation was skipped. JSON and SARIF fields are described in [docs/supply-output.md](./docs/supply-output.md).
 
-> 中文：`ultraprobe supply` 只讀技能、MCP 與套件資料夾，不安裝也不執行內容。內建 20 條規則，報告可用繁體中文、英文、JSON 或 SARIF。`--fail-on` 決定 CI 何時失敗。
+**Privacy.** `--explain` sends redacted excerpts to the provider you configure. Redaction is best-effort for credential-shaped strings (keys, tokens, JWTs, auth headers, userinfo). It cannot recognize every secret, so do not use `--explain` on content you cannot share with that provider.
+
+> 中文：`ultraprobe supply` 只讀技能、MCP 與套件資料夾，不安裝也不執行內容。內建 20 條規則，報告可用繁體中文、英文、JSON 或 SARIF。`--fail-on` 決定 CI 何時失敗。`--explain` 預設關閉；開啟後只附加說明，不能改判定。供應商失敗時掃描結果不變，報告會註明說明已略過。
 
 ### Docker image
 

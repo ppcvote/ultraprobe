@@ -66,7 +66,9 @@ ${cyan('SUPPLY OPTIONS')}
   --fail-on <severity>    Exit 1 at this severity or higher: critical, high, medium, low, note (default: high)
   --external              Run SkillSpector, mcp-scanner, and ATR when they are installed
   --fail-on-adapter-error Exit 2 if an enabled external scanner errors
-  --explain               Ask a configured model to explain gray-area findings (off by default)
+  --explain               Ask a configured model to explain gray-area findings (off by default).
+                          Sends redacted excerpts to the provider you configure. Redaction is
+                          best-effort for credential-shaped strings and cannot recognize every secret.
   --model <name>          Model name for --explain (default depends on the configured provider)
 
 ${cyan('EXAMPLES')}
@@ -345,7 +347,10 @@ async function runSupply(argv: string[]): Promise<void> {
   if (values.explain === true) {
     const config = routerFromEnv()
     const model = typeof values.model === 'string' && values.model.trim() !== '' ? values.model : undefined
-    report = await explainGrayFindings(report, askWithRouter(config, model))
+    report = await explainGrayFindings(report, askWithRouter(config, model), {
+      lang,
+      timeoutMs: config.providers[0]?.timeout,
+    })
   }
   switch (format) {
     case 'json':
