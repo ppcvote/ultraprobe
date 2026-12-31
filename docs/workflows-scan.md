@@ -1,0 +1,70 @@
+# Scan GitHub Actions workflow pins
+
+`ultraprobe supply --workflows [path]` reads GitHub Actions workflow files and composite `action.yml` files, then reports supply-chain risks in `uses:` references. The default path is the current directory. The scan is offline. It never resolves a tag to a commit SHA and never downloads an action.
+
+A clean report is not proof that a workflow is safe.
+
+```bash
+ultraprobe supply --workflows
+ultraprobe supply --workflows . --lang en
+ultraprobe supply --workflows .github/workflows/ci.yml -o json
+ultraprobe supply --workflows --base origin/main --fail-on high -o sarif
+```
+
+`--output` / `-o` accepts `table` (default), `json`, and `sarif`. `--lang en` and `--lang zh-TW` work as on other supply commands. `--fail-on` and `--baseline` / `--update-baseline` work as on other supply commands. Exit `0` means nothing at or above `--fail-on` (default `high`). Exit `1` means a finding at or above that gate. Exit `2` is a usage or read error.
+
+## Files it looks for
+
+- `.github/workflows/*.yml` and `.github/workflows/*.yaml`
+- Composite `action.yml` and `action.yaml` files (`runs.using: composite`)
+
+Nested copies under a repository prefix are included. `node_modules`, `.git`, and vendor directories are skipped. JavaScript and Docker `action.yml` files are skipped. Pointing `--workflows` at one workflow or composite action file scans that file.
+
+Local actions (`uses: ./...`) are ignored.
+
+Coding agents can run the same scan through MCP `scan_workflows` (`docs/mcp-server.md`). The path must stay inside the allowed root. The tool is read-only and stays available when the server is started with `--offline`.
+
+## Findings
+
+| Rule | Severity | What it means |
+|------|----------|----------------|
+| `supply-workflow-unpinned` | medium, or high | `uses:` names a mutable tag or branch instead of a full 40-character commit SHA. High when the workflow has a `pull_request_target` or `workflow_run` trigger, the job has a write permission, or the job references secrets. |
+| `supply-workflow-branch` | high | `uses:` points at a branch such as `main` or `master`. |
+| `supply-workflow-docker` | medium | `uses: docker://...` has no `@sha256:` digest. |
+| `supply-workflow-sha-comment` | low | The action is pinned to a full SHA, but the trailing comment that names the tag is missing. Informational. |
+
+A full SHA pin with a trailing comment such as `# v4` is clean. This scan does not check whether that comment matches the SHA.
+
+## `--base`
+
+Without `--base`, every `uses:` line in the discovered files is scanned.
+
+With `--base <git-ref>`, UltraProbe reuses the same git comparison as `ultraprobe supply --deps`: the working tree is compared with the merge base of `HEAD` and that ref. A `--base` value that starts with `-` is a usage error. Git refs are passed after `--end-of-options`. If the checkout is too shallow for `git merge-base`, UltraProbe compares against the fetched base commit instead. Only `uses:` lines that were added or whose pin or comment changed are reported.
+
+`--offline` is accepted. This mode does not use the network.
+
+## Limits
+
+- Tag and branch names are judged from the workflow text. The scan does not ask GitHub what a tag currently points at.
+- YAML is read as text. Unusual quoting or generated workflow files can hide a `uses:` line.
+- A finding is a reason to pin or review the workflow, not a proof of malice.
+
+## 繁體中文
+
+`ultraprobe supply --workflows [path]` 會讀取 GitHub Actions 工作流程檔與 composite `action.yml`，檢查 `uses:` 的供應鏈風險。預設路徑是目前目錄。全程離線，不會把 tag 解析成 SHA，也不會下載 action。
+
+台灣使用方式：
+
+```bash
+ultraprobe supply --workflows --lang zh-TW
+ultraprobe supply --workflows . --lang zh-TW -o json
+ultraprobe supply --workflows --base origin/main --lang zh-TW
+```
+
+- 會找 `.github/workflows/*.yml`、`.yaml`，以及 `runs.using: composite` 的 `action.yml`。
+- 本機 `./` action 會略過。
+- 可變 tag 或分支預設為 medium；若 workflow 使用 `pull_request_target` 或 `workflow_run`、job 有 write 權限、或 job 引用 secrets，則升為 high。
+- `main` / `master` 這類分支釘選為 high。沒有 digest 的 `docker://` 為 medium。SHA 釘選但缺少後方版本註解為 low。
+- `--base` 的 git 比對規則與 `--deps` 相同：拒絕以 `-` 開頭的 ref、使用 `--end-of-options`、淺層 clone 無法 merge-base 時改比對已取得的 base commit。只回報新增或變更的 `uses:` 行。
+- 寫程式代理可呼叫 MCP 工具 `scan_workflows`。路徑必須落在伺服器根目錄內；此工具離線且唯讀，`--offline` 時仍可使用。
+- 輸出可用表格、JSON、SARIF，以及 `--lang en` / `zh-TW`、`--fail-on`、`--baseline`。結束碼與其他 supply 指令相同。

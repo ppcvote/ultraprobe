@@ -56,6 +56,7 @@ That command exits `0`. A clean report is still not proof that the skill is safe
 - Score saved scan or supply JSON: [docs/scoring.md](./docs/scoring.md)
 - Supply JSON and SARIF fields: [docs/supply-output.md](./docs/supply-output.md)
 - Scan packages a change adds or bumps: [docs/supply-deps.md](./docs/supply-deps.md)
+- Scan GitHub Actions workflow `uses:` pins: [docs/workflows-scan.md](./docs/workflows-scan.md)
 - GitHub Action job summary and PR comments: [docs/github-action.md](./docs/github-action.md)
 - Audit MCP servers in client configs: [docs/mcp-config-audit.md](./docs/mcp-config-audit.md)
 - Agent hooks that scan before trust: [docs/agent-hooks.md](./docs/agent-hooks.md)
@@ -117,6 +118,7 @@ Since 2.4.0 this release adds `ultraprobe mcp` so coding agents can scan a promp
 - Later eval fixes: Yarn Berry metadata 10, pnpm peer-suffixed versions, plugin `.mcp.json` remote entries, `scan_deps --root` from another cwd, and two false-positive fixes: [docs/supply-deps.md](./docs/supply-deps.md).
 - Audit MCP servers already listed in client configs, without starting them: [docs/mcp-config-audit.md](./docs/mcp-config-audit.md).
 - Scan agent instruction files with `ultraprobe supply --rules`, MCP `scan_rules`, or hooks on write: [docs/rules-scan.md](./docs/rules-scan.md).
+- Scan GitHub Actions `uses:` pins with `ultraprobe supply --workflows` and MCP `scan_workflows`: [docs/workflows-scan.md](./docs/workflows-scan.md).
 - `ultraprobe init [path]` detects the repo and proposes `.github/workflows/ultraprobe.yml`. Dry-run by default; `--write` saves files; no overwrite without `--force` (backup first): [docs/init.md](./docs/init.md).
 - Record existing findings with `--baseline` and `--update-baseline` on `supply` (including `--deps`, `--rules`, `--mcp-config`) and `scan`. Default `.ultraprobe-baseline.json` loads when present. Fingerprints ignore line numbers; critical entries need a `reason`. Action `baseline` on `pull_request` reads the base commit, never the PR head: [docs/baseline.md](./docs/baseline.md).
 
@@ -260,6 +262,8 @@ ultraprobe badge scan.json supply.json --out-dir .
 `ultraprobe supply --mcp-config [path]` audits MCP servers listed in Claude Desktop, Claude Code, Cursor, and VS Code config files, without executing those servers. See [docs/mcp-config-audit.md](./docs/mcp-config-audit.md).
 
 `ultraprobe supply --rules [path]` scans agent instruction files such as `AGENTS.md` and `CLAUDE.md` before a coding agent obeys them. See [docs/rules-scan.md](./docs/rules-scan.md).
+
+`ultraprobe supply --workflows [path]` scans GitHub Actions workflow and composite action `uses:` pins. See [docs/workflows-scan.md](./docs/workflows-scan.md).
 
 ```bash
 ultraprobe supply ./my-skill

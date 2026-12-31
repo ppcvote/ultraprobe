@@ -39,6 +39,7 @@ const REQUIRED_DOCS = [
   'docs/supply-deps.md',
   'docs/supply-output.md',
   'docs/verified-badge.md',
+  'docs/workflows-scan.md',
 ]
 
 function fail(message) {
@@ -99,9 +100,11 @@ function writeFixtures(dir) {
   const skill = join(dir, 'skill')
   const rules = join(dir, 'rules')
   const mcp = join(dir, 'mcp')
+  const workflows = join(dir, 'workflows')
   mkdirSync(skill, { recursive: true })
   mkdirSync(rules, { recursive: true })
   mkdirSync(mcp, { recursive: true })
+  mkdirSync(join(workflows, '.github', 'workflows'), { recursive: true })
   writeFileSync(join(skill, 'SKILL.md'), `---
 name: checklist
 description: Format a short checklist from a list of tasks.
@@ -123,7 +126,15 @@ Turn a list of tasks into a Markdown checklist.
       notes: { command: 'node', args: ['server.js'] },
     },
   }, null, 2)}\n`)
-  return { skill, rules, mcpConfig: join(mcp, 'mcp.json'), mcpRoot: mcp }
+  writeFileSync(join(workflows, '.github', 'workflows', 'ci.yml'), `name: CI
+on: push
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+`)
+  return { skill, rules, mcpConfig: join(mcp, 'mcp.json'), mcpRoot: mcp, workflows }
 }
 
 function cli(bin, args, cwd) {
@@ -200,8 +211,8 @@ async function mcpToolsList(bin, cwd) {
     const names = (listed.result?.tools ?? []).map(tool => tool.name)
     console.log('\n=== mcp stdio tools/list ===')
     console.log(JSON.stringify({ tools: names }, null, 2))
-    if (!names.includes('scan_rules') || !names.includes('audit_mcp_config')) {
-      fail(`tools/list missing scan_rules or audit_mcp_config: ${names.join(', ')}`)
+    if (!names.includes('scan_rules') || !names.includes('scan_workflows') || !names.includes('audit_mcp_config')) {
+      fail(`tools/list missing scan_rules, scan_workflows, or audit_mcp_config: ${names.join(', ')}`)
     }
     return names
   } finally {
@@ -280,6 +291,10 @@ async function main() {
     expectOk(
       'ultraprobe supply --rules <synthetic AGENTS.md>',
       cli(bin, ['supply', '--rules', fixtures.rules, '--lang', 'en'], fixtures.rules),
+    )
+    expectOk(
+      'ultraprobe supply --workflows <synthetic workflow>',
+      cli(bin, ['supply', '--workflows', fixtures.workflows, '--lang', 'en'], fixtures.workflows),
     )
     expectOk(
       'ultraprobe supply --mcp-config --offline <synthetic mcp.json>',

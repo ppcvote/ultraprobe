@@ -12,6 +12,7 @@ A clean scan after a baseline is still not proof that a prompt, skill, or MCP se
 ultraprobe supply ./my-skill --update-baseline
 ultraprobe supply ./my-skill --fail-on high
 ultraprobe supply --rules --baseline .ultraprobe-baseline.json
+ultraprobe supply --workflows --baseline .ultraprobe-baseline.json
 ultraprobe supply --mcp-config --offline --baseline .ultraprobe-baseline.json
 ultraprobe supply --deps --baseline .ultraprobe-baseline.json
 ultraprobe scan -f prompts/system.txt --baseline .ultraprobe-baseline.json
@@ -19,7 +20,7 @@ ultraprobe scan -f prompts/system.txt --baseline .ultraprobe-baseline.json
 
 `--update-baseline` writes the current findings to `--baseline <file>`, or to `.ultraprobe-baseline.json` when `--baseline` is omitted. A later `supply` or `scan` reads `--baseline <file>` when you pass it. When you omit `--baseline` and `.ultraprobe-baseline.json` is present in the current directory, that file is used.
 
-`--deps`, `--rules`, and `--mcp-config` use the same flags.
+`--deps`, `--rules`, `--workflows`, and `--mcp-config` use the same flags.
 
 ## Fingerprints
 
@@ -76,7 +77,7 @@ On `push` and other events without a pull request base SHA, the action keeps the
 
 ## MCP tools
 
-`scan_prompt`, `scan_supply`, `scan_rules`, `audit_mcp_config`, `scan_package`, and `scan_deps` accept an optional `baseline` path inside the allowed root. They only read the file. They never write or update it. `update_baseline` is refused.
+`scan_prompt`, `scan_supply`, `scan_rules`, `scan_workflows`, `audit_mcp_config`, `scan_package`, and `scan_deps` accept an optional `baseline` path inside the allowed root. They only read the file. They never write or update it. `update_baseline` is refused.
 
 ## 繁體中文
 

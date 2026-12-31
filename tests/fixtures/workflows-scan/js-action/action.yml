@@ -1,0 +1,5 @@
+name: JS
+description: Not composite
+runs:
+  using: node20
+  main: index.js
