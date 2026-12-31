@@ -13,6 +13,7 @@ import { runMcpScanner } from './adapters/mcp-scanner.js'
 import { runSkillSpector } from './adapters/skillspector.js'
 import type { CommandRunner } from './adapters/run.js'
 import { aggregateVerdicts } from './aggregate.js'
+import { referencedDocFiles } from './docs-context.js'
 import { discover } from './discover.js'
 import { applyRules, oversizedFinding } from './rules.js'
 import { SEVERITY_RANK, type SourceStatus, type SupplyFinding, type SupplyItem, type SupplyReport } from './types.js'
@@ -44,11 +45,14 @@ export interface ScanSupplyOptions {
 /** Scan a file or directory of agent supply-chain artifacts. Offline and deterministic for UltraProbe's own rules. */
 export function scanSupply(inputPath: string, options: ScanSupplyOptions = {}): SupplyReport {
   const discovery = discover(inputPath)
+  const referenced = referencedDocFiles(discovery.files)
   const findings: SupplyFinding[] = []
   for (const file of discovery.files) {
     const itemId = itemForFile(discovery.items, file.path)
     if (file.oversized || file.unscanned) findings.push(oversizedFinding(itemId, file.path, file.unscanned === true))
-    if (!file.unscanned) findings.push(...applyRules(itemId, file.path, file.text))
+    if (!file.unscanned) {
+      findings.push(...applyRules(itemId, file.path, file.text, { referenced: referenced.has(file.path.replace(/\\/g, '/')) }))
+    }
   }
 
   const sources: SourceStatus[] = [{ source: 'ultraprobe', status: 'ran', version: VERSION }]

@@ -224,7 +224,7 @@ describe('discover skips symlinks outside the scan root', () => {
       mkdirSync(join(dir, '.ultraprobe'))
       writeFileSync(join(dir, '.ultraprobe', 'monitor.json'), JSON.stringify({ exclude: ['docs/research'] }))
       assert.equal(isMonitorDocumentationPath('CHANGELOG.md'), true)
-      assert.equal(isMonitorDocumentationPath('docs/research/eval.md'), true)
+      assert.equal(isMonitorDocumentationPath('docs/research/eval.md'), false)
       assert.equal(isMonitorDocumentationPath('skill/SKILL.md'), false)
       const snap = await runMonitor({ root: dir })
       assert.equal(snap.findings.some(f => f.path === 'CHANGELOG.md'), false)
