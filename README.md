@@ -55,6 +55,10 @@ That command exits `0`. A clean report is still not proof that the skill is safe
 
 - Score saved scan or supply JSON: [docs/scoring.md](./docs/scoring.md)
 - Supply JSON and SARIF fields: [docs/supply-output.md](./docs/supply-output.md)
+- Scan packages a change adds or bumps: [docs/supply-deps.md](./docs/supply-deps.md)
+- Audit MCP servers in client configs: [docs/mcp-config-audit.md](./docs/mcp-config-audit.md)
+- Agent hooks that scan before trust: [docs/agent-hooks.md](./docs/agent-hooks.md)
+- MCP server for coding agents: [docs/mcp-server.md](./docs/mcp-server.md)
 - Badge files and the Verified spec: [docs/verified-badge.md](./docs/verified-badge.md)
 - Monthly report for a business owner: [docs/monthly-owner.md](./docs/monthly-owner.md)
 - Outage check for a public site: [docs/outage.md](./docs/outage.md)
@@ -97,6 +101,13 @@ Zero dependencies. Works with Node.js 22.0+.
 This checkout is **2.5.0**. npm currently serves 2.4.0. After the owner pushes tag `v2.5.0`, GitHub Actions publishes 2.5.0. Prompt defense stays at **28** vectors and the supply scan stays at **20** built-in rules.
 
 Since 2.4.0 this release adds `ultraprobe mcp` so coding agents can scan a prompt or folder, `ultraprobe outage` for a public site you manage, an owner monthly report (`report monthly --audience owner`), a README quickstart, npm trusted publishing from a `v*` tag, and Windows CI. Supply scan keeps changelog, research, CSV, and quoted documentation hits below high, and still flags hidden Unicode, prompt injection, and a skill or README that instructs `curl | bash` or a `~/.ssh` read. MCP setup is in [docs/mcp-server.md](./docs/mcp-server.md). Owner release steps are in [docs/RELEASE.md](./docs/RELEASE.md).
+
+On this checkout, after those 2.5.0 notes:
+
+- Scan a published package before install: `ultraprobe supply npm:<name>` or `pypi:<name>`. Coding agents can call MCP `scan_package`; `ultraprobe mcp --offline` turns that tool off. See [docs/mcp-server.md](./docs/mcp-server.md).
+- Let Claude Code, Codex, or Cursor run UltraProbe before trusting a package, skill, or MCP config: [docs/agent-hooks.md](./docs/agent-hooks.md).
+- Scan only packages a change adds or bumps: [docs/supply-deps.md](./docs/supply-deps.md).
+- Audit MCP servers already listed in client configs, without starting them: [docs/mcp-config-audit.md](./docs/mcp-config-audit.md).
 
 ---
 
