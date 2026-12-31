@@ -7,7 +7,7 @@ import type { Severity } from '../types.js'
 
 export type { Severity }
 
-export type ArtifactKind = 'skill' | 'mcp' | 'npm' | 'pypi' | 'file' | 'directory' | 'rules' | 'workflow' | 'precommit'
+export type ArtifactKind = 'skill' | 'mcp' | 'npm' | 'pypi' | 'file' | 'directory' | 'rules' | 'workflow' | 'precommit' | 'dockerfile'
 
 export type SupplySource = 'ultraprobe' | 'skillspector' | 'mcp-scanner' | 'atr'
 
@@ -144,6 +144,8 @@ export interface SupplyReport {
   workflows?: { files: number; base?: string; compare?: string }
   /** Present when `--precommit` scanned pre-commit config and hook definition files. */
   precommit?: { files: number; base?: string; compare?: string }
+  /** Present when `--dockerfiles` scanned Dockerfile and Containerfile paths. */
+  dockerfiles?: { files: number; base?: string; compare?: string }
   items: SupplyItem[]
   findings: SupplyFinding[]
   sources: SourceStatus[]

@@ -58,6 +58,7 @@ That command exits `0`. A clean report is still not proof that the skill is safe
 - Scan packages a change adds or bumps, including offline look-alike names: [docs/supply-deps.md](./docs/supply-deps.md)
 - Scan GitHub Actions workflow `uses:` pins: [docs/workflows-scan.md](./docs/workflows-scan.md)
 - Scan pre-commit `rev:` pins and local hooks: [docs/precommit-scan.md](./docs/precommit-scan.md)
+- Scan Dockerfile and Containerfile supply-chain risks: [docs/dockerfile-scan.md](./docs/dockerfile-scan.md)
 - GitHub Action job summary and PR comments: [docs/github-action.md](./docs/github-action.md)
 - Audit MCP servers in client configs: [docs/mcp-config-audit.md](./docs/mcp-config-audit.md)
 - Agent hooks that scan before trust: [docs/agent-hooks.md](./docs/agent-hooks.md)

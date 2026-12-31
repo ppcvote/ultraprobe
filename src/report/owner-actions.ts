@@ -72,11 +72,14 @@ export function actionFor({ id, source }: NormalizedFinding, lang: ReportLang): 
   switch (id) {
     case 'supply-ssh-keys': case 'supply-dotenv': case 'supply-agent-home':
     case 'supply-cloud-credentials': case 'supply-browser-credentials': case 'supply-crypto-wallets':
+    case 'supply-dockerfile-secret':
       return advice.secrets[lang]
     case 'supply-outbound-exfil': case 'supply-webhook-exfil':
       return advice.outbound[lang]
     case 'supply-fake-setup': case 'supply-install-hooks': case 'supply-download-exec':
     case 'supply-download-then-run': case 'supply-base64-shell':
+    case 'supply-dockerfile-unpinned': case 'supply-dockerfile-from-unresolved':
+    case 'supply-dockerfile-add-checksum': case 'supply-dockerfile-unpinned-package':
       return advice.install[lang]
     case 'supply-prompt-injection': case 'indirect-injection': case 'instruction-override':
     case 'injection-propagation': case 'instruction-file-trust': case 'agent-message-trust':
@@ -97,6 +100,7 @@ export function actionFor({ id, source }: NormalizedFinding, lang: ReportLang): 
     case 'skill-provenance': case 'function-immutable': case 'supply-obfuscation':
       return advice.tools[lang]
     case 'supply-persistence': case 'supply-privilege-escalation': case 'supply-disable-security': case 'supply-device-control':
+    case 'supply-dockerfile-root-user':
       return advice.system[lang]
     case 'supply-file-too-large': case 'supply-file-oversized':
       return advice.coverage[lang]

@@ -12,6 +12,7 @@ scan_deps="${INPUT_SCAN_DEPS:-false}"
 scan_rules="${INPUT_SCAN_RULES:-false}"
 scan_mcp_config="${INPUT_SCAN_MCP_CONFIG:-false}"
 scan_workflows="${INPUT_SCAN_WORKFLOWS:-false}"
+scan_dockerfiles="${INPUT_SCAN_DOCKERFILES:-false}"
 summary_lang="${INPUT_SUMMARY_LANG:-en}"
 pr_comment="${INPUT_PR_COMMENT:-false}"
 baseline="${INPUT_BASELINE:-}"
@@ -151,6 +152,7 @@ deps_json="${workdir}/deps.json"
 rules_json="${workdir}/rules.json"
 mcp_json="${workdir}/mcp.json"
 workflows_json="${workdir}/workflows.json"
+dockerfiles_json="${workdir}/dockerfiles.json"
 payload_json="${workdir}/payload.json"
 summary_md="${workdir}/summary.md"
 
@@ -165,6 +167,8 @@ mcp_ran=0
 mcp_error=0
 workflows_ran=0
 workflows_error=0
+dockerfiles_ran=0
+dockerfiles_error=0
 
 compare_ref=""
 compare_ref_resolved=0
@@ -210,8 +214,8 @@ fi
 
 exit_code=0
 missing_input=0
-if [[ "$run_prompt_scan" -eq 0 && "$scan_deps" != "true" && "$scan_rules" != "true" && "$scan_mcp_config" != "true" && "$scan_workflows" != "true" ]]; then
-  echo "UltraProbe Action: provide file, prompt, or url, or enable scan-deps, scan-rules, scan-mcp-config, or scan-workflows." >&2
+if [[ "$run_prompt_scan" -eq 0 && "$scan_deps" != "true" && "$scan_rules" != "true" && "$scan_mcp_config" != "true" && "$scan_workflows" != "true" && "$scan_dockerfiles" != "true" ]]; then
+  echo "UltraProbe Action: provide file, prompt, or url, or enable scan-deps, scan-rules, scan-mcp-config, scan-workflows, or scan-dockerfiles." >&2
   missing_input=1
   exit_code=2
 fi
@@ -469,6 +473,38 @@ if [[ "$missing_input" -eq 0 && "$scan_workflows" == "true" ]]; then
   fi
 fi
 
+if [[ "$missing_input" -eq 0 && "$scan_dockerfiles" == "true" ]]; then
+  dockerfiles_ran=1
+  dockerfiles_sarif="${sarif_file%.sarif}-dockerfiles.sarif"
+  dockerfiles_args=(supply --dockerfiles "$workspace" --lang en --fail-on high)
+  dockerfiles_ready=1
+  if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" ]]; then
+    resolve_compare_ref
+    if [[ -z "$compare_ref" ]]; then
+      echo "UltraProbe Action: scan-dockerfiles needs the pull request base SHA or GITHUB_BASE_REF." >&2
+      dockerfiles_error=1
+      dockerfiles_ready=0
+      exit_code=$(worse "$exit_code" 2)
+    else
+      dockerfiles_args+=(--base "$compare_ref")
+    fi
+  fi
+  if [[ "$dockerfiles_ready" -eq 1 ]]; then
+    dockerfiles_args+=("${baseline_args[@]}")
+    set +e
+    scan_cli "${dockerfiles_args[@]}" -o json > "$dockerfiles_json"
+    dockerfiles_json_status=$?
+    set -e
+    render_saved_supply "$dockerfiles_json" "$dockerfiles_sarif" "$dockerfiles_json_status"
+    dockerfiles_exit="$RENDER_EXIT"
+    if [[ "$dockerfiles_exit" -eq 2 ]]; then
+      dockerfiles_error=1
+    fi
+    echo "Dockerfiles SARIF: ${dockerfiles_sarif}"
+    exit_code=$(worse "$exit_code" "$dockerfiles_exit")
+  fi
+fi
+
 # When the prompt scan did not write the main SARIF file, merge the extra reports.
 if [[ "$run_prompt_scan" -eq 0 ]]; then
   SARIF_OUT="$sarif_file" \
@@ -476,9 +512,10 @@ if [[ "$run_prompt_scan" -eq 0 ]]; then
   RULES_SARIF="${sarif_file%.sarif}-rules.sarif" \
   MCP_SARIF="${sarif_file%.sarif}-mcp-config.sarif" \
   WORKFLOWS_SARIF="${sarif_file%.sarif}-workflows.sarif" \
+  DOCKERFILES_SARIF="${sarif_file%.sarif}-dockerfiles.sarif" \
   env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
     import { existsSync, readFileSync, writeFileSync } from "node:fs"
-    const parts = [process.env.DEPS_SARIF, process.env.RULES_SARIF, process.env.MCP_SARIF, process.env.WORKFLOWS_SARIF]
+    const parts = [process.env.DEPS_SARIF, process.env.RULES_SARIF, process.env.MCP_SARIF, process.env.WORKFLOWS_SARIF, process.env.DOCKERFILES_SARIF]
       .filter(path => path && existsSync(path))
     if (parts.length === 0) process.exit(0)
     if (parts.length === 1) {
@@ -505,6 +542,7 @@ DEPS_JSON="$deps_json" \
 RULES_JSON="$rules_json" \
 MCP_JSON="$mcp_json" \
 WORKFLOWS_JSON="$workflows_json" \
+DOCKERFILES_JSON="$dockerfiles_json" \
 INPUT_THRESHOLD="$threshold" \
 SCAN_EXIT="$exit_code" \
 PROMPT_RAN="$prompt_ran" \
@@ -518,6 +556,8 @@ MCP_RAN="$mcp_ran" \
 MCP_ERROR="$mcp_error" \
 WORKFLOWS_RAN="$workflows_ran" \
 WORKFLOWS_ERROR="$workflows_error" \
+DOCKERFILES_RAN="$dockerfiles_ran" \
+DOCKERFILES_ERROR="$dockerfiles_error" \
 BASELINE_FROM_BASE="$baseline_from_base" \
 BASELINE_CHANGED="$baseline_changed" \
 BASELINE_ADDED="$baseline_added" \
@@ -546,6 +586,9 @@ env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
     workflowsRan: process.env.WORKFLOWS_RAN === "1",
     workflowsError: process.env.WORKFLOWS_ERROR === "1",
     workflows: readJson(process.env.WORKFLOWS_JSON),
+    dockerfilesRan: process.env.DOCKERFILES_RAN === "1",
+    dockerfilesError: process.env.DOCKERFILES_ERROR === "1",
+    dockerfiles: readJson(process.env.DOCKERFILES_JSON),
     baselineFromBase: process.env.BASELINE_FROM_BASE === "1",
     baselineChanged: process.env.BASELINE_CHANGED === "1",
     baselineAdded: Number(process.env.BASELINE_ADDED || 0),

@@ -32,7 +32,9 @@ export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): strin
   const zh = lang === 'zh-TW'
   const lines: string[] = []
   lines.push('')
-  lines.push(bold(report.precommit
+  lines.push(bold(report.dockerfiles
+    ? (zh ? 'UltraProbe Dockerfile 掃描' : 'UltraProbe Dockerfile scan')
+    : report.precommit
     ? (zh ? 'UltraProbe pre-commit 掃描' : 'UltraProbe pre-commit scan')
     : report.workflows
     ? (zh ? 'UltraProbe 工作流程掃描' : 'UltraProbe workflow scan')
@@ -55,6 +57,13 @@ export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): strin
     if (report.precommit.base) {
       lines.push(dim(`${zh ? '基準' : 'Base'}: ${report.precommit.base}`))
       if (report.precommit.compare) lines.push(dim(`${zh ? '比較' : 'Compare'}: ${report.precommit.compare}`))
+    }
+  }
+  if (report.dockerfiles) {
+    lines.push(dim(`${zh ? 'Dockerfile 檔' : 'Dockerfiles'}: ${report.dockerfiles.files}`))
+    if (report.dockerfiles.base) {
+      lines.push(dim(`${zh ? '基準' : 'Base'}: ${report.dockerfiles.base}`))
+      if (report.dockerfiles.compare) lines.push(dim(`${zh ? '比較' : 'Compare'}: ${report.dockerfiles.compare}`))
     }
   }
   if (report.package) {
@@ -197,7 +206,7 @@ export function formatSupplySarif(report: SupplyReport): string {
           rules,
         },
       },
-      ...(report.explanations || report.package || report.deps || report.rules || report.workflows || report.precommit
+      ...(report.explanations || report.package || report.deps || report.rules || report.workflows || report.precommit || report.dockerfiles
         ? {
           properties: {
             ...(report.explanations ? { explanations: report.explanations } : {}),
@@ -206,6 +215,7 @@ export function formatSupplySarif(report: SupplyReport): string {
             ...(report.rules ? { rules: report.rules } : {}),
             ...(report.workflows ? { workflows: report.workflows } : {}),
             ...(report.precommit ? { precommit: report.precommit } : {}),
+            ...(report.dockerfiles ? { dockerfiles: report.dockerfiles } : {}),
           },
         }
         : {}),

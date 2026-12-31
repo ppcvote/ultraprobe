@@ -41,6 +41,7 @@ const REQUIRED_DOCS = [
   'docs/verified-badge.md',
   'docs/workflows-scan.md',
   'docs/precommit-scan.md',
+  'docs/dockerfile-scan.md',
 ]
 
 function fail(message) {
@@ -106,11 +107,13 @@ function writeFixtures(dir) {
   const mcp = join(dir, 'mcp')
   const workflows = join(dir, 'workflows')
   const precommit = join(dir, 'precommit')
+  const dockerfiles = join(dir, 'dockerfiles')
   mkdirSync(skill, { recursive: true })
   mkdirSync(rules, { recursive: true })
   mkdirSync(mcp, { recursive: true })
   mkdirSync(join(workflows, '.github', 'workflows'), { recursive: true })
   mkdirSync(precommit, { recursive: true })
+  mkdirSync(dockerfiles, { recursive: true })
   writeFileSync(join(skill, 'SKILL.md'), `---
 name: checklist
 description: Format a short checklist from a list of tasks.
@@ -146,7 +149,10 @@ jobs:
     hooks:
       - id: trailing-whitespace
 `)
-  return { skill, rules, mcpConfig: join(mcp, 'mcp.json'), mcpRoot: mcp, workflows, precommit }
+  writeFileSync(join(dockerfiles, 'Dockerfile'), `FROM node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298
+USER node
+`)
+  return { skill, rules, mcpConfig: join(mcp, 'mcp.json'), mcpRoot: mcp, workflows, precommit, dockerfiles }
 }
 
 function cli(bin, args, cwd) {
@@ -223,8 +229,8 @@ async function mcpToolsList(bin, cwd) {
     const names = (listed.result?.tools ?? []).map(tool => tool.name)
     console.log('\n=== mcp stdio tools/list ===')
     console.log(JSON.stringify({ tools: names }, null, 2))
-    if (!names.includes('scan_rules') || !names.includes('scan_workflows') || !names.includes('scan_precommit') || !names.includes('audit_mcp_config')) {
-      fail(`tools/list missing scan_rules, scan_workflows, scan_precommit, or audit_mcp_config: ${names.join(', ')}`)
+    if (!names.includes('scan_rules') || !names.includes('scan_workflows') || !names.includes('scan_precommit') || !names.includes('scan_dockerfiles') || !names.includes('audit_mcp_config')) {
+      fail(`tools/list missing scan_rules, scan_workflows, scan_precommit, scan_dockerfiles, or audit_mcp_config: ${names.join(', ')}`)
     }
     return names
   } finally {
@@ -311,6 +317,10 @@ async function main() {
     expectOk(
       'ultraprobe supply --precommit <synthetic config>',
       cli(bin, ['supply', '--precommit', fixtures.precommit, '--lang', 'en'], fixtures.precommit),
+    )
+    expectOk(
+      'ultraprobe supply --dockerfiles <synthetic Dockerfile>',
+      cli(bin, ['supply', '--dockerfiles', fixtures.dockerfiles, '--lang', 'en'], fixtures.dockerfiles),
     )
     expectOk(
       'ultraprobe supply --mcp-config --offline <synthetic mcp.json>',

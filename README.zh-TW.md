@@ -58,6 +58,7 @@ CLEAN        skill      SKILL.md
 - 只掃描變更新增或改版的套件，並離線比對近似熱門套件的名稱：[docs/supply-deps.md](./docs/supply-deps.md)
 - 掃描 GitHub Actions 工作流程的 `uses:` 釘選（台灣用法見該頁繁中說明）：[docs/workflows-scan.md](./docs/workflows-scan.md)
 - 掃描 pre-commit 的 `rev:` 釘選與本機 hook（台灣用法見該頁繁中說明）：[docs/precommit-scan.md](./docs/precommit-scan.md)
+- 掃描 Dockerfile 與 Containerfile 的供應鏈風險（台灣用法見該頁繁中說明）：[docs/dockerfile-scan.md](./docs/dockerfile-scan.md)
 - GitHub Action 的 job summary 與 PR 留言：[docs/github-action.md](./docs/github-action.md)
 - 稽核用戶端設定裡的 MCP 伺服器：[docs/mcp-config-audit.md](./docs/mcp-config-audit.md)
 - 讓代理在信任之前先跑掃描的 hook：[docs/agent-hooks.md](./docs/agent-hooks.md)
