@@ -21,6 +21,13 @@ import { HARD_FILE_BYTES, MAX_FILE_BYTES, type DiscoveredFile } from './discover
 const DIGEST = /@sha256:[0-9a-f]{64}$/i
 const SECRET_NAME = /(?:TOKEN|SECRET|PASSWORD|PASSWD|_KEY)/i
 const PUBLIC_KEY_NAME = /(?:^GPG_KEY$|PUBLIC_KEY|KEY_ID|KEYGRIP)/i
+const DOWNLOAD_VERIFY = [
+  /\b(?:sha256sum|sha512sum)\s+(?:--check|-c)\b/i,
+  /\bshasum\s+-a\s*256\s+(?:--check|-c)\b/i,
+  /\bgpg\b[\s\S]{0,160}--verify\b/i,
+  /\bcosign\s+verify-blob\b/i,
+  /\bminisign\s+-V\b/,
+]
 const VERSIONED_PIP = /(?:===|==|!=|~=|>=|<=|>|<)/
 const PIP_INSTALL = /(?:^|[\s;&|])(?:(?:python3?|py)\s+-m\s+)?pip3?\s+install\b/i
 const NPM_GLOBAL = /(?:^|[\s;&|])npm\s+(?:install|i)\s+(?:.*\s)?(?:-g|--global)\b|(?:^|[\s;&|])npm\s+(?:-g|--global)\s+(?:install|i)\b/i
@@ -69,6 +76,24 @@ function isLiteralSecretValue(value: string): boolean {
   if (/^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$/.test(trimmed)) return false
   if (trimmed.startsWith('$')) return false
   return true
+}
+
+function unquoteValue(value: string): string {
+  return value.trim().replace(/^['"]|['"]$/g, '')
+}
+
+function looksLikePublicKeyValue(value: string): boolean {
+  const trimmed = unquoteValue(value)
+  if (/PRIVATE KEY/i.test(trimmed)) return false
+  const hex = trimmed.replace(/\s+/g, '')
+  if (/^(?:[0-9A-Fa-f]{16}|[0-9A-Fa-f]{40}|[0-9A-Fa-f]{64})$/.test(hex)) return true
+  if (/BEGIN PGP PUBLIC KEY/i.test(trimmed)) return true
+  if (/\bssh-(?:ed25519|rsa)\s+[A-Za-z0-9+/=]+/.test(trimmed)) return true
+  return false
+}
+
+function verifiesDownload(body: string): boolean {
+  return DOWNLOAD_VERIFY.some(pattern => pattern.test(body))
 }
 
 function parseAssignments(keyword: string, args: string): Array<{ name: string; value: string | null }> {
@@ -311,17 +336,25 @@ function instructionFindings(
         },
       ))
     } else if (downloadThenExecute(file, body)) {
+      const verified = verifiesDownload(body)
       findings.push(finding(
         'supply-download-then-run',
-        'high',
+        verified ? 'low' : 'high',
         itemId,
         file,
         instruction.line,
         snippet,
-        { en: 'Downloads a file and then runs it', zhTW: '下載檔案後再執行' },
         {
-          en: 'This RUN line saves a remote file with curl or wget, then runs, unpacks, or installs it. The match reuses the existing supply-download-then-run detector.',
-          zhTW: '這行 RUN 用 curl 或 wget 存下遠端檔案，接著執行、解壓或安裝。比對沿用既有的 supply-download-then-run 規則。',
+          en: verified ? 'Downloads a verified file and then runs it' : 'Downloads a file and then runs it',
+          zhTW: verified ? '下載已驗證的檔案後再執行' : '下載檔案後再執行',
+        },
+        {
+          en: verified
+            ? 'This RUN line saves a remote file with curl or wget, verifies it with a checksum or signature check, then runs it. The download is verified.'
+            : 'This RUN line saves a remote file with curl or wget, then runs, unpacks, or installs it. The match reuses the existing supply-download-then-run detector.',
+          zhTW: verified
+            ? '這行 RUN 用 curl 或 wget 存下遠端檔案，先用 checksum 或簽章驗證，再執行。這次下載已經驗證。'
+            : '這行 RUN 用 curl 或 wget 存下遠端檔案，接著執行、解壓或安裝。比對沿用既有的 supply-download-then-run 規則。',
         },
       ))
     }
@@ -388,8 +421,10 @@ function instructionFindings(
 
   if (instruction.keyword === 'ARG' || instruction.keyword === 'ENV') {
     for (const assignment of parseAssignments(instruction.keyword, instruction.args)) {
-      if (!SECRET_NAME.test(assignment.name) || PUBLIC_KEY_NAME.test(assignment.name)) continue
       if (assignment.value === null || !isLiteralSecretValue(assignment.value)) continue
+      const privateKey = /PRIVATE KEY/i.test(unquoteValue(assignment.value))
+      if (!privateKey && !SECRET_NAME.test(assignment.name)) continue
+      if (!privateKey && PUBLIC_KEY_NAME.test(assignment.name) && looksLikePublicKeyValue(assignment.value)) continue
       findings.push(finding(
         'supply-dockerfile-secret',
         'high',
