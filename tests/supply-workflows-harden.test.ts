@@ -80,6 +80,32 @@ describe('untrusted checkout findings', () => {
     const hit = report.findings.find(f => f.ruleId === 'supply-workflow-untrusted-checkout')
     assert.ok(hit)
     assert.equal(hit!.severity, 'high')
+    assert.equal(hit!.evidence.line, 12)
+    assert.match(hit!.evidence.snippet, /pull_request\.head\.sha/)
+  })
+
+  it('keeps the checkout ref line after a prior run block scalar', () => {
+    const report = scanText([
+      'name: Build',
+      'on: pull_request_target',
+      'permissions:',
+      '  contents: read',
+      'jobs:',
+      '  build:',
+      '    runs-on: ubuntu-latest',
+      '    steps:',
+      '      - run: |',
+      '          echo prep',
+      `      - uses: ${SHA}`,
+      '        with:',
+      '          ref: ${{ github.event.pull_request.head.sha }}',
+      '      - run: npm ci',
+      '',
+    ].join('\n'))
+    const hit = report.findings.find(f => f.ruleId === 'supply-workflow-untrusted-checkout')
+    assert.ok(hit)
+    assert.equal(hit!.evidence.line, 13)
+    assert.match(hit!.evidence.snippet, /pull_request\.head\.sha/)
   })
 
   it('raises untrusted checkout to critical when the job has secrets or write permissions', () => {
@@ -232,6 +258,55 @@ describe('untrusted checkout findings', () => {
       '',
     ].join('\n'))
     assert.equal(report.findings.some(f => f.ruleId === 'supply-workflow-untrusted-checkout'), false)
+  })
+
+  it('does not flag pull_request plus workflow_run checking out the pull_request head', () => {
+    const report = scanText([
+      'name: Cache rebuild',
+      'on:',
+      '  pull_request:',
+      '  workflow_run:',
+      '    workflows: [Cleaner]',
+      '    types: [completed]',
+      'permissions:',
+      '  contents: read',
+      'jobs:',
+      '  build:',
+      '    runs-on: ubuntu-latest',
+      '    steps:',
+      `      - uses: ${SHA}`,
+      '        with:',
+      '          ref: ${{ github.event.pull_request.head.sha }}',
+      '      - run: npm ci',
+      '',
+    ].join('\n'))
+    assert.equal(report.findings.some(f => f.ruleId === 'supply-workflow-untrusted-checkout'), false)
+  })
+
+  it('still flags workflow_run checkout of the workflow_run head followed by a build', () => {
+    const report = scanText([
+      'name: After CI',
+      'on:',
+      '  pull_request:',
+      '  workflow_run:',
+      '    workflows: [CI]',
+      '    types: [completed]',
+      'permissions:',
+      '  contents: read',
+      'jobs:',
+      '  build:',
+      '    runs-on: ubuntu-latest',
+      '    steps:',
+      `      - uses: ${SHA}`,
+      '        with:',
+      '          ref: ${{ github.event.workflow_run.head_sha }}',
+      '      - run: npm ci',
+      '',
+    ].join('\n'))
+    const hit = report.findings.find(f => f.ruleId === 'supply-workflow-untrusted-checkout')
+    assert.ok(hit)
+    assert.equal(hit!.severity, 'high')
+    assert.match(hit!.evidence.snippet, /workflow_run\.head_sha/)
   })
 
   it('does not flag pull_request checking out refs/pull because the fork token is read-only', () => {
