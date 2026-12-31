@@ -45,6 +45,7 @@ const OFFLINE_TOOLS = [
       type: 'object',
       properties: {
         text: { type: 'string', description: 'System prompt, tool description, or other text to audit.' },
+        baseline: { type: 'string', description: 'Optional baseline file inside the allowed root. Read-only; never written.' },
       },
       required: ['text'],
       additionalProperties: false,
@@ -59,6 +60,7 @@ const OFFLINE_TOOLS = [
       type: 'object',
       properties: {
         path: { type: 'string', description: 'File or directory to scan. Must resolve inside the allowed root.' },
+        baseline: { type: 'string', description: 'Optional baseline file inside the allowed root. Read-only; never written.' },
       },
       required: ['path'],
       additionalProperties: false,
@@ -88,6 +90,7 @@ const OFFLINE_TOOLS = [
       type: 'object',
       properties: {
         path: { type: 'string', description: 'File or directory to scan. Must resolve inside the allowed root. Defaults to the allowed root.' },
+        baseline: { type: 'string', description: 'Optional baseline file inside the allowed root. Read-only; never written.' },
       },
       additionalProperties: false,
     },
@@ -103,6 +106,7 @@ const OFFLINE_TOOLS = [
         path: { type: 'string', description: 'Config file to audit. Must resolve inside the allowed root or a documented client config location. Omit to discover known files for this user and root.' },
         download_packages: { type: 'boolean', description: 'Set true to download published packages named in the config. Ignored when the server was started with --offline. Default false.' },
         max_servers: { type: 'integer', description: 'Scan at most this many servers. Default 25.' },
+        baseline: { type: 'string', description: 'Optional baseline file inside the allowed root. Read-only; never written.' },
       },
       additionalProperties: false,
     },
@@ -118,6 +122,7 @@ const SCAN_PACKAGE_TOOL = {
     type: 'object',
     properties: {
       spec: { type: 'string', description: 'npm:<name>[@version] or pypi:<name>[==version]' },
+      baseline: { type: 'string', description: 'Optional baseline file inside the allowed root. Read-only; never written.' },
     },
     required: ['spec'],
     additionalProperties: false,
@@ -134,6 +139,7 @@ const SCAN_DEPS_TOOL = {
     properties: {
       path: { type: 'string', description: 'Git working tree to scan. Must resolve inside the allowed root. Defaults to the allowed root.' },
       base: { type: 'string', description: 'Optional git ref. Compared at the merge base of HEAD and this ref. Must not start with "-".' },
+      baseline: { type: 'string', description: 'Optional baseline file inside the allowed root. Read-only; never written.' },
     },
     additionalProperties: false,
   },
@@ -273,7 +279,7 @@ export async function runMcpServer(options: McpServerOptions = {}): Promise<numb
       }
       try {
         let outcome
-        if (name === 'scan_prompt') outcome = scanPromptTool(params.arguments ?? {})
+        if (name === 'scan_prompt') outcome = scanPromptTool(params.arguments ?? {}, ctx)
         else if (name === 'scan_supply') outcome = scanSupplyTool(params.arguments ?? {}, ctx)
         else if (name === 'scan_rules') outcome = scanRulesTool(params.arguments ?? {}, ctx)
         else if (name === 'audit_mcp_config') outcome = await auditMcpConfigTool(params.arguments ?? {}, ctx)

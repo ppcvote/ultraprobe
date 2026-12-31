@@ -204,7 +204,7 @@ function packageOf(finding: SupplyFinding, report: SupplyReport): string {
 
 function highFindings(report: { findings: SupplyFinding[] }): SupplyFinding[] {
   return report.findings
-    .filter(finding => finding.severity === 'high' || finding.severity === 'critical')
+    .filter(finding => finding.baselined !== true && (finding.severity === 'high' || finding.severity === 'critical'))
     .sort((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || a.ruleId.localeCompare(b.ruleId))
 }
 

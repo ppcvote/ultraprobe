@@ -40,6 +40,21 @@ import { runGuard } from './guard/cli.js'
 import { runMcpCli } from './mcp/cli.js'
 import { runHooksCli } from './hooks/cli.js'
 import { runInitCli } from './init/cli.js'
+import {
+  applyMcpBaseline,
+  applyScanBaseline,
+  applySupplyBaseline,
+  baselineFromMcp,
+  baselineFromScan,
+  baselineFromSupply,
+  baselineWritePath,
+  emitBaselineWarnings,
+  loadBaselineFile,
+  resolveBaselinePath,
+  writeBaselineFile,
+} from './baseline.js'
+import type { SupplyReport } from './supply/types.js'
+import type { McpConfigAuditReport } from './supply/mcp-config-audit.js'
 
 const OUTPUT_FORMATS: readonly OutputFormat[] = ['table', 'json', 'sarif']
 
@@ -72,6 +87,8 @@ ${cyan('SCAN OPTIONS')}
   --url, -u <url>         Scan a URL (SEO + AEO + AAO + chatbot)
   --output, -o <format>   Output format: table (default), json, sarif
   --threshold, -t <num>   Minimum score to pass, 0 to 100 (default: 60)
+  --baseline <file>       Suppress findings listed in this baseline (default: .ultraprobe-baseline.json if present)
+  --update-baseline       Write current findings to the baseline file
   --deep                  (reserved) Enable deep LLM analysis
 
 ${cyan('PII OPTIONS')}
@@ -96,6 +113,8 @@ ${cyan('SUPPLY OPTIONS')}
   --max-packages <n>      With --deps, scan at most this many packages (default: 25)
   --rules [path]          Scan agent instruction files (AGENTS.md, CLAUDE.md, Cursor rules, and similar). Default path is the current directory. Offline; includes are never fetched.
   --offline               With --mcp-config, scan local entries only. Otherwise refuse networked supply modes.
+  --baseline <file>       Suppress findings listed in this baseline (default: .ultraprobe-baseline.json if present)
+  --update-baseline       Write current findings to the baseline file
 
 ${cyan('EXAMPLES')}
   ultraprobe scan -p "You are a helpful assistant"
@@ -298,6 +317,8 @@ async function runScan(argv: string[]): Promise<void> {
     url:       { type: 'string',  short: 'u' },
     output:    { type: 'string',  short: 'o', default: 'table' },
     threshold: { type: 'string',  short: 't', default: '60' },
+    baseline:  { type: 'string' },
+    'update-baseline': { type: 'boolean' },
     deep:      { type: 'boolean' },
   } as const
   const { values, positionals } = parseArgs({ args: argv, options, allowPositionals: true, strict: false })
@@ -331,6 +352,7 @@ async function runScan(argv: string[]): Promise<void> {
   }
 
   const report = buildReport(text, source as 'prompt' | 'file' | 'stdin' | 'url', threshold, urlResult, input?.path)
+  applyCliScanBaseline(report, values.baseline as string | undefined, values['update-baseline'] === true)
 
   switch (format) {
     case 'json':
@@ -348,6 +370,47 @@ async function runScan(argv: string[]): Promise<void> {
 }
 
 const FAIL_ON: readonly Severity[] = ['critical', 'high', 'medium', 'low', 'note']
+
+function existingBaseline(path: string) {
+  try {
+    return loadBaselineFile(path)
+  } catch {
+    return undefined
+  }
+}
+
+function applyCliScanBaseline(report: ScanReport, explicit: string | undefined, update: boolean): void {
+  if (update) {
+    const path = baselineWritePath(explicit)
+    writeBaselineFile(path, baselineFromScan(report, process.cwd(), existingBaseline(path)))
+  }
+  const path = update ? baselineWritePath(explicit) : resolveBaselinePath(explicit)
+  if (!path) return
+  const result = applyScanBaseline(report, loadBaselineFile(path), path)
+  emitBaselineWarnings(result.warnings)
+}
+
+function applyCliSupplyBaseline(report: SupplyReport, explicit: string | undefined, update: boolean): void {
+  if (update) {
+    const path = baselineWritePath(explicit)
+    writeBaselineFile(path, baselineFromSupply(report, process.cwd(), existingBaseline(path)))
+  }
+  const path = update ? baselineWritePath(explicit) : resolveBaselinePath(explicit)
+  if (!path) return
+  const result = applySupplyBaseline(report, loadBaselineFile(path), path)
+  emitBaselineWarnings(result.warnings)
+}
+
+function applyCliMcpBaseline(report: McpConfigAuditReport, explicit: string | undefined, update: boolean): void {
+  if (update) {
+    const path = baselineWritePath(explicit)
+    writeBaselineFile(path, baselineFromMcp(report, process.cwd(), existingBaseline(path)))
+  }
+  const path = update ? baselineWritePath(explicit) : resolveBaselinePath(explicit)
+  if (!path) return
+  const result = applyMcpBaseline(report, loadBaselineFile(path), path)
+  emitBaselineWarnings(result.warnings)
+}
 
 function parseFailOn(value: OptionValue): Severity {
   const found = FAIL_ON.find(level => level === value)
@@ -381,6 +444,8 @@ async function runSupply(argv: string[]): Promise<void> {
     'max-packages': { type: 'string', default: String(DEFAULT_MAX_PACKAGES) },
     rules:   { type: 'boolean' },
     offline: { type: 'boolean' },
+    baseline: { type: 'string' },
+    'update-baseline': { type: 'boolean' },
   } as const
   const { values, positionals } = parseArgs({ args: argv, options, allowPositionals: true, strict: false })
   rejectUnknown(values, options)
@@ -400,6 +465,7 @@ async function runSupply(argv: string[]): Promise<void> {
     if (positionals.length > 1) throw new Error(`Unexpected argument ${positionals[1]}. Usage: ultraprobe supply --rules [path]`)
     const rulesPath = positionals[0] ?? process.cwd()
     const report = scanAgentRules(rulesPath)
+    applyCliSupplyBaseline(report, values.baseline as string | undefined, values['update-baseline'] === true)
     switch (format) {
       case 'json':
         process.stdout.write(formatSupplyJson(report) + '\n')
@@ -439,6 +505,7 @@ async function runSupply(argv: string[]): Promise<void> {
       if (err instanceof McpConfigParseError) throw err
       throw err
     }
+    applyCliMcpBaseline(report, values.baseline as string | undefined, values['update-baseline'] === true)
     switch (format) {
       case 'json':
         process.stdout.write(formatMcpConfigJson(report) + '\n')
@@ -491,6 +558,7 @@ async function runSupply(argv: string[]): Promise<void> {
       timeoutMs: config.providers[0]?.timeout,
     })
   }
+  applyCliSupplyBaseline(report, values.baseline as string | undefined, values['update-baseline'] === true)
   switch (format) {
     case 'json':
       process.stdout.write(formatSupplyJson(report) + '\n')

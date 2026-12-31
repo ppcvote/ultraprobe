@@ -15,7 +15,9 @@
 | `findings` | Normalized findings from UltraProbe and any `--external` scanner |
 | `sources` | Whether each scanner ran, was skipped, or errored |
 | `verdicts` | Per-item verdict (`dangerous`, `suspicious`, `clean`, `skipped`, `error`) and whether sources agreed |
-| `summary` | Item count, finding count, dangerous item count, highest severity |
+| `summary` | Item count, finding count, dangerous item count, highest severity. When a baseline was applied, `summary.baselined` is the matched count and `summary.findings` counts findings that are not baselined |
+| `baseline` | Present when `--baseline` ran: `path` and `matched` |
+| `findings[].baselined` | `true` when a baseline entry matched that finding |
 | `explanations` | Present only when `--explain` ran. See below |
 
 Each finding has `ruleId`, `severity`, `source`, bilingual `title` and `description`, `evidence` (`file`, `line`, `snippet`), `itemId`, and optional `atrIds`. When `--explain` succeeds, `findings[].explanation` holds the report-language commentary for that finding.
@@ -50,7 +52,7 @@ Each finding has `ruleId`, `severity`, `source`, bilingual `title` and `descript
 
 ## SARIF
 
-The SARIF log uses `ultraprobe-supply` as the tool name. Each finding is a result whose `level` follows severity: `critical` and `high` are `error`, `medium` is `warning`, `low` and `note` are `note`.
+The SARIF log uses `ultraprobe-supply` as the tool name. Each finding is a result whose `level` follows severity: `critical` and `high` are `error`, `medium` is `warning`, `low` and `note` are `note`. Findings matched by `--baseline` are omitted from SARIF results. See [baseline.md](./baseline.md).
 
 When an explanation is present, the result carries:
 

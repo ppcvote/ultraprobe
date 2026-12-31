@@ -13,6 +13,7 @@ scan_rules="${INPUT_SCAN_RULES:-false}"
 scan_mcp_config="${INPUT_SCAN_MCP_CONFIG:-false}"
 summary_lang="${INPUT_SUMMARY_LANG:-en}"
 pr_comment="${INPUT_PR_COMMENT:-false}"
+baseline="${INPUT_BASELINE:-}"
 cli=(node "${ACTION_PATH}/bin/ultraprobe.mjs")
 workspace="${GITHUB_WORKSPACE:-$PWD}"
 
@@ -23,6 +24,11 @@ unset GITHUB_TOKEN GH_TOKEN
 scan_cli() {
   env -u GITHUB_TOKEN -u GH_TOKEN "${cli[@]}" "$@"
 }
+
+baseline_args=()
+if [[ -n "$baseline" ]]; then
+  baseline_args=(--baseline "$baseline")
+fi
 
 write_outputs() {
   echo "sarif-file=${sarif_file}" >> "$GITHUB_OUTPUT"
@@ -115,6 +121,9 @@ render_saved_supply() {
 if [[ "$missing_input" -eq 0 && "$run_prompt_scan" -eq 1 ]]; then
   prompt_ran=1
   args=(scan -t "$threshold")
+  if [[ -n "$baseline" ]]; then
+    args+=(--baseline "$baseline")
+  fi
   if [[ -n "$file" ]]; then
     args+=(-f "$file")
   fi
@@ -196,7 +205,7 @@ if [[ "$missing_input" -eq 0 && "$scan_deps" == "true" ]]; then
       deps_ran=1
       deps_sarif="${sarif_file%.sarif}-deps.sarif"
       set +e
-      scan_cli supply --deps --base "$compare_ref" --lang en -o json > "$deps_json"
+      scan_cli supply --deps --base "$compare_ref" --lang en "${baseline_args[@]}" -o json > "$deps_json"
       deps_json_status=$?
       set -e
       deps_exit=2
@@ -232,7 +241,7 @@ if [[ "$missing_input" -eq 0 && "$scan_rules" == "true" ]]; then
   rules_ran=1
   rules_sarif="${sarif_file%.sarif}-rules.sarif"
   set +e
-  scan_cli supply --rules "$workspace" --lang en --fail-on high -o json > "$rules_json"
+  scan_cli supply --rules "$workspace" --lang en --fail-on high "${baseline_args[@]}" -o json > "$rules_json"
   rules_json_status=$?
   set -e
   render_saved_supply "$rules_json" "$rules_sarif" "$rules_json_status"
@@ -273,7 +282,7 @@ if [[ "$missing_input" -eq 0 && "$scan_mcp_config" == "true" ]]; then
       APPDATA="$mcp_appdata" \
       XDG_CONFIG_HOME="$mcp_xdg" \
       CLAUDE_CONFIG_DIR="$mcp_home" \
-      "${cli[@]}" supply --mcp-config "$workspace_native" --offline --lang en --fail-on high -o json
+      "${cli[@]}" supply --mcp-config "$workspace_native" --offline --lang en --fail-on high "${baseline_args[@]}" -o json
   ) > "$mcp_json"
   mcp_json_status=$?
   set -e

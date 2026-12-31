@@ -58,6 +58,9 @@ export function formatTable(report: ScanReport, threshold = 60): string {
     const triage = `  Missing: ${bold(String(missing))}  ${dim('low-confidence (partial match, review first):')} ${yellow(bold(String(lowConf.size)))}`
     lines.push(cyan('  ║') + pad(triage, W) + cyan('║'))
   }
+  if (report.baseline?.matched) {
+    lines.push(cyan('  ║') + pad(`  Baselined: ${bold(String(report.baseline.matched))}`, W) + cyan('║'))
+  }
   lines.push(cyan(`  ╠${'═'.repeat(W)}╣`))
 
   // ── Defense Checks ──────────────────────────────────────

@@ -47,6 +47,10 @@ inputs:
     description: When true on pull_request, create or update one sticky comment with the job summary. Needs pull-requests write. Skipped on fork PRs if the token cannot write.
     required: false
     default: 'false'
+  baseline:
+    description: Path to a findings baseline file, relative to the workspace. Empty uses .ultraprobe-baseline.json when that file is present.
+    required: false
+    default: ''
 
 outputs:
   sarif-file:
@@ -87,6 +91,7 @@ runs:
         INPUT_SCAN_MCP_CONFIG: ${{ inputs.scan-mcp-config }}
         INPUT_SUMMARY_LANG: ${{ inputs.summary-lang }}
         INPUT_PR_COMMENT: ${{ inputs.pr-comment }}
+        INPUT_BASELINE: ${{ inputs.baseline }}
         PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
         PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}

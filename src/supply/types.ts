@@ -36,6 +36,10 @@ export interface SupplyFinding {
   atrIds?: string[]
   /** Optional model commentary. Never used to drop a finding or lower severity. */
   explanation?: string
+  /** Stable identity used by `--baseline`. Omits line numbers. */
+  fingerprint?: string
+  /** True when a baseline entry matched this finding. */
+  baselined?: boolean
 }
 
 export interface SupplyExplanationText {
@@ -145,7 +149,11 @@ export interface SupplyReport {
     findings: number
     dangerous: number
     highest: Severity | null
+    /** Count of findings matched by `--baseline`. */
+    baselined?: number
   }
+  /** Present when a baseline file was applied. */
+  baseline?: { path: string; matched: number }
   /** Optional commentary merged after verdicts are final. Never changes a verdict or severity. */
   explanations?: SupplyExplanations
 }

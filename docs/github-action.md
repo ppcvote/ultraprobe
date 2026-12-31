@@ -12,6 +12,7 @@ The Markdown is produced by `ultraprobe report action --from <payload.json> --fo
 | `pr-comment` | `false` | On `pull_request`, create or update one sticky comment with the same summary. |
 | `scan-rules` | `false` | Scan agent instruction files in the workspace with `ultraprobe supply --rules`. Offline. |
 | `scan-mcp-config` | `false` | Audit repo-local MCP configs with `ultraprobe supply --mcp-config <workspace> --offline`. Never reads the runner home directory. |
+| `baseline` | empty | Path to a findings baseline. Passed through as `--baseline`. Empty still loads `.ultraprobe-baseline.json` when that file is present. See [baseline.md](./baseline.md). |
 
 Other inputs are listed in the README Action table.
 
@@ -88,4 +89,4 @@ This summary is a scan signal, not a certification. Full results are in the SARI
 
 Action 每次都會把 Markdown 摘要寫進 job summary。`summary-lang` 可設 `zh-TW`。`pr-comment` 預設關閉；在 `pull_request` 上要留言時，workflow 需要 `pull-requests: write`。來自 fork 的 PR 若 token 唯讀或 API 回 403，會略過留言且不讓工作失敗。不要為了留言改用 `pull_request_target`。
 
-`scan-rules` 與 `scan-mcp-config` 預設關閉。開啟後各跑一次 JSON，再從該 JSON 產出表格與 SARIF。規則掃描看工作區的代理指令檔。MCP 稽核只看儲存庫內的 `.mcp.json`、`.cursor/mcp.json`、`.vscode/mcp.json`，不會讀 runner 家目錄。兩者都沿用 `--fail-on high`。MCP 密鑰只寫鍵名與檔案，不寫出值。
+`scan-rules` 與 `scan-mcp-config` 預設關閉。開啟後各跑一次 JSON，再從該 JSON 產出表格與 SARIF。規則掃描看工作區的代理指令檔。MCP 稽核只看儲存庫內的 `.mcp.json`、`.cursor/mcp.json`、`.vscode/mcp.json`，不會讀 runner 家目錄。兩者都沿用 `--fail-on high`。MCP 密鑰只寫鍵名與檔案，不寫出值。`baseline` 可指向發現基準檔；空白時若工作區有 `.ultraprobe-baseline.json` 仍會讀取。

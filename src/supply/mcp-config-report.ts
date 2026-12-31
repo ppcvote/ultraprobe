@@ -30,6 +30,9 @@ export function formatMcpConfigTable(report: McpConfigAuditReport, lang: SupplyL
   lines.push(dim(
     `${zh ? '已掃描' : 'Scanned'}: ${report.summary.scanned}  ${zh ? '略過' : 'Skipped'}: ${report.summary.skipped}  ${zh ? '失敗' : 'Failed'}: ${report.summary.failed}`,
   ))
+  if (report.summary.baselined) {
+    lines.push(dim(`${zh ? '已列入基準' : 'Baselined'}: ${report.summary.baselined}`))
+  }
   lines.push('')
 
   for (const config of report.configs) {
@@ -46,7 +49,8 @@ export function formatMcpConfigTable(report: McpConfigAuditReport, lang: SupplyL
     if (server.reason) lines.push(dim(`         ${server.reason}`))
     const mine = report.findings.filter(f => f.itemId === `mcp-server:${server.file}:${server.name}`)
     for (const finding of mine) {
-      lines.push(`  ${finding.severity.padEnd(8)} ${finding.ruleId}  ${titleOf(finding, lang)}`)
+      const mark = finding.baselined ? (zh ? '  [已列入基準]' : '  [baselined]') : ''
+      lines.push(`  ${finding.severity.padEnd(8)} ${finding.ruleId}  ${titleOf(finding, lang)}${mark}`)
       lines.push(`           ${finding.evidence.file}:${finding.evidence.line}  ${finding.evidence.snippet}`)
       lines.push(dim(`           ${descOf(finding, lang)}`))
     }
@@ -90,6 +94,7 @@ export function formatMcpConfigSarif(report: McpConfigAuditReport): string {
   }
 
   for (const finding of report.findings) {
+    if (finding.baselined) continue
     let ruleIndex = rules.findIndex(r => r.id === finding.ruleId)
     if (ruleIndex === -1) {
       ruleIndex = rules.push({

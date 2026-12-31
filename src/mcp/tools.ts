@@ -34,6 +34,15 @@ import type { SupplyFinding, SupplyReport } from '../supply/types.js'
 import {
   McpPathError, assertReadableJsonFile, assertScanLimits, pathIsInsideRoot, resolveInsideRoot,
 } from './paths.js'
+import {
+  applyMcpBaseline,
+  applyScanBaseline,
+  applySupplyBaseline,
+  loadBaselineFile,
+  resolveBaselinePath,
+} from '../baseline.js'
+import type { ScanReport } from '../types.js'
+import { VERSION } from '../version.js'
 
 export const MAX_PROMPT_BYTES = MAX_FILE_BYTES
 export const MAX_SCORE_JSON_BYTES = HARD_FILE_BYTES
@@ -61,6 +70,35 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? value as Record<string, unknown>
     : null
+}
+
+function refuseBaselineWrite(rec: Record<string, unknown> | null): void {
+  if (!rec) return
+  if (rec.update_baseline !== undefined || rec['update-baseline'] !== undefined) {
+    throw new McpToolError('MCP tools never write a baseline file.')
+  }
+}
+
+function mcpBaselinePath(rec: Record<string, unknown> | null, ctx: McpToolContext): string | undefined {
+  refuseBaselineWrite(rec)
+  if (rec?.baseline !== undefined) {
+    if (typeof rec.baseline !== 'string' || rec.baseline.trim() === '') {
+      throw new McpToolError('baseline must be a path string inside the allowed root.')
+    }
+    try {
+      return resolveInsideRoot(rec.baseline, ctx.rootReal, ctx.cwd)
+    } catch (err) {
+      throw new McpToolError(err instanceof Error ? err.message : String(err))
+    }
+  }
+  return resolveBaselinePath(undefined, ctx.rootReal)
+}
+
+function applyMcpSupplyBaseline(report: SupplyReport, rec: Record<string, unknown> | null, ctx: McpToolContext): SupplyReport {
+  const path = mcpBaselinePath(rec, ctx)
+  if (!path) return report
+  applySupplyBaseline(report, loadBaselineFile(path), path, ctx.rootReal)
+  return report
 }
 
 function byteLength(text: string): number {
@@ -171,7 +209,7 @@ function resolveAuditConfigPath(inputPath: string, ctx: McpToolContext): string 
   throw new McpPathError(`Path is outside the allowed root: ${inputPath}`)
 }
 
-export function scanPromptTool(args: unknown): McpToolSuccess {
+export function scanPromptTool(args: unknown, ctx?: McpToolContext): McpToolSuccess {
   const rec = asRecord(args)
   if (!rec || typeof rec.text !== 'string') {
     throw new McpToolError('scan_prompt needs a string argument "text".')
@@ -179,7 +217,26 @@ export function scanPromptTool(args: unknown): McpToolSuccess {
   if (byteLength(rec.text) > MAX_PROMPT_BYTES) {
     throw new McpToolError(`Prompt text exceeds the ${MAX_PROMPT_BYTES} byte limit.`)
   }
+  refuseBaselineWrite(rec)
   const result = scanDefense(rec.text)
+  if (ctx && (rec.baseline !== undefined || resolveBaselinePath(undefined, ctx.rootReal))) {
+    const report: ScanReport = {
+      version: VERSION,
+      timestamp: new Date().toISOString(),
+      input: { source: 'prompt', length: rec.text.length },
+      defense: result,
+      pii: { found: 0, types: {}, matches: [] },
+      score: result.score,
+      grade: result.grade,
+      pass: result.score >= 60,
+    }
+    const path = mcpBaselinePath(rec, ctx)
+    if (path) applyScanBaseline(report, loadBaselineFile(path), path, ctx.rootReal)
+    return {
+      summary: `${promptSummary(result)}${report.baseline ? ` Baselined ${report.baseline.matched}.` : ''}`,
+      structured: { ...result, baseline: report.baseline, pass: report.pass } as unknown as Record<string, unknown>,
+    }
+  }
   return { summary: promptSummary(result), structured: result as unknown as Record<string, unknown> }
 }
 
@@ -254,6 +311,7 @@ export async function scanDepsTool(args: unknown, ctx: McpToolContext): Promise<
       http: ctx.registryHttp,
       external: false,
     })
+    applyMcpSupplyBaseline(report, rec, ctx)
     const redacted = redactDepsReport(report)
     return { summary: depsSummary(redacted), structured: redacted as unknown as Record<string, unknown> }
   } catch (err) {
@@ -271,6 +329,7 @@ export async function scanPackageTool(args: unknown, ctx: McpToolContext): Promi
   }
   try {
     const report = await scanPublishedPackage(rec.spec, { http: ctx.registryHttp, external: false })
+    applyMcpSupplyBaseline(report, rec, ctx)
     return { summary: packageSummary(report), structured: report as unknown as Record<string, unknown> }
   } catch (err) {
     throw new McpToolError(err instanceof Error ? err.message : String(err))
@@ -290,7 +349,7 @@ export function scanSupplyTool(args: unknown, ctx: McpToolContext): McpToolSucce
     throw new McpToolError(err instanceof Error ? err.message : String(err))
   }
   // Offline only: never pass external:true, never call --explain.
-  const report = scanSupply(real, { external: false })
+  const report = applyMcpSupplyBaseline(scanSupply(real, { external: false }), rec, ctx)
   return { summary: supplySummary(report), structured: report as unknown as Record<string, unknown> }
 }
 
@@ -307,7 +366,7 @@ export function scanRulesTool(args: unknown, ctx: McpToolContext): McpToolSucces
   } catch (err) {
     throw new McpToolError(err instanceof Error ? err.message : String(err))
   }
-  const report = scanAgentRules(real)
+  const report = applyMcpSupplyBaseline(scanAgentRules(real), rec, ctx)
   return { summary: rulesSummary(report), structured: report as unknown as Record<string, unknown> }
 }
 
@@ -347,6 +406,8 @@ export async function auditMcpConfigTool(args: unknown, ctx: McpToolContext): Pr
         return scanSupply(real, { external: false })
       },
     })
+    const path = mcpBaselinePath(rec, ctx)
+    if (path) applyMcpBaseline(report, loadBaselineFile(path), path, ctx.rootReal)
     const redacted = redactMcpAuditReport(report)
     return { summary: auditSummary(redacted), structured: redacted as unknown as Record<string, unknown> }
   } catch (err) {

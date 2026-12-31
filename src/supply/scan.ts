@@ -99,13 +99,21 @@ export function scanSupply(inputPath: string, options: ScanSupplyOptions = {}): 
 
 export function findingsAtOrAbove(report: SupplyReport, failOn: Severity): SupplyFinding[] {
   const min = SEVERITY_RANK[failOn]
-  return report.findings.filter(f => SEVERITY_RANK[f.severity] >= min)
+  return report.findings.filter(f => f.baselined !== true && SEVERITY_RANK[f.severity] >= min)
 }
 
-/** Fail the gate on finding severity or on an aggregated dangerous item. */
+/** Fail the gate on finding severity or on an aggregated dangerous item. Baselined findings are ignored. */
 export function supplyGateFailed(report: SupplyReport, failOn: Severity): boolean {
   if (findingsAtOrAbove(report, failOn).length > 0) return true
-  if (SEVERITY_RANK[failOn] <= SEVERITY_RANK.high && report.verdicts.some(v => v.verdict === 'dangerous')) return true
+  if (SEVERITY_RANK[failOn] <= SEVERITY_RANK.high) {
+    const dangerous = report.verdicts.some(v => {
+      if (v.verdict !== 'dangerous') return false
+      const itemFindings = report.findings.filter(f => f.itemId === v.itemId)
+      if (itemFindings.length === 0) return true
+      return itemFindings.some(f => f.baselined !== true && (f.severity === 'high' || f.severity === 'critical'))
+    })
+    if (dangerous) return true
+  }
   return false
 }
 
