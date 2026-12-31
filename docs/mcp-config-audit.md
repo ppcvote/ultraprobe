@@ -64,6 +64,18 @@ The report names the key and the file. It never prints a secret value.
 
 These hygiene findings use `--fail-on` like other supply findings. Unpinned packages are medium. Plaintext secrets and broad roots are high.
 
+## GitHub Action
+
+The composite action accepts `scan-mcp-config`. The default is `false`. When it is `true`, the action runs `ultraprobe supply --mcp-config --offline` once to JSON, then renders the table and SARIF from that JSON.
+
+The Action audit reads repo-local configs only:
+
+- `.mcp.json`
+- `.cursor/mcp.json`
+- `.vscode/mcp.json`
+
+It never reads the runner home directory, Claude Desktop user files, `~/.claude.json`, or `~/.cursor/mcp.json`. `--offline` lists package entries as skipped and still scans local scripts. The report names the key and the file. Secret values never appear in the job log, SARIF, job summary, or sticky comment. The gate is `--fail-on high`. Scanner processes run with `GITHUB_TOKEN` and `GH_TOKEN` unset. See [github-action.md](./github-action.md).
+
 ## Limits
 
 - The audit does not connect to a running MCP server and does not read a remote server's source.
@@ -85,3 +97,4 @@ ultraprobe supply --mcp-config .cursor/mcp.json --offline
 - 本機資料夾或腳本走離線路徑掃描。Docker 與遠端 URL 只列出原因，不掃描。
 - 明文金鑰只報告鍵名與檔案，不印出值。未釘選版本、過寬的 `/` 或家目錄也會標出。
 - `--offline` 只掃本機項目。`--max-servers` 預設 25。輸出可用表格、JSON、SARIF，以及 `--lang en` / `zh-TW`。
+- GitHub Action 的 `scan-mcp-config` 預設關閉。設成 `true` 時，只稽核儲存庫內的 MCP 設定，不讀 runner 家目錄，並使用 `--offline`。密鑰只寫鍵名與檔案。

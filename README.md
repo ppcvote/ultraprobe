@@ -691,13 +691,15 @@ jobs:
 | `prompt` | | Inline prompt text |
 | `url` | | URL to scan. This input sends a network request |
 | `scan-deps` | `false` | On `pull_request`, scan packages the change adds or bumps against the PR base |
+| `scan-rules` | `false` | Scan agent instruction files in the workspace. Offline |
+| `scan-mcp-config` | `false` | Audit repo-local MCP configs offline. Never reads the runner home directory |
 | `threshold` | `60` | Minimum score to pass. The action fails below this value |
 | `sarif-file` | `ultraprobe.sarif` | Where the SARIF report is written |
 | `upload-sarif` | `true` | Upload SARIF to GitHub code scanning. Needs `security-events: write` |
 | `summary-lang` | `en` | Job summary language: `en` or `zh-TW` |
 | `pr-comment` | `false` | On `pull_request`, create or update one sticky summary comment. Needs `pull-requests: write` |
 
-Give at least one of `file`, `prompt`, or `url`, or set `scan-deps: 'true'` on a pull request. The action prints the table report in the job log. Set `upload-sarif: 'false'` when code scanning is unavailable, for example on a private repository without GitHub Code Security. The prompt scan stays offline unless you pass `url`. `scan-deps` talks to the official npm and PyPI registries.
+Give at least one of `file`, `prompt`, or `url`, or set `scan-deps: 'true'` on a pull request, or enable `scan-rules` or `scan-mcp-config`. The action prints the table report in the job log. Set `upload-sarif: 'false'` when code scanning is unavailable, for example on a private repository without GitHub Code Security. The prompt scan stays offline unless you pass `url`. `scan-deps` talks to the official npm and PyPI registries. `scan-rules` and `scan-mcp-config` stay offline.
 
 > 中文：其他專案可以在自己的 workflow 裡用這個 Action 跑 `ultraprobe scan`，並把 SARIF 上傳到 GitHub code scanning。請釘選 commit SHA 或含有 `action.yml` 的發行標籤。上傳需要 `security-events: write`；沒有 code scanning 時把 `upload-sarif` 設成 `false`。只有傳入 `url` 才會連網。
 

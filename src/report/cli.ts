@@ -15,11 +15,14 @@ import { detectActionSummaryLang, formatActionSummaryMarkdown, parseActionSummar
 import { upsertActionComment } from './action-comment.js'
 import { detectLang } from '../supply/report.js'
 import {
+  asMcpConfigReport,
   asScanReport,
   asSupplyReport,
+  isMcpConfigReport,
   parseRenderFailOn,
   parseRenderFormat,
   parseRenderThreshold,
+  renderMcpConfigReport,
   renderScanReport,
   renderSupplyReport,
 } from './render.js'
@@ -191,13 +194,19 @@ function runSupplyRender(argv: string[]): void {
   if (values.lang !== undefined && !['en', 'en-US', 'zh', 'zh-TW', 'zh-Hant'].includes(String(values.lang))) {
     throw new Error(`Invalid --lang "${String(values.lang)}": expected en or zh-TW.`)
   }
-  const rendered = renderSupplyReport(
-    asSupplyReport(readJsonFile(values.from)),
-    parseRenderFormat(typeof values.output === 'string' ? values.output : 'table'),
-    detectLang(typeof values.lang === 'string' ? values.lang : 'en'),
-    parseRenderFailOn(typeof values['fail-on'] === 'string' ? values['fail-on'] : 'high'),
-    values['fail-on-adapter-error'] === true,
-  )
+  const raw = readJsonFile(values.from)
+  const format = parseRenderFormat(typeof values.output === 'string' ? values.output : 'table')
+  const lang = detectLang(typeof values.lang === 'string' ? values.lang : 'en')
+  const failOn = parseRenderFailOn(typeof values['fail-on'] === 'string' ? values['fail-on'] : 'high')
+  const rendered = isMcpConfigReport(raw)
+    ? renderMcpConfigReport(asMcpConfigReport(raw), format, lang, failOn)
+    : renderSupplyReport(
+      asSupplyReport(raw),
+      format,
+      lang,
+      failOn,
+      values['fail-on-adapter-error'] === true,
+    )
   writeOut(rendered.text, typeof values.out === 'string' ? values.out : undefined)
   process.exit(rendered.exitCode)
 }

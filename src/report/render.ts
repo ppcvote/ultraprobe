@@ -11,6 +11,8 @@ import { formatTable } from '../output/table.js'
 import { adapterFailed, supplyGateFailed } from '../supply/scan.js'
 import { detectLang, formatSupplyJson, formatSupplySarif, formatSupplyTable } from '../supply/report.js'
 import { depsScanFailed, type DepsSupplyReport } from '../supply/deps-scan.js'
+import { mcpConfigGateFailed, type McpConfigAuditReport } from '../supply/mcp-config-audit.js'
+import { formatMcpConfigJson, formatMcpConfigSarif, formatMcpConfigTable } from '../supply/mcp-config-report.js'
 import type { SupplyReport } from '../supply/types.js'
 import type { ScanReport, OutputFormat, Severity } from '../types.js'
 
@@ -55,6 +57,22 @@ export function asSupplyReport(raw: unknown): SupplyReport {
   return report
 }
 
+export function isMcpConfigReport(raw: unknown): raw is McpConfigAuditReport {
+  if (!raw || typeof raw !== 'object') return false
+  const report = raw as McpConfigAuditReport
+  return report.input?.mode === 'mcp-config'
+    && Array.isArray(report.findings)
+    && Array.isArray(report.configs)
+    && Array.isArray(report.servers)
+    && !!report.summary
+    && typeof report.summary === 'object'
+}
+
+export function asMcpConfigReport(raw: unknown): McpConfigAuditReport {
+  if (!isMcpConfigReport(raw)) throw new Error('MCP config JSON is missing configs, servers, findings, or summary.')
+  return raw
+}
+
 export function renderScanReport(report: ScanReport, format: OutputFormat, threshold: number): { text: string; exitCode: number } {
   const judged = { ...report, pass: report.score >= threshold }
   const text = format === 'json' ? formatJson(judged) : format === 'sarif' ? formatSarif(judged) : formatTable(judged, threshold)
@@ -73,4 +91,14 @@ export function renderSupplyReport(
   if (supplyGateFailed(report, failOn)) return { text, exitCode: 1 }
   if (report.deps && depsScanFailed(report as DepsSupplyReport)) return { text, exitCode: 2 }
   return { text, exitCode: 0 }
+}
+
+export function renderMcpConfigReport(
+  report: McpConfigAuditReport,
+  format: OutputFormat,
+  lang: ReturnType<typeof detectLang>,
+  failOn: Severity,
+): { text: string; exitCode: number } {
+  const text = format === 'json' ? formatMcpConfigJson(report) : format === 'sarif' ? formatMcpConfigSarif(report) : formatMcpConfigTable(report, lang)
+  return { text, exitCode: mcpConfigGateFailed(report, failOn) ? 1 : 0 }
 }
