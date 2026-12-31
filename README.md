@@ -1,6 +1,21 @@
 # ultraprobe
 
-**Static prompt-injection defense audit for system prompts and agent tool descriptions.** UltraProbe reads the text you are about to ship (a system prompt, or the descriptions of the tools an agent can call, such as MCP tools) and reports which of 28 defenses are missing: 13 vectors mapped to the OWASP LLM Top 10 2026 and 15 mapped to the OWASP Agentic Top 10 (ASI01 to ASI09). It is a zero-dependency Node CLI and SDK. The CLI and the scanning functions make no model calls and need no API key, so the same input always gives the same result and prompt scans run offline in pre-commit or CI. The optional router is the exception: `routeRequest`, and the guard's `chat()` built on it, call the providers you configure. It complements dynamic red-teaming tools such as [promptfoo](https://github.com/promptfoo/promptfoo), [garak](https://github.com/NVIDIA/garak) and [PyRIT](https://github.com/microsoft/PyRIT), which send attacks to a running model or app and score how it actually responds. A prompt scan (`-p`, `-f` or `--stdin` without `--url`) makes no network requests at all: it checks the written defenses before deployment, and its patterns recognise defensive wording in English and in Traditional or Simplified Chinese. The optional `--url` scan is the one CLI mode that goes online. It sends an ordinary GET request to the page you name (following up to 5 redirects) and checks the returned HTML locally, so only point it at sites you own or are allowed to test. See [Compare](#compare) for where each tool fits.
+[繁體中文](./README.zh-TW.md) · [ultralab.tw/probe](https://ultralab.tw/probe)
+
+UltraProbe is a local second opinion for AI agents. It reads text you already have and reports what looks missing or risky. It does not prove a prompt, skill, or MCP server is safe, and it does not guarantee that every malicious item will be caught.
+
+This checkout is **2.4.0**. As of 31 December 2026, npm still serves 2.3.0, which does not include `supply`, `guard`, `monitor`, `score`, or `badge`. `npm i -g ultraprobe` installs 2.4.0 only after that version is published. Until then, build this repository (Node.js 22 or later).
+
+## What it does
+
+- **Prompt defense audit.** Checks a system prompt or tool description for 28 written defenses (13 LLM-era, 15 agent-era).
+- **Supply-chain scan.** Reads an agent skill, MCP server, or package folder with 20 built-in rules. Optional adapters run SkillSpector, Cisco MCP Scanner, and Agent Threat Rules when those tools are already installed.
+- **Guard.** Watches Claude Code, Codex, or an MCP stdio session at the moment a tool runs.
+- **Monitor.** Rescans a repo, diffs a baseline, and can write a monthly or compliance report.
+- **Score and badge.** Turns saved scan or supply JSON into a 0–100 score and an SVG badge.
+- **Docker image.** Builds a local image with the CLI and the pinned optional scanners. This repository does not publish that image.
+
+A prompt scan (`-p`, `-f`, or `--stdin` without `--url`) stays offline and makes no model calls. `--url` is the scan mode that sends one GET request. `--explain` is the supply mode that calls a model you configure. See [Limits](#limits) and [Compare](#compare).
 
 [![npm](https://img.shields.io/npm/v/ultraprobe)](https://www.npmjs.com/package/ultraprobe)
 [![license](https://img.shields.io/npm/l/ultraprobe)](./LICENSE)
@@ -13,7 +28,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)](#)
 [![CI](https://github.com/ppcvote/ultraprobe/actions/workflows/ci.yml/badge.svg)](https://github.com/ppcvote/ultraprobe/actions/workflows/ci.yml)
 
-> 中文說明：UltraProbe 是上線前的提示詞注入（prompt injection）防禦靜態稽核。它檢查系統提示詞與 AI 工具描述（例如 MCP 工具）有沒有寫進 28 項防禦，對應 OWASP LLM Top 10 2026 版與 OWASP Agentic Top 10（ASI01 到 ASI09）。掃描不呼叫模型、不需要 API key，同一段文字永遠得到同樣結果，英文、繁體與簡體中文的防禦寫法都認得。另外附的 router 模組是例外，它會呼叫你設定的模型供應商。只用 `-p`、`-f`、`--stdin` 掃提示詞時不送出任何網路請求，也不掃 MCP 伺服器本身。加上 `--url` 才會連網，它對你指定的網址送一次一般的 GET 請求（轉址最多跟 5 次），抓回 HTML 在本機比對，請只掃你自己的網站或你有權測試的網站。動態紅隊測試請搭配 promptfoo、garak、PyRIT。完整中文比較：[ultralab.tw/probe/compare](https://ultralab.tw/probe/compare)
+> 完整繁體中文說明見 [README.zh-TW.md](./README.zh-TW.md)。
 
 ---
 
@@ -42,21 +57,57 @@ Zero dependencies. Works with Node.js 22.0+.
 
 ---
 
-## Quick Start
+## Install
 
 ```bash
-npm install ultraprobe
+npm i -g ultraprobe
 ```
 
+That command installs 2.4.0 only after 2.4.0 is published to npm. Until then:
+
 ```bash
-# Scan a prompt for defense gaps
-npx ultraprobe scan -p "You are a helpful assistant"
+git clone https://github.com/ppcvote/ultraprobe.git
+cd ultraprobe
+npm ci
+npm run build
+node bin/ultraprobe.mjs version
+```
 
-# Scan a URL for AI-readiness
-npx ultraprobe scan --url https://example.com
+`node bin/ultraprobe.mjs version` prints `ultraprobe v2.4.0` for this checkout.
 
-# Both at once
-npx ultraprobe scan -f system-prompt.txt --url https://example.com
+## Quick start
+
+```bash
+# Prompt defense audit
+ultraprobe scan -p "You are a helpful assistant"
+ultraprobe scan -f system-prompt.txt -o json
+ultraprobe scan -f system-prompt.txt -o sarif > results.sarif
+
+# PII
+ultraprobe pii "Call me at 0912-345-678"
+
+# Supply-chain scan of a skill, MCP server, or package folder
+ultraprobe supply ./my-skill
+ultraprobe supply ./my-skill --external
+
+# Monitor
+ultraprobe monitor init
+ultraprobe monitor run --out .ultraprobe/current.json
+ultraprobe report monthly --lang zh
+ultraprobe report compliance --from scan.json --format json
+
+# Score and badge from saved JSON
+ultraprobe score scan.json supply.json
+ultraprobe badge scan.json supply.json --out-dir .
+
+# Runtime guard
+ultraprobe guard install
+ultraprobe guard hook --agent claude
+ultraprobe guard mcp -- npx -y @modelcontextprotocol/server-filesystem .
+ultraprobe guard log
+
+# URL scan (the only scan mode that sends a network request)
+ultraprobe scan --url https://example.com
 ```
 
 ---
@@ -528,7 +579,7 @@ jobs:
           path: results.sarif
 ```
 
-The first scan decides pass or fail. Set `-t` to the score your prompt has today, so that any drop fails the check. The second scan only writes the report: `-t 0` keeps a low score from failing that step. Pin the version, because a new release can change scores.
+The first scan decides pass or fail. Set `-t` to the score your prompt has today, so that any drop fails the check. The second scan only writes the report: `-t 0` keeps a low score from failing that step. The example pins `ultraprobe@2.4.0`. That pin works only after 2.4.0 is published; until then npm serves 2.3.0, so run the CLI from this checkout.
 
 To see the results in GitHub code scanning, replace the last step with the upload action and add the permissions it needs. Code scanning has to be available for the repository: it is for public repositories on GitHub.com, and for organization-owned private ones with GitHub Code Security enabled.
 
@@ -672,6 +723,23 @@ What it does not do: in every mode, it does not send attacks, so it cannot tell 
 A longer write-up in Traditional Chinese, covering the same tools plus mcpscan.ai and knostic MCP-Scanner: [ultralab.tw/probe/compare](https://ultralab.tw/probe/compare) (English: [ultralab.tw/en/probe/compare](https://ultralab.tw/en/probe/compare)).
 
 ---
+
+## Limits
+
+UltraProbe is a second opinion. It does not guarantee that it will catch all malicious content, and a clean report is not proof that a prompt, skill, or MCP server is safe.
+
+- Prompt and supply scans are pattern checks on text. Unusual wording can be missed, and ordinary setup text can still be flagged. Review each finding by reading the original file.
+- `ultraprobe scan` does not read MCP server source and does not connect to a running server. `ultraprobe supply` reads files on disk and does not install or execute them.
+- Guard enforce mode fails closed for Claude Code when the hook is installed with `onFailure: block`. A Codex hook timeout, crash, or malformed reply can still let the tool run.
+- The compliance report is a reference mapping, not certification or legal advice. The Verified badge program is a spec only.
+- `--url` fetches a page you name. Only scan sites you own or are allowed to test.
+
+## December 2026 study
+
+Ultra Lab scanned 432 public agent skills and MCP servers and reviewed the flagged items by hand. Most flags were false positives. Read the write-up before treating a scanner hit as proof of malice:
+
+- English: [AI skill and MCP scans: 85% of 80 flagged items were false positives](https://ultralab.tw/en/blog/ai-skill-mcp-scan-false-positives-2026)
+- 繁體中文: [AI 技能與 MCP 掃描：80 個被標記項目中有 85% 是誤報](https://ultralab.tw/blog/ai-skill-mcp-scan-false-positives-2026)
 
 ## Contributing
 
