@@ -538,6 +538,8 @@ describe('supply --deps CLI', () => {
       }))
       const http = mockHttp(npmRoute('crossenv', '1.0.0', BENIGN_TGZ))
       const report = await scanDependencyDiff({ cwd: dir, http })
+      assert.equal(report.deps.failed.length, 0)
+      assert.equal(report.deps.scanned.length, 1)
       assert.equal(report.deps.scanned[0]?.name, 'crossenv')
       assert.ok(report.findings.some(f => f.ruleId === 'supply-package-typosquat' && f.evidence.snippet.includes('cross-env')))
     } finally {
