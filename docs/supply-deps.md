@@ -11,16 +11,20 @@ ultraprobe supply --deps --max-packages 10 -o json
 ## What it reads
 
 - `package.json`, `package-lock.json`, `npm-shrinkwrap.json`
-- `requirements*.txt`, `pyproject.toml`
-- `pnpm-lock.yaml` and `yarn.lock` are listed as skipped and are not parsed. Direct dependencies still come from `package.json`.
+- `pnpm-lock.yaml` (lockfile versions 6 and 9: `importers` and `packages`)
+- `yarn.lock` (classic v1, and Berry v2+ files with `__metadata`)
+- `requirements*.txt`, `pyproject.toml`, `uv.lock`, `poetry.lock`
 
-A lockfile pin wins over a `package.json` range. Without `--base`, the working tree is compared with `HEAD`. With `--base <git-ref>`, the comparison uses the merge base of `HEAD` and that ref. A `--base` value that starts with `-` is a usage error. If the checkout is too shallow for `git merge-base`, UltraProbe compares against the fetched base commit instead.
+A lockfile pin wins over a `package.json`, `pyproject.toml`, or `requirements*.txt` range. Transitive lockfile packages stay in the inventory. Without `--base`, the working tree is compared with `HEAD`. With `--base <git-ref>`, the comparison uses the merge base of `HEAD` and that ref. A `--base` value that starts with `-` is a usage error. If the checkout is too shallow for `git merge-base`, UltraProbe compares against the fetched base commit instead.
 
-Git, file, URL, and workspace dependencies are listed as skipped and are never fetched.
+Only registry packages are scanned. Git, file, URL, workspace, link, and `patch:` sources are listed as skipped and are never fetched. npm aliases resolve to the target package name, including scoped names.
+
+An unknown lockfile version, a malformed lockfile, or a lockfile over the size or line cap is listed as skipped with a clear reason. Direct dependencies still come from the matching manifest when the lockfile cannot be read.
 
 ## Safety
 
 - At most 25 packages per run (`--max-packages` changes the cap). Extra packages are skipped and named in the summary.
+- Lockfiles larger than 8,000,000 bytes or 250,000 lines are skipped instead of parsed.
 - Each archive still uses the extractor caps (entry count, file size, total uncompressed size).
 - Packages are scanned one at a time.
 - A registry failure for one package is recorded as failed. Findings from the other packages stay in the report.
@@ -34,4 +38,4 @@ The composite action accepts `scan-deps`. The default is `false`. When it is `tr
 
 ## 繁體中文
 
-`ultraprobe supply --deps` 只掃描這次變更新增或改版的 npm / PyPI 套件。預設拿工作區對 `HEAD`；加上 `--base` 則對 merge base。鎖定檔的確切版本優先於範圍。git、file、URL、workspace 依賴只回報略過，不會下載。`--offline` 會拒絕執行。說明見上文。
+`ultraprobe supply --deps` 只掃描這次變更新增或改版的 npm / PyPI 套件。預設拿工作區對 `HEAD`；加上 `--base` 則對 merge base。會讀 `pnpm-lock.yaml`、`yarn.lock`、`uv.lock`、`poetry.lock` 的確切版本，鎖定檔優先於範圍。git、file、URL、workspace、link、patch 依賴只回報略過，不會下載。未知版本或過大的鎖定檔也會略過並寫明原因。`--offline` 會拒絕執行。說明見上文。

@@ -1,0 +1,35 @@
+# yarn lockfile v1
+
+benign-scan-pkg@^1.0.0:
+  version "1.0.0"
+  resolved "https://registry.yarnpkg.com/benign-scan-pkg/-/benign-scan-pkg-1.0.0.tgz#abc"
+  integrity sha512-aaa
+
+"@scope/pkg@^2.0.0":
+  version "2.0.0"
+  resolved "https://registry.npmjs.org/@scope/pkg/-/pkg-2.0.0.tgz#def"
+  integrity sha512-bbb
+
+alias-pkg@npm:benign-scan-pkg@^1.0.0:
+  version "1.0.0"
+  resolved "https://registry.yarnpkg.com/benign-scan-pkg/-/benign-scan-pkg-1.0.0.tgz#abc"
+
+from-git@git+https://github.com/example/from-git.git:
+  version "1.0.0"
+  resolved "git+https://github.com/example/from-git.git#abcdef"
+
+from-file@file:../from-file:
+  version "0.1.0"
+  resolved "file:../from-file"
+
+from-url@https://example.invalid/pkg.tgz:
+  version "1.0.0"
+  resolved "https://example.invalid/pkg.tgz"
+
+from-link@link:../from-link:
+  version "0.1.0"
+  resolved "link:../from-link"
+
+from-patch@patch:from-patch@npm%3A1.0.0#./.yarn/patches/from-patch.patch:
+  version "1.0.0"
+  resolved "patch:from-patch@npm%3A1.0.0#./.yarn/patches/from-patch.patch"

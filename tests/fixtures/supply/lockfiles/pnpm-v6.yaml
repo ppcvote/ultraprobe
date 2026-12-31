@@ -1,0 +1,51 @@
+lockfileVersion: '6.0'
+
+importers:
+
+  .:
+    dependencies:
+      benign-scan-pkg:
+        specifier: ^1.0.0
+        version: 1.0.0
+      '@scope/pkg':
+        specifier: ^2.0.0
+        version: 2.0.0
+      alias-pkg:
+        specifier: npm:benign-scan-pkg@^1.0.0
+        version: benign-scan-pkg@1.0.0
+      from-git:
+        specifier: github:example/from-git
+        version: github.com/example/from-git/abcdef
+      from-file:
+        specifier: file:../from-file
+        version: file:../from-file
+      from-url:
+        specifier: https://example.invalid/pkg.tgz
+        version: https://example.invalid/pkg.tgz
+      from-work:
+        specifier: workspace:*
+        version: link:packages/from-work
+      from-link:
+        specifier: link:../from-link
+        version: link:../from-link
+      from-patch:
+        specifier: 1.0.0
+        version: 1.0.0
+
+packages:
+
+  /benign-scan-pkg@1.0.0:
+    resolution: {integrity: sha512-aaa}
+    engines: {node: '>=14'}
+
+  /@scope/pkg@2.0.0:
+    resolution: {integrity: sha512-bbb}
+
+  /from-git@github.com/example/from-git/abcdef:
+    resolution: {commit: abcdef, repo: https://github.com/example/from-git.git, type: git}
+
+  /from-url@https://example.invalid/pkg.tgz:
+    resolution: {tarball: https://example.invalid/pkg.tgz}
+
+  /from-patch@1.0.0(patch_hash=abcd):
+    resolution: {integrity: sha512-ccc}

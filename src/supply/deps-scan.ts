@@ -73,10 +73,13 @@ function highest(findings: SupplyFinding[]): Severity | null {
 }
 
 function skipReason(dep: DeclaredDep): string | null {
+  if (dep.skipReason) return dep.skipReason
   if (dep.skip === 'git') return 'git dependency'
   if (dep.skip === 'file') return 'file dependency'
   if (dep.skip === 'url') return 'url dependency'
   if (dep.skip === 'workspace') return 'workspace dependency'
+  if (dep.skip === 'link') return 'link dependency'
+  if (dep.skip === 'patch') return 'patch dependency'
   if (dep.skip === 'catalog') return 'catalog dependency'
   if (dep.skip === 'lockfile') return 'unsupported lockfile'
   if (dep.skip) return `${dep.skip} dependency`
