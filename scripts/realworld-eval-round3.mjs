@@ -18,7 +18,7 @@ import { scanPrecommit } from '../dist/supply/precommit-scan.js'
 import { collectDeclaredDeps } from '../dist/supply/deps-manifest.js'
 import { readWorkingManifests } from '../dist/supply/deps-git.js'
 import { isCappedLockfilePath } from '../dist/supply/deps-lockfiles.js'
-import { findTyposquat } from '../dist/supply/typosquat.js'
+import { findTyposquat, typosquatSeverity } from '../dist/supply/typosquat.js'
 
 /** Unused in eval PRs #54 and #62. Default-branch heads pinned on 2026-12-31. */
 export const EVAL_REPOS = [
@@ -130,7 +130,7 @@ function scanLockfileTyposquat(repoPath) {
     if (!hit) continue
     findings.push({
       ruleId: 'supply-package-typosquat',
-      severity: 'medium',
+      severity: typosquatSeverity([], hit),
       evidence: {
         file: dep.file,
         line: 1,

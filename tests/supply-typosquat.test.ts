@@ -236,10 +236,60 @@ describe('offline typosquat names', () => {
     assert.equal(isPopularPackage('npm', 'css-loader'), true)
     assert.equal(isPopularPackage('npm', 'less'), true)
     assert.equal(findTyposquat('npm', 'less-loader'), null)
-    assert.equal(findTyposquat('npm', 'wast-loader'), null)
-    assert.equal(findTyposquat('npm', 'pascalcase'), null)
     assert.equal(findTyposquat('npm', 'react'), null)
     assert.equal(findTyposquat('npm', 'preact'), null)
+  })
+
+  it('reports de-hyphenated and distance-2 sibling look-alikes at low severity', () => {
+    const empty = {
+      items: [{ id: 'npm:.', kind: 'npm' as const, path: '.', files: ['package.json'] }],
+      findings: [],
+    }
+    const examples: Array<{ name: string; popular: string }> = [
+      { name: 'reactrouterdom', popular: 'react-router-dom' },
+      { name: 'react-routerdom', popular: 'react-router-dom' },
+      { name: 'discordjs', popular: 'discord.js' },
+      { name: 'nodefetch', popular: 'node-fetch' },
+      { name: 'expressvalidator', popular: 'express-validator' },
+      { name: 'pascalcase', popular: 'pascal-case' },
+    ]
+    for (const entry of examples) {
+      const hit = findTyposquat('npm', entry.name)
+      assert.ok(hit, `expected ${entry.name} to be flagged`)
+      assert.equal(hit?.popular, entry.popular)
+      assert.equal(hit?.sibling, true)
+      const finding = typosquatFinding('npm', entry.name, empty)
+      assert.equal(finding?.severity, 'low', `${entry.name} should be low, not medium`)
+      assert.match(finding?.description.en ?? '', /unrelated sibling/)
+    }
+    const crossenv = typosquatFinding('npm', 'crossenv', empty)
+    assert.equal(crossenv?.severity, 'medium')
+    const siblingWithHigh = typosquatFinding('npm', 'pascalcase', {
+      ...empty,
+      findings: [{
+        ruleId: 'supply-download-exec',
+        severity: 'high',
+        source: 'ultraprobe',
+        title: { en: 'x', zhTW: 'x' },
+        description: { en: 'x', zhTW: 'x' },
+        evidence: { file: 'package.json', line: 1, snippet: 'curl | sh' },
+        itemId: 'npm:.',
+      }],
+    })
+    assert.equal(siblingWithHigh?.severity, 'low')
+    const siblingWithLifecycle = typosquatFinding('npm', 'pascalcase', {
+      ...empty,
+      findings: [{
+        ruleId: 'supply-package-lifecycle',
+        severity: 'medium',
+        source: 'ultraprobe',
+        title: { en: 'x', zhTW: 'x' },
+        description: { en: 'x', zhTW: 'x' },
+        evidence: { file: 'package.json', line: 1, snippet: 'postinstall: node setup.js' },
+        itemId: 'npm:.',
+      }],
+    })
+    assert.equal(siblingWithLifecycle?.severity, 'medium')
   })
 
   it('still flags cross-scope and scope-to-unscoped look-alikes', () => {

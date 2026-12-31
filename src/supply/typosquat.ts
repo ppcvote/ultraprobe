@@ -18,6 +18,8 @@ export interface TyposquatHit {
   popular: string
   reason: 'edit-distance' | 'separator' | 'scope' | 'homoglyph' | 'normalization'
   distance: number
+  /** True when the pair may be an unrelated sibling rather than a close typo. */
+  sibling?: boolean
 }
 
 interface PopularFile {
@@ -290,21 +292,40 @@ function skipLookalike(
   popular: string,
   reason: TyposquatHit['reason'],
   index: EcosystemIndex,
-  distance = 0,
 ): boolean {
   if (ecosystem === 'npm' && reason === 'edit-distance') {
     const candidateScope = npmScope(candidate)
     const popularScope = npmScope(popular)
     if (candidateScope && popularScope && candidateScope === popularScope) return true
-    // Unscoped npm distance-2 pairs are usually unrelated siblings, not typos.
-    // Keep distance-2 flags for scope-to-unscoped and cross-scope confusions.
-    if (distance === 2 && !candidateScope && !popularScope) return true
-    // Longer hyphen-optional compounds such as pascalcase / pascal-case are
-    // usually separate packages. Keep short concatenations such as crossenv.
-    const stripped = stripNameSeparators(candidate)
-    if (stripped === stripNameSeparators(popular) && stripped.length > 8) return true
   }
   return isVariantFamily(ecosystem, candidate, popular, index)
+}
+
+function isUnrelatedSiblingHit(
+  ecosystem: PackageEcosystem,
+  candidate: string,
+  popular: string,
+  reason: TyposquatHit['reason'],
+  distance: number,
+): boolean {
+  if (ecosystem !== 'npm' || reason !== 'edit-distance') return false
+  const candidateScope = npmScope(candidate)
+  const popularScope = npmScope(popular)
+  if (distance === 2 && !candidateScope && !popularScope) return true
+  const stripped = stripNameSeparators(candidate)
+  return stripped === stripNameSeparators(popular) && stripped.length > 8
+}
+
+function makeHit(
+  ecosystem: PackageEcosystem,
+  name: string,
+  popular: string,
+  reason: TyposquatHit['reason'],
+  distance: number,
+): TyposquatHit {
+  const hit: TyposquatHit = { name, popular, reason, distance }
+  if (isUnrelatedSiblingHit(ecosystem, name, popular, reason, distance)) hit.sibling = true
+  return hit
 }
 
 function firstDifferent(candidates: IndexedName[] | undefined, candidateLower: string): IndexedName | undefined {
@@ -331,7 +352,7 @@ export function findTyposquat(ecosystem: PackageEcosystem, name: string): Typosq
   if (sepHit) {
     const reason = ecosystem === 'pypi' ? 'normalization' : 'separator'
     if (!skipLookalike(ecosystem, trimmed, sepHit.raw, reason, index)) {
-      return { name: trimmed, popular: sepHit.raw, reason, distance: 0 }
+      return makeHit(ecosystem, trimmed, sepHit.raw, reason, 0)
     }
   }
 
@@ -340,19 +361,19 @@ export function findTyposquat(ecosystem: PackageEcosystem, name: string): Typosq
     if (jsStem?.[1] && index.popular.has(jsStem[1])) {
       const stemHit = index.names.find(item => item.lower === jsStem[1])
       if (stemHit && !skipLookalike(ecosystem, trimmed, stemHit.raw, 'separator', index)) {
-        return { name: trimmed, popular: stemHit.raw, reason: 'separator', distance: 0 }
+        return makeHit(ecosystem, trimmed, stemHit.raw, 'separator', 0)
       }
     }
     for (const key of typesKeys(trimmed)) {
       const hit = index.byTypesKey.get(key)?.find(item => item.lower !== lower)
         ?? (index.popular.has(key) ? index.names.find(item => item.lower === key) : undefined)
       if (hit && hit.lower !== lower && !skipLookalike(ecosystem, trimmed, hit.raw, 'scope', index)) {
-        return { name: trimmed, popular: hit.raw, reason: 'scope', distance: 0 }
+        return makeHit(ecosystem, trimmed, hit.raw, 'scope', 0)
       }
     }
     const typesHit = firstDifferent(index.byTypesKey.get(lower), lower)
     if (typesHit && !skipLookalike(ecosystem, trimmed, typesHit.raw, 'scope', index)) {
-      return { name: trimmed, popular: typesHit.raw, reason: 'scope', distance: 0 }
+      return makeHit(ecosystem, trimmed, typesHit.raw, 'scope', 0)
     }
   }
 
@@ -364,7 +385,7 @@ export function findTyposquat(ecosystem: PackageEcosystem, name: string): Typosq
       && glyphHit.lower !== lower
       && !skipLookalike(ecosystem, trimmed, glyphHit.raw, 'homoglyph', index)
     ) {
-      return { name: trimmed, popular: glyphHit.raw, reason: 'homoglyph', distance: 0 }
+      return makeHit(ecosystem, trimmed, glyphHit.raw, 'homoglyph', 0)
     }
   }
 
@@ -389,8 +410,8 @@ export function findTyposquat(ecosystem: PackageEcosystem, name: string): Typosq
   }
   matches.sort((a, b) => a.distance - b.distance || a.other.length - b.other.length)
   for (const match of matches) {
-    if (skipLookalike(ecosystem, trimmed, match.item.raw, 'edit-distance', index, match.distance)) continue
-    return { name: trimmed, popular: match.item.raw, reason: 'edit-distance', distance: match.distance }
+    if (skipLookalike(ecosystem, trimmed, match.item.raw, 'edit-distance', index)) continue
+    return makeHit(ecosystem, trimmed, match.item.raw, 'edit-distance', match.distance)
   }
   return null
 }
@@ -433,7 +454,24 @@ function reasonText(hit: TyposquatHit): { en: string; zhTW: string } {
   }
 }
 
-export function typosquatSeverity(otherFindings: SupplyFinding[]): Severity {
+function withSiblingNote(hit: TyposquatHit, text: { en: string; zhTW: string }): { en: string; zhTW: string } {
+  if (!hit.sibling) return text
+  return {
+    en: `${text.en} This may be an unrelated sibling package.`,
+    zhTW: `${text.zhTW} 這也可能是不相關的兄弟套件。`,
+  }
+}
+
+function hasLifecycleSignal(findings: SupplyFinding[]): boolean {
+  return findings.some(finding =>
+    finding.ruleId === 'supply-package-lifecycle'
+    || finding.ruleId === 'supply-install-hooks'
+    || finding.ruleId === 'supply-package-setup-py',
+  )
+}
+
+export function typosquatSeverity(otherFindings: SupplyFinding[], hit?: Pick<TyposquatHit, 'sibling'> | null): Severity {
+  if (hit?.sibling) return hasLifecycleSignal(otherFindings) ? 'medium' : 'low'
   return hasRiskSignal(otherFindings) ? 'high' : 'medium'
 }
 
@@ -446,7 +484,7 @@ export function typosquatFinding(
 ): SupplyFinding | null {
   const hit = findTyposquat(ecosystem, name)
   if (!hit) return null
-  const text = reasonText(hit)
+  const text = withSiblingNote(hit, reasonText(hit))
   const item = report.items[0]
   const files = report.items.flatMap(entry => entry.files)
   const file = files.find(entry => entry === 'package.json' || entry.endsWith('/package.json'))
@@ -455,7 +493,7 @@ export function typosquatFinding(
     ?? 'package.json'
   return {
     ruleId: 'supply-package-typosquat',
-    severity: typosquatSeverity([...report.findings, ...extraFindings]),
+    severity: typosquatSeverity([...report.findings, ...extraFindings], hit),
     source: 'ultraprobe',
     title: { en: 'Package name looks like a popular package', zhTW: '套件名稱近似熱門套件' },
     description: {
