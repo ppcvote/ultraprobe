@@ -24,7 +24,7 @@ export function claudeCodeSnippet(): Record<string, unknown> {
     hooks: {
       PreToolUse: [
         { matcher: 'Bash|PowerShell', hooks: [handler] },
-        { matcher: 'Write|Edit', hooks: [{ ...handler, timeout: 30 }] },
+        { matcher: 'Write|Edit|MultiEdit', hooks: [{ ...handler, timeout: 30 }] },
       ],
       ConfigChange: [
         { matcher: 'skills', hooks: [{ ...handler, timeout: 30 }] },
@@ -45,7 +45,7 @@ export function codexSnippet(): Record<string, unknown> {
     statusMessage: 'UltraProbe supply check',
   }
   return {
-    description: 'UltraProbe supply-chain checks before package install and skill edits',
+    description: 'UltraProbe supply-chain checks before package install, skill edits, and workflow writes',
     hooks: {
       PreToolUse: [
         { matcher: 'Bash', hooks: [handler] },
@@ -61,6 +61,9 @@ export function cursorSnippet(): Record<string, unknown> {
     hooks: {
       beforeShellExecution: [
         { command: HOOK_COMMAND.cursor, timeout: 60 },
+      ],
+      preToolUse: [
+        { command: HOOK_COMMAND.cursor, timeout: 30, matcher: 'Write|StrReplace|Edit|MultiEdit' },
       ],
       afterFileEdit: [
         { command: HOOK_COMMAND.cursor, timeout: 30 },

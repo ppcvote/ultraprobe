@@ -6,6 +6,7 @@
 
 import { basename, dirname } from 'node:path'
 import { isAgentInstructionFile } from '../supply/rules-discover.js'
+import { isActionManifest, isWorkflowFile } from '../supply/workflows-discover.js'
 
 export function normalizePath(path: string): string {
   return path.replace(/\\/g, '/')
@@ -29,8 +30,15 @@ export function isAgentInstructionPath(path: string): boolean {
   return isAgentInstructionFile(basename(norm))
 }
 
+/** True for `.github/workflows/*.yml|yaml` and `action.yml` / `action.yaml`. */
+export function isWorkflowHookPath(path: string): boolean {
+  if (!path) return false
+  const norm = normalizePath(path)
+  return isWorkflowFile(norm) || isActionManifest(norm)
+}
+
 export function isHookScanPath(path: string): boolean {
-  return isSkillOrMcpPath(path) || isAgentInstructionPath(path)
+  return isSkillOrMcpPath(path) || isAgentInstructionPath(path) || isWorkflowHookPath(path)
 }
 
 /** Scan a skill folder when the path is SKILL.md; otherwise scan the file itself. */

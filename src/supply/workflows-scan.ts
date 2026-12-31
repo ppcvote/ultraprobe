@@ -6,7 +6,7 @@
  */
 
 import { statSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { VERSION } from '../version.js'
 import type { Severity } from '../types.js'
 import { aggregateVerdicts } from './aggregate.js'
@@ -14,7 +14,7 @@ import { oversizedFinding } from './rules.js'
 import { discoverWorkflowFiles, isActionManifest, isCompositeActionText, isWorkflowFile } from './workflows-discover.js'
 import { resolveCompareRefs, runGit } from './deps-git.js'
 import { SEVERITY_RANK, type SupplyFinding, type SupplyItem, type SupplyReport } from './types.js'
-import type { DiscoveredFile } from './discover.js'
+import { HARD_FILE_BYTES, MAX_FILE_BYTES, type DiscoveredFile } from './discover.js'
 
 const FULL_SHA = /^[0-9a-f]{40}$/i
 const DIGEST = /@sha256:[0-9a-f]{64}$/i
@@ -462,6 +462,128 @@ function changedUses(current: UsesRef[], baseText: string | undefined): UsesRef[
   return changed
 }
 
+function unclosedQuote(trimmed: string): boolean {
+  const colon = trimmed.indexOf(':')
+  const value = (colon === -1 ? trimmed : trimmed.slice(colon + 1)).trim()
+  if (!(value.startsWith('"') || value.startsWith("'"))) return false
+  const quote = value[0] as '"' | "'"
+  for (let i = 1; i < value.length; i++) {
+    const ch = value[i]
+    if (ch === quote) return false
+  }
+  return true
+}
+
+/**
+ * Conservative YAML well-formedness check for hook scans.
+ * Block-scalar bodies are skipped. A true result means the hook should fail open.
+ */
+export function workflowYamlLooksMalformed(text: string): boolean {
+  if (text.includes('\0')) return true
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/)
+  let blockIndent: number | null = null
+  let sawYaml = false
+  for (const raw of lines) {
+    if (blockIndent !== null) {
+      if (raw.trim() === '' || indentOf(raw) > blockIndent) continue
+      blockIndent = null
+    }
+    if (/^\s*(#|$)/.test(raw)) continue
+    const indent = indentOf(raw)
+    const trimmed = raw.trim()
+    if (isBlockScalarStart(trimmed)) {
+      blockIndent = indent
+      sawYaml = true
+      continue
+    }
+    if (unclosedQuote(trimmed)) return true
+    if (/^(?:---|\.\.\.)$/.test(trimmed)) {
+      sawYaml = true
+      continue
+    }
+    if (/^(?:-\s*)?(?:["']?[A-Za-z0-9_./$+-]+["']?\s*:)/.test(trimmed) || trimmed.startsWith('- ')) {
+      sawYaml = true
+      continue
+    }
+    if (indent > 0) continue
+    return true
+  }
+  return text.trim() !== '' && !sawYaml
+}
+
+function reportPathFor(filePath: string): string {
+  const posix = filePath.replace(/\\/g, '/')
+  if (isWorkflowFile(posix) || isActionManifest(posix)) {
+    const marker = posix.toLowerCase().lastIndexOf('/.github/workflows/')
+    if (marker !== -1) return posix.slice(marker + 1)
+    if (posix.toLowerCase().startsWith('.github/workflows/')) return posix
+    return basename(posix) || posix
+  }
+  return basename(posix) || filePath
+}
+
+function buildWorkflowReport(
+  inputPath: string,
+  files: DiscoveredFile[],
+  baseFiles: Map<string, string> | null,
+  workflows: SupplyReport['workflows'],
+): SupplyReport {
+  const { items, findings } = scanFiles(files, baseFiles)
+  const verdicts = aggregateVerdicts(items, findings, [])
+  return {
+    version: VERSION,
+    timestamp: new Date().toISOString(),
+    input: { path: inputPath },
+    workflows,
+    items,
+    findings,
+    sources: [{ source: 'ultraprobe', status: 'ran', version: VERSION }],
+    verdicts,
+    summary: {
+      items: items.length,
+      findings: findings.length,
+      dangerous: verdicts.filter(v => v.verdict === 'dangerous').length,
+      highest: highest(findings),
+    },
+  }
+}
+
+/**
+ * Scan proposed workflow or composite action text.
+ * When `baseText` is set, only newly introduced or changed `uses:` refs are reported.
+ */
+export function scanWorkflowContent(
+  filePath: string,
+  text: string,
+  baseText?: string,
+): SupplyReport {
+  if (workflowYamlLooksMalformed(text)) {
+    throw new Error('Workflow YAML is malformed')
+  }
+  const reportPath = reportPathFor(filePath)
+  const bytes = Buffer.byteLength(text, 'utf8')
+  if (bytes > HARD_FILE_BYTES) {
+    return buildWorkflowReport(filePath, [{
+      path: reportPath,
+      abs: filePath,
+      text: '',
+      oversized: true,
+      unscanned: true,
+    }], null, { files: 1 })
+  }
+  if (isActionManifest(filePath) && !isWorkflowFile(filePath) && !isCompositeActionText(text)) {
+    return buildWorkflowReport(filePath, [], null, { files: 0 })
+  }
+  const file: DiscoveredFile = {
+    path: reportPath,
+    abs: filePath,
+    text,
+    oversized: bytes > MAX_FILE_BYTES,
+  }
+  const baseFiles = baseText === undefined ? null : new Map([[reportPath, baseText]])
+  return buildWorkflowReport(filePath, [file], baseFiles, { files: 1 })
+}
+
 function gitCwdFor(inputPath: string): string {
   const abs = resolve(inputPath)
   try {
@@ -541,22 +663,5 @@ export function scanWorkflows(inputPath: string, options: ScanWorkflowsOptions =
     workflows = { files: discovery.files.length, base: refs.baseRef, compare: refs.compareLabel }
   }
 
-  const { items, findings } = scanFiles(discovery.files, baseFiles)
-  const verdicts = aggregateVerdicts(items, findings, [])
-  return {
-    version: VERSION,
-    timestamp: new Date().toISOString(),
-    input: { path: inputPath },
-    workflows,
-    items,
-    findings,
-    sources: [{ source: 'ultraprobe', status: 'ran', version: VERSION }],
-    verdicts,
-    summary: {
-      items: items.length,
-      findings: findings.length,
-      dangerous: verdicts.filter(v => v.verdict === 'dangerous').length,
-      highest: highest(findings),
-    },
-  }
+  return buildWorkflowReport(inputPath, discovery.files, baseFiles, workflows)
 }
