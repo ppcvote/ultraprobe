@@ -1,0 +1,5 @@
+name: Reusable
+on: push
+jobs:
+  call:
+    uses: example/repo/.github/workflows/ci.yml@v1

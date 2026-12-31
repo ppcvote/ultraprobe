@@ -134,6 +134,95 @@ describe('workflow uses: findings', () => {
     assert.match(hit!.description.en, /pull_request_target/)
   })
 
+  it('keeps pull_request_target high with four-space indent or a quoted on key', () => {
+    for (const name of ['pr-target-indent.yml', 'quoted-on.yml'] as const) {
+      const report = scanWorkflows(join(ROOT, 'realworld/.github/workflows', name))
+      const hit = report.findings.find(f => f.ruleId === 'supply-workflow-unpinned')
+      assert.ok(hit, name)
+      assert.equal(hit!.severity, 'high', name)
+    }
+  })
+
+  it('ignores repository-root $/ local actions and still flags a mutable tag beside them', () => {
+    const report = scanWorkflows(join(ROOT, 'realworld/.github/workflows/dollar-local.yml'))
+    assert.equal(report.findings.some(f => f.evidence.snippet.includes('$/.github/actions/setup')), false)
+    const hits = report.findings.filter(f => f.ruleId === 'supply-workflow-unpinned')
+    assert.equal(hits.length, 1)
+    assert.match(hits[0]!.evidence.snippet, /actions\/checkout@v4/)
+  })
+
+  it('treats SHA pins with #v4 or # v4.1.1 comments as clean', () => {
+    const report = scanWorkflows(join(ROOT, 'realworld/.github/workflows/sha-hash-comment.yml'))
+    assert.equal(report.findings.length, 0)
+  })
+
+  it('resolves YAML anchors and aliases on uses: lines', () => {
+    const refs = extractUses([
+      'jobs:',
+      '  pin:',
+      '    steps:',
+      '      - uses: &pinned actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4',
+      '      - uses: *pinned',
+      '      - uses: &tagged actions/setup-node@v4',
+      '      - uses: *tagged',
+      '',
+    ].join('\n'))
+    assert.deepEqual(refs.map(r => r.value), [
+      'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+      'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+      'actions/setup-node@v4',
+      'actions/setup-node@v4',
+    ])
+    const report = scanWorkflows(join(ROOT, 'realworld/.github/workflows/anchors.yml'))
+    assert.equal(report.findings.filter(f => f.ruleId === 'supply-workflow-sha-comment').length, 0)
+    const tags = report.findings.filter(f => f.ruleId === 'supply-workflow-unpinned')
+    assert.equal(tags.length, 2)
+    assert.ok(tags.every(f => f.evidence.snippet.includes('setup-node@v4') || f.evidence.snippet.includes('*tagged')))
+  })
+
+  it('reports a matrix uses: expression as unpinned and a reusable workflow tag as unpinned', () => {
+    const expression = scanWorkflows(join(ROOT, 'realworld/.github/workflows/expression.yml'))
+    const exprHit = expression.findings.find(f => f.ruleId === 'supply-workflow-unpinned')
+    assert.ok(exprHit)
+    assert.equal(exprHit!.severity, 'medium')
+    assert.match(exprHit!.evidence.snippet, /\$\{\{\s*matrix\.action\s*\}\}/)
+
+    const reusable = scanWorkflows(join(ROOT, 'realworld/.github/workflows/reusable.yml'))
+    const reuseHit = reusable.findings.find(f => f.ruleId === 'supply-workflow-unpinned')
+    assert.ok(reuseHit)
+    assert.equal(reuseHit!.severity, 'medium')
+    assert.match(reuseHit!.evidence.snippet, /example\/repo\/\.github\/workflows\/ci\.yml@v1/)
+
+    const risky = scanWorkflows(join(ROOT, 'realworld/.github/workflows/reusable-pr-target.yml'))
+    const riskyHit = risky.findings.find(f => f.ruleId === 'supply-workflow-unpinned')
+    assert.ok(riskyHit)
+    assert.equal(riskyHit!.severity, 'high')
+  })
+
+  it('reads pull_request_target from a CRLF workflow', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-wf-crlf-'))
+    try {
+      mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
+      writeFileSync(join(dir, '.github', 'workflows', 'ci.yml'), [
+        'name: CI',
+        'on:',
+        '  pull_request_target:',
+        'jobs:',
+        '  build:',
+        '    runs-on: ubuntu-latest',
+        '    steps:',
+        '      - uses: actions/checkout@v4',
+        '',
+      ].join('\r\n'))
+      const report = scanWorkflows(dir)
+      const hit = report.findings.find(f => f.ruleId === 'supply-workflow-unpinned')
+      assert.ok(hit)
+      assert.equal(hit!.severity, 'high')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('escalates a mutable tag to high on workflow_run, write permissions, or job secrets', () => {
     for (const name of ['workflow-run', 'write-perms', 'secrets'] as const) {
       const report = scanWorkflows(join(ROOT, name))

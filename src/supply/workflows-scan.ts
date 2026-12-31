@@ -107,7 +107,7 @@ function triggerNames(text: string): Set<string> {
     }
 
     if (!inOn) {
-      const onLine = trimmed.match(/^on:\s*(.*)$/)
+      const onLine = trimmed.match(/^["']?on["']?\s*:\s*(.*)$/)
       if (!onLine || indent !== 0) continue
       inOn = true
       onIndent = indent
@@ -124,7 +124,7 @@ function triggerNames(text: string): Set<string> {
 
     if (indent <= onIndent && trimmed !== '') {
       inOn = false
-      const onLine = trimmed.match(/^on:\s*(.*)$/)
+      const onLine = trimmed.match(/^["']?on["']?\s*:\s*(.*)$/)
       if (onLine && indent === 0) {
         inOn = true
         onIndent = indent
@@ -132,7 +132,7 @@ function triggerNames(text: string): Set<string> {
       continue
     }
     const key = trimmed.match(/^([A-Za-z0-9_]+)\s*:/)
-    if (key && indent === onIndent + 2) names.add(key[1]!)
+    if (key && indent > onIndent) names.add(key[1]!)
     else if (trimmed.startsWith('- ')) {
       const name = stripQuotes(trimmed.slice(2).replace(/#.*$/, ''))
       if (name) names.add(name)
@@ -237,10 +237,30 @@ function splitJobs(text: string): { workflowWrite: boolean; jobs: JobSlice[]; pr
   return { workflowWrite: permissionWrites(preamble.join('\n')), jobs, preamble: preamble.join('\n') }
 }
 
+function resolveUsesValue(
+  value: string,
+  comment: string | null,
+  anchors: Map<string, { value: string; comment: string | null }>,
+): { value: string; comment: string | null } {
+  const defined = value.match(/^&([A-Za-z0-9_-]+)\s+(.+)$/)
+  if (defined) {
+    const resolved = { value: defined[2]!.trim(), comment }
+    anchors.set(defined[1]!, resolved)
+    return resolved
+  }
+  const alias = value.match(/^\*([A-Za-z0-9_-]+)$/)
+  if (alias) {
+    const anchored = anchors.get(alias[1]!)
+    if (anchored) return { value: anchored.value, comment: comment ?? anchored.comment }
+  }
+  return { value, comment }
+}
+
 /** Collect `uses:` keys, skipping comments and block-scalar bodies. */
 export function extractUses(text: string): UsesRef[] {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/)
   const found: UsesRef[] = []
+  const anchors = new Map<string, { value: string; comment: string | null }>()
   let blockIndent: number | null = null
   let jobsIndent: number | null = null
   let jobIndent: number | null = null
@@ -281,11 +301,13 @@ export function extractUses(text: string): UsesRef[] {
     if (!match) continue
     const parsed = splitValueAndComment(match[1]!)
     if (parsed.value === '') continue
+    const resolved = resolveUsesValue(parsed.value, parsed.comment, anchors)
+    if (resolved.value === '') continue
     found.push({
       line: i + 1,
       raw: trimmed,
-      value: parsed.value,
-      comment: parsed.comment,
+      value: resolved.value,
+      comment: resolved.comment,
       jobId,
     })
   }
@@ -294,7 +316,7 @@ export function extractUses(text: string): UsesRef[] {
 
 export function isLocalAction(value: string): boolean {
   const v = value.trim()
-  return v.startsWith('./') || v.startsWith('.\\') || v === '.'
+  return v.startsWith('./') || v.startsWith('.\\') || v === '.' || v.startsWith('$/') || v.startsWith('$\\')
 }
 
 function refOf(value: string): string | null {
