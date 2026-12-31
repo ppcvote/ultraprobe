@@ -145,45 +145,61 @@ const BENIGN_QUERY_KEYS = new Set([
   'os', 'arch', 'platform', 'version', 'v', 'lang', 'locale', 'format', 'type', 'channel', 'ref',
 ])
 
-function isPlainQueryValue(value: string): boolean {
-  return value.length > 0 && value.length <= 32 && /^[A-Za-z0-9._-]+$/.test(value) && !isSecretLike(value)
+function isVersionShaped(value: string): boolean {
+  return /^v?\d+(?:\.\d+){0,3}$/.test(value)
+}
+
+function isEnumOrVersion(value: string): boolean {
+  if (!/^[a-z0-9._-]{1,24}$/.test(value)) return false
+  if (isVersionShaped(value)) return true
+  return !(/[a-z]/.test(value) && /\d/.test(value))
+}
+
+function isLineAnchor(value: string): boolean {
+  return /^L\d+(?:-L\d+)?$/.test(value)
 }
 
 function isPlainAnchor(value: string): boolean {
-  if (!value || value.length > 32) return false
-  if (!/^[A-Za-z0-9-]+$/.test(value)) return false
-  if (/\d{4,}/.test(value)) return false
-  if (/[a-z]/.test(value) && /[A-Z]/.test(value) && /\d/.test(value)) return false
-  return !isSecretLike(value)
+  if (isLineAnchor(value)) return true
+  return isEnumOrVersion(value) && !isSecretLike(value)
 }
 
-function redactUrl(raw: string): string {
-  try {
-    const url = new URL(raw)
-    if (url.password) url.password = '[redacted]'
-    if (url.username && isSecretLike(url.username)) url.username = '[redacted]'
-    url.pathname = url.pathname.split('/').map(segment => {
-      if (!segment) return segment
-      let decoded = segment
-      try { decoded = decodeURIComponent(segment) } catch { /* keep raw segment */ }
-      return isSecretLike(decoded) ? '[redacted]' : segment
-    }).join('/')
-    const pairs = [...url.searchParams.entries()]
-    url.search = ''
-    for (const [key, value] of pairs) {
-      const keep = BENIGN_QUERY_KEYS.has(key.toLowerCase()) && isPlainQueryValue(value)
-      url.searchParams.append(key, keep ? value : '[redacted]')
-    }
-    if (url.hash) {
-      const fragment = url.hash.slice(1)
-      let decoded = fragment
-      try { decoded = decodeURIComponent(fragment) } catch { /* keep raw fragment */ }
-      url.hash = isPlainAnchor(decoded) ? fragment : '[redacted]'
-    }
-    return url.toString().replace(/%5Bredacted%5D/gi, '[redacted]')
-  } catch {
-    return raw
+function decodePart(value: string): string {
+  try { return decodeURIComponent(value) } catch { return value }
+}
+
+function maskSecrets(text: string): string {
+  let out = maskPrivateKeys(text)
+  out = maskJwts(out)
+  out = maskPrefixes(out)
+  out = redactSupplySecrets(out)
+  out = maskAssignments(out)
+  out = maskOpaque(out)
+  return out
+}
+
+function rewriteParsedUrl(url: URL, hostToken: string): string {
+  const user = url.username ? maskSecrets(decodePart(url.username)) : ''
+  const pass = url.password ? '[redacted]' : ''
+  const userinfo = url.username || url.password
+    ? `${user}${url.password || pass ? `:${pass || '[redacted]'}` : ''}@`
+    : ''
+  const path = url.pathname.split('/').map(segment => segment ? maskSecrets(decodePart(segment)) : '').join('/')
+  const pairs = [...url.searchParams.entries()].map(([key, value]) => {
+    const maskedKey = maskSecrets(key)
+    const maskedValue = maskSecrets(value)
+    const keep = BENIGN_QUERY_KEYS.has(key.toLowerCase())
+      && maskedKey === key
+      && isEnumOrVersion(maskedValue)
+    return `${maskedKey}=${keep ? maskedValue : '[redacted]'}`
+  })
+  let hash = ''
+  if (url.hash) {
+    const masked = maskSecrets(decodePart(url.hash.slice(1)))
+    hash = isPlainAnchor(masked) ? `#${masked}` : '#[redacted]'
   }
+  const query = pairs.length > 0 ? `?${pairs.join('&')}` : ''
+  return `${url.protocol}//${userinfo}${hostToken}${path}${query}${hash}`
 }
 
 function maskHeaders(text: string): string {
@@ -222,40 +238,34 @@ function maskOpaque(text: string): string {
   return text.replace(/[A-Za-z0-9+/=_.-]{20,}/g, token => isOpaqueToken(token) ? '[redacted]' : token)
 }
 
-function protectUrls(text: string): { text: string; urls: string[] } {
-  const urls: string[] = []
+function protectParsedHosts(text: string): { text: string; hosts: string[] } {
+  const hosts: string[] = []
   const next = text.replace(/https?:\/\/[^\s]+/gi, raw => {
-    urls.push(redactUrl(raw))
-    return `@@U${urls.length - 1}@@`
+    try {
+      const url = new URL(raw)
+      hosts.push(url.host)
+      return rewriteParsedUrl(url, `@@H${hosts.length - 1}@@`)
+    } catch {
+      return raw
+    }
   })
-  return { text: next, urls }
+  return { text: next, hosts }
 }
 
-function restoreUrls(text: string, urls: string[]): string {
-  return text.replace(/@@U(\d+)@@/g, (_full, index: string) => urls[Number(index)] ?? '')
-}
-
-function redactSecretsFirst(text: string): { text: string; urls: string[] } {
-  const held = protectUrls(text)
-  let out = maskPrivateKeys(held.text)
-  out = maskJwts(out)
-  out = maskPrefixes(out)
-  out = redactSupplySecrets(out)
-  out = maskAssignments(out)
-  out = maskOpaque(out)
-  out = maskHeaders(out)
-  return { text: out, urls: held.urls }
+function restoreHosts(text: string, hosts: string[]): string {
+  return text.replace(/@@H(\d+)@@/g, (_full, index: string) => hosts[Number(index)] ?? '')
 }
 
 /** Redact every outbound field. Secrets are removed before PII substitution. */
 export function redactOutbound(text: string, max = MAX_FIELD): string {
-  const held = redactSecretsFirst(normalizeOutbound(text))
-  let out = held.text
+  let out = maskHeaders(normalizeOutbound(text))
+  const held = protectParsedHosts(out)
+  out = maskSecrets(held.text)
   const matches = detectPii(out, {
     types: ['email', 'phone', 'api_key', 'credit_card', 'national_id', 'ip_address'],
   })
   if (matches.length > 0) out = redactText(out, matches, 'redact').cleaned
-  out = restoreUrls(out, held.urls)
+  out = restoreHosts(out, held.hosts)
   return out.length > max ? `${out.slice(0, Math.max(0, max - 3))}...` : out
 }
 

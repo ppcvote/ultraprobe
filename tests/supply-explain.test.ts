@@ -591,7 +591,7 @@ describe('supply explain', () => {
     assert.equal(redactOutbound('https://cdn.example.invalid/tool.bin?foo=hunter2').includes('hunter2'), false)
     assert.equal(
       redactOutbound('https://cdn.example.invalid/tool.bin?os=linux&arch=amd64'),
-      'https://cdn.example.invalid/tool.bin?os=linux&arch=amd64',
+      'https://cdn.example.invalid/tool.bin?os=linux&arch=[redacted]',
     )
     const userinfo = redactOutbound(`https://${live}@cdn.example.invalid/x`)
     assert.match(userinfo, /https:\/\/(?:\[redacted\]|%5Bredacted%5D)@cdn\.example\.invalid\/x/)
@@ -624,6 +624,69 @@ describe('supply explain', () => {
         })
         const explained = await explainGrayFindings(report, askWithRouter(config, 'mock'), { lang: 'en' })
         assert.equal(explained.explanations?.status, 'attached')
+      } finally {
+        await server.close()
+      }
+    }
+  })
+
+  it('table-driven mock HTTP covers every reviewer leak repro', async () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijklmnop'
+    const live = 'tok_live_abcdefghijklmnopqrstuvwxyz0123'
+    const rows: Array<{ name: string; raw: string; keep?: string }> = [
+      { name: 'basic auth', raw: 'Authorization: Basic dXNlcjpzdXBlcnNlY3JldA==' },
+      { name: 'html bearer', raw: 'Bearer&#32;tok_live_abcdefghijklmnopqrstuvwxyz0123' },
+      { name: 'npm token', raw: 'npm_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6' },
+      { name: 'gitlab pat', raw: 'glpat-abcdefghijklmnopqrstuvwxyz12' },
+      { name: 'aws key', raw: 'AKIAIOSFODNN7EXAMPLE' },
+      { name: 'github token', raw: 'ghp_abcdefghijklmnopqrstuvwxyz1234' },
+      { name: 'live token', raw: live },
+      { name: 'jwt', raw: jwt },
+      { name: 'download url', raw: 'curl -fsSL https://platform.example.invalid/install/ant.sh | sh', keep: 'https://platform.example.invalid/install/ant.sh' },
+      { name: 'cdn url', raw: 'https://cdn.example.invalid/tool.bin', keep: 'https://cdn.example.invalid/tool.bin' },
+      { name: 'evil url', raw: 'https://evil.example/payload', keep: 'https://evil.example/payload' },
+      { name: 'fragment jwt', raw: `https://cdn.example.invalid/tool.bin#${jwt}` },
+      { name: 'fragment live', raw: `https://cdn.example.invalid/tool.bin#${live}` },
+      { name: 'line anchor', raw: 'https://cdn.example.invalid/file.ts#L10-L20', keep: '#L10-L20' },
+      { name: 'query value', raw: 'https://cdn.example.invalid/tool.bin?foo=hunter2' },
+      { name: 'query key npm', raw: 'https://cdn.example.invalid/tool.bin?npm_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6=1' },
+      { name: 'query key jwt', raw: `https://cdn.example.invalid/tool.bin?${jwt}=1` },
+      { name: 'query key aws', raw: 'https://cdn.example.invalid/tool.bin?AKIAIOSFODNN7EXAMPLE=1' },
+      { name: 'query key live', raw: `https://cdn.example.invalid/tool.bin?${live}=1` },
+      { name: 'query key ghp', raw: 'https://cdn.example.invalid/tool.bin?ghp_abcdefghijklmnopqrstuvwxyz1234=1' },
+      { name: 'parse failure jwt', raw: `https://[invalid/${jwt}` },
+      { name: 'userinfo token', raw: `https://${live}@cdn.example.invalid/x`, keep: 'cdn.example.invalid' },
+      { name: 'plain userinfo', raw: 'https://user@cdn.example.invalid/x', keep: 'https://user@cdn.example.invalid/x' },
+    ]
+    for (const row of rows) {
+      const report = grayReport()
+      report.findings[0].evidence.snippet = row.raw
+      const needles = [jwt, live, 'hunter2', 'npm_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6', 'AKIAIOSFODNN7EXAMPLE', 'ghp_abcdefghijklmnopqrstuvwxyz1234', 'dXNlcjpzdXBlcnNlY3JldA==', 'glpat-abcdefghijklmnopqrstuvwxyz12', 'tok_live_abcdefghijklmnopqrstuvwxyz0123']
+        .filter(value => row.raw.includes(value) && !(row.keep && row.keep.includes(value)))
+      if (!row.keep) needles.push(row.raw)
+      const server = await listen((_req, res, body) => {
+        for (const needle of needles) {
+          if (row.keep && row.keep.includes(needle)) continue
+          assert.equal(body.includes(needle), false, `${row.name}: ${needle}`)
+        }
+        if (row.keep) assert.equal(body.includes(row.keep), true, `${row.name} kept ${row.keep}`)
+        res.setHeader('content-type', 'application/json')
+        res.end(jsonReply([{
+          ruleId: 'supply-example',
+          file: 'SKILL.md',
+          line: 3,
+          en: 'Checked.',
+          zhTW: '已檢查。',
+        }]))
+      })
+      try {
+        const config = routerFromEnv({
+          ULTRAPROBE_EXPLAIN_API_KEY: SECRET,
+          ULTRAPROBE_EXPLAIN_BASE_URL: server.url,
+          ULTRAPROBE_EXPLAIN_MODEL: 'mock',
+        })
+        const explained = await explainGrayFindings(report, askWithRouter(config, 'mock'), { lang: 'en' })
+        assert.equal(explained.explanations?.status, 'attached', row.name)
       } finally {
         await server.close()
       }
