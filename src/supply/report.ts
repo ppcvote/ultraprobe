@@ -65,6 +65,9 @@ export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): strin
     }
   }
   lines.push(dim(`${zh ? '項目' : 'Items'}: ${report.summary.items}  ${zh ? '發現' : 'Findings'}: ${report.summary.findings}`))
+  if (report.summary.baselined) {
+    lines.push(dim(`${zh ? '已列入基準' : 'Baselined'}: ${report.summary.baselined}`))
+  }
   lines.push('')
 
   for (const item of report.items) {
@@ -74,7 +77,8 @@ export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): strin
     lines.push(`${paint(label.toUpperCase().padEnd(12))} ${item.kind.padEnd(10)} ${item.path}`)
     const mine = report.findings.filter(f => f.itemId === item.id)
     for (const finding of mine) {
-      lines.push(`  ${finding.severity.padEnd(8)} ${finding.ruleId}  ${titleOf(finding, lang)}`)
+      const mark = finding.baselined ? (zh ? '  [已列入基準]' : '  [baselined]') : ''
+      lines.push(`  ${finding.severity.padEnd(8)} ${finding.ruleId}  ${titleOf(finding, lang)}${mark}`)
       lines.push(`           ${finding.evidence.file}:${finding.evidence.line}  ${finding.evidence.snippet}`)
       lines.push(dim(`           ${descOf(finding, lang)}`))
       const explanation = explanationForFinding(report, finding, lang)
@@ -128,6 +132,7 @@ export function formatSupplySarif(report: SupplyReport): string {
   }
 
   for (const finding of report.findings) {
+    if (finding.baselined) continue
     let ruleIndex = rules.findIndex(r => r.id === finding.ruleId)
     if (ruleIndex === -1) {
       ruleIndex = rules.push({

@@ -38,6 +38,7 @@ const KNOWN = new Set([
   '--mcp-config', '--max-servers',
   '--rules',
   '--hooks',
+  '--update-baseline',
 ])
 
 describe('docs match the CLI', () => {

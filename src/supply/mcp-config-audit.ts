@@ -73,7 +73,9 @@ export interface McpConfigAuditReport {
     dangerous: number
     highest: Severity | null
     capped: boolean
+    baselined?: number
   }
+  baseline?: { path: string; matched: number }
 }
 
 export interface AuditMcpConfigOptions {
@@ -362,6 +364,7 @@ export function mcpConfigGateFailed(report: McpConfigAuditReport, failOn: Severi
       dangerous: report.summary.dangerous,
       highest: report.summary.highest,
     },
+    baseline: report.baseline,
   }
   return supplyGateFailed(fake, failOn)
 }

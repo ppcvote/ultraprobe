@@ -105,6 +105,16 @@ describe('action summary markdown', () => {
     assert.doesNotMatch(md, /curl \| bash/)
   })
 
+  it('notes when a pull request changed the baseline file', () => {
+    const md = formatActionSummaryMarkdown(baseInput({
+      baselineFromBase: true,
+      baselineChanged: true,
+      baselineAdded: 2,
+    }))
+    assert.match(md, /Baseline file changed in this PR; the base-branch copy was used/)
+    assert.match(md, /2 baseline entries added in this PR/)
+  })
+
   it('renders a passing prompt scan', () => {
     const md = formatActionSummaryMarkdown(baseInput({
       prompt: promptReport({ score: 90, grade: 'A', pass: true, defense: { ...promptReport().defense, coverage: '28/28', undefended: [] } }),
@@ -378,13 +388,14 @@ describe('saved JSON render and token isolation', () => {
     assert.match(scan, /env -u GITHUB_TOKEN/)
     assert.match(scan, /unset GITHUB_TOKEN/)
     assert.doesNotMatch(scan, /"\$\{cli\[@\]\}" "\$\{args\[@\]\}"/)
-    assert.match(scan, /supply --deps --base "\$compare_ref" --lang en -o json/)
+    assert.match(scan, /supply --deps --base "\$compare_ref" --lang en "\$\{baseline_args\[@\]\}" -o json/)
     assert.equal([...scan.matchAll(/supply --deps/g)].length, 1)
     assert.match(action, /scan-rules:[\s\S]*?default: 'false'/)
     assert.match(action, /scan-mcp-config:[\s\S]*?default: 'false'/)
-    assert.match(scan, /supply --rules "\$workspace" --lang en --fail-on high -o json/)
+    assert.match(action, /baseline:[\s\S]*?default: ''/)
+    assert.match(scan, /supply --rules "\$workspace" --lang en --fail-on high "\$\{baseline_args\[@\]\}" -o json/)
     assert.equal([...scan.matchAll(/supply --rules/g)].length, 1)
-    assert.match(scan, /supply --mcp-config "\$workspace_native" --offline --lang en --fail-on high -o json/)
+    assert.match(scan, /supply --mcp-config "\$workspace_native" --offline --lang en --fail-on high "\$\{baseline_args\[@\]\}" -o json/)
     assert.equal([...scan.matchAll(/supply --mcp-config/g)].length, 1)
     assert.match(scan, /HOME="\$mcp_home"/)
     assert.match(scan, /USERPROFILE="\$mcp_home"/)

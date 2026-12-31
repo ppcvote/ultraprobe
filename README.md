@@ -65,6 +65,7 @@ That command exits `0`. A clean report is still not proof that the skill is safe
 - Outage check for a public site: [docs/outage.md](./docs/outage.md)
 - How this repository is released: [docs/RELEASE.md](./docs/RELEASE.md)
 - One-command project setup: [docs/init.md](./docs/init.md)
+- Adopt UltraProbe in CI with a findings baseline: [docs/baseline.md](./docs/baseline.md)
 
 More commands are in [CLI Usage](#cli-usage). `ultraprobe help` lists the flags. `ultraprobe outage --help` prints outage usage. `ultraprobe supply --help` is not a valid flag and exits `2`.
 
@@ -286,6 +287,8 @@ Findings from every source are normalized. If any scanner or rule says an item i
 | `--output`, `-o` | `table` | `table`, `json`, or `sarif` |
 | `--lang` | locale | `zh-TW` when `LANG` / `LC_ALL` starts with `zh`, otherwise English |
 | `--fail-on` | `high` | Exit `1` when any finding is at this severity or higher |
+| `--baseline` | `.ultraprobe-baseline.json` if present | Suppress listed findings for the gate and SARIF. See [docs/baseline.md](./docs/baseline.md) |
+| `--update-baseline` | off | Write current findings to the baseline file |
 | `--external` | off | Run SkillSpector, mcp-scanner, and ATR when installed |
 | `--fail-on-adapter-error` | off | Exit `2` if an enabled external scanner errors |
 | `--explain` | off | Ask a configured model to explain gray-area findings. Needs a provider key. The model cannot drop a finding, lower a severity, or change a verdict |
@@ -699,6 +702,7 @@ jobs:
 | `scan-deps` | `false` | On `pull_request`, scan packages the change adds or bumps against the PR base |
 | `scan-rules` | `false` | Scan agent instruction files in the workspace. Offline |
 | `scan-mcp-config` | `false` | Audit repo-local MCP configs offline. Never reads the runner home directory |
+| `baseline` | | Path to a findings baseline file. Empty uses `.ultraprobe-baseline.json` when present. On `pull_request`, the base-commit copy is used |
 | `threshold` | `60` | Minimum score to pass. The action fails below this value |
 | `sarif-file` | `ultraprobe.sarif` | Where the SARIF report is written |
 | `upload-sarif` | `true` | Upload SARIF to GitHub code scanning. Needs `security-events: write` |

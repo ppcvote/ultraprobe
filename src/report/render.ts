@@ -74,7 +74,9 @@ export function asMcpConfigReport(raw: unknown): McpConfigAuditReport {
 }
 
 export function renderScanReport(report: ScanReport, format: OutputFormat, threshold: number): { text: string; exitCode: number } {
-  const judged = { ...report, pass: report.score >= threshold }
+  const remainingOpen = report.defense.undefended.some(id => report.defense.checks.find(check => check.id === id)?.baselined !== true)
+    || report.pii.matches.some(match => match.baselined !== true)
+  const judged = { ...report, pass: report.baseline && !remainingOpen ? true : report.score >= threshold }
   const text = format === 'json' ? formatJson(judged) : format === 'sarif' ? formatSarif(judged) : formatTable(judged, threshold)
   return { text, exitCode: judged.pass ? 0 : 1 }
 }

@@ -93,7 +93,7 @@ export function formatSarif(report: ScanReport): string {
       defaultConfiguration: { level: 'warning' },
     }) - 1
 
-    if (!check.defended) {
+    if (!check.defended && check.baselined !== true) {
       // C2: a partial match is a triage note, not a confirmed gap.
       const low = (report.defense.lowConfidence ?? []).includes(check.id)
       results.push({
@@ -115,6 +115,7 @@ export function formatSarif(report: ScanReport): string {
 
   // PII findings
   for (const match of report.pii.matches) {
+    if (match.baselined) continue
     const ruleId = `pii-${match.type}`
     let ruleIndex = rules.findIndex(r => r.id === ruleId)
     if (ruleIndex === -1) {

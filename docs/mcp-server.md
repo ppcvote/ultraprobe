@@ -14,7 +14,7 @@ UltraProbe is prepared for the official MCP Registry as `io.github.ppcvote/ultra
 
 ## Safety
 
-- Read-only. Tools never write, install, import, or execute scanned files.
+- Read-only. Tools never write, install, import, or execute scanned files. An optional `baseline` path is read only; MCP tools never write or update a baseline file.
 - Paths are resolved with `realpath` and must stay inside an allowed root. The default root is the process working directory. Override it with `--root`.
 - `../`, an absolute path outside the root, and a symlink whose target is outside the root are refused.
 - Supply scans reuse the existing file-size limits (1 MB scanned, 8 MB hard cap) and refuse a tree with more than 2,000 files.

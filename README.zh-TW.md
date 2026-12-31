@@ -65,6 +65,7 @@ CLEAN        skill      SKILL.md
 - 公開網站的斷線診斷：[docs/outage.zh-TW.md](./docs/outage.zh-TW.md)
 - 這個儲存庫如何發佈：[docs/RELEASE.md](./docs/RELEASE.md)
 - 一鍵設定專案：[docs/init.md](./docs/init.md)
+- 用發現基準檔把 UltraProbe 接進 CI：[docs/baseline.md](./docs/baseline.md)
 
 `ultraprobe help` 與 `ultraprobe guard help` 列出實際旗標。`ultraprobe outage --help` 會印出用法。`ultraprobe supply --help` 不是有效旗標，結束碼是 2。
 
@@ -148,11 +149,11 @@ ultraprobe scan --url https://example.com
 
 | 指令 | 用途 | 主要旗標 |
 |------|------|----------|
-| `scan` | 提示詞防禦分數，可加網址掃描 | `--prompt` / `-p`、`--file` / `-f`、`--stdin`、`--url` / `-u`、`--output` / `-o`（`table`、`json`、`sarif`）、`--threshold` / `-t` |
+| `scan` | 提示詞防禦分數，可加網址掃描 | `--prompt` / `-p`、`--file` / `-f`、`--stdin`、`--url` / `-u`、`--output` / `-o`（`table`、`json`、`sarif`）、`--threshold` / `-t`、`--baseline`、`--update-baseline` |
 | `pii` | 找出個資 | `--file` / `-f`、`--stdin` |
-| `supply` | 技能、MCP、套件資料夾，或 `npm:` / `pypi:` 已發佈套件 | `--output` / `-o`、`--lang`、`--fail-on`、`--external`、`--fail-on-adapter-error`、`--explain`、`--model`、`--deps`、`--base`、`--max-packages`、`--offline` |
-| `supply --mcp-config` | 稽核用戶端設定裡的 MCP 伺服器，不執行那些指令 | `--offline`、`--max-servers`、`--output` / `-o`、`--lang`、`--fail-on` |
-| `supply --rules` | 在代理聽從之前掃描 `AGENTS.md` 等指令檔 | `--output` / `-o`、`--lang`、`--fail-on` |
+| `supply` | 技能、MCP、套件資料夾，或 `npm:` / `pypi:` 已發佈套件 | `--output` / `-o`、`--lang`、`--fail-on`、`--external`、`--fail-on-adapter-error`、`--explain`、`--model`、`--deps`、`--base`、`--max-packages`、`--offline`、`--baseline`、`--update-baseline` |
+| `supply --mcp-config` | 稽核用戶端設定裡的 MCP 伺服器，不執行那些指令 | `--offline`、`--max-servers`、`--output` / `-o`、`--lang`、`--fail-on`、`--baseline`、`--update-baseline` |
+| `supply --rules` | 在代理聽從之前掃描 `AGENTS.md` 等指令檔 | `--output` / `-o`、`--lang`、`--fail-on`、`--baseline`、`--update-baseline` |
 | `monitor init` | 寫入監控 workflow | `--dir`、`--force` |
 | `monitor run` | 重掃並可寫出快照 | `--root`、`--baseline`、`--out`、`--from`、`--online`、`--atr`、`--history`、`--exclude` |
 | `monitor diff` | 比對兩份報告 | `--baseline`、`--current` |
@@ -188,7 +189,7 @@ ultraprobe scan --url https://example.com
 
 ## GitHub Action
 
-其他儲存庫可以釘選這個 repo 的 commit SHA，用複合 Action 跑 `ultraprobe scan` 並寫出 SARIF。輸入是 `file`、`prompt`、`url`、`scan-deps`、`scan-rules`、`scan-mcp-config`、`threshold`、`sarif-file`、`upload-sarif`、`summary-lang`、`pr-comment`。至少給 `file`、`prompt` 或 `url` 其中一個，或在 pull request 上把 `scan-deps` 設成 `true`，或開啟 `scan-rules` / `scan-mcp-config`。`scan-rules` 與 `scan-mcp-config` 預設關閉。MCP 稽核只看儲存庫內設定，不讀 runner 家目錄。上傳 SARIF 需要 `security-events: write`。沒有 code scanning 時把 `upload-sarif` 設成 `false`。只有傳入 `url` 才會連網。Action 會把摘要寫進 job summary；`pr-comment` 需要 `pull-requests: write`。說明見 [docs/github-action.md](./docs/github-action.md)。
+其他儲存庫可以釘選這個 repo 的 commit SHA，用複合 Action 跑 `ultraprobe scan` 並寫出 SARIF。輸入是 `file`、`prompt`、`url`、`scan-deps`、`scan-rules`、`scan-mcp-config`、`threshold`、`sarif-file`、`upload-sarif`、`summary-lang`、`pr-comment`、`baseline`。在 `pull_request` 上，`baseline` 只讀目標 commit 的基準檔，不讀 PR 開頭那一份。至少給 `file`、`prompt` 或 `url` 其中一個，或在 pull request 上把 `scan-deps` 設成 `true`，或開啟 `scan-rules` / `scan-mcp-config`。`scan-rules` 與 `scan-mcp-config` 預設關閉。MCP 稽核只看儲存庫內設定，不讀 runner 家目錄。上傳 SARIF 需要 `security-events: write`。沒有 code scanning 時把 `upload-sarif` 設成 `false`。只有傳入 `url` 才會連網。Action 會把摘要寫進 job summary；`pr-comment` 需要 `pull-requests: write`。說明見 [docs/github-action.md](./docs/github-action.md)。
 
 這份原始碼是 **2.6.0**。npm 目前仍是 2.4.0。推上 `v2.6.0` tag 之後，`npx ultraprobe@latest` 才會裝到 2.6.0。
 

@@ -96,6 +96,7 @@ function walk(absDir: string, scanRoot: string, files: DiscoveredFile[]): void {
       continue
     }
     if (!entry.isFile() || !isTextName(entry.name)) continue
+    if (entry.name === '.ultraprobe-baseline.json') continue
     const rel = relative(scanRoot, abs).split(sep).join('/') || basename(abs)
     const file = readDiscovered(abs, rel)
     if (file) files.push(file)

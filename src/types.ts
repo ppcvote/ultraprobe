@@ -30,6 +30,8 @@ export interface PiiMatch {
   confidence: number
   /** 1-based line of `start` in the scanned text. Set in CLI reports; SARIF output uses it as the start line. */
   line?: number
+  /** True when a baseline entry matched this PII finding. */
+  baselined?: boolean
 }
 
 export interface PiiConfig {
@@ -80,6 +82,8 @@ export interface DefenseCheck {
   owasp?: string
   /** Severity if this defense is missing. */
   severity?: Severity
+  /** True when a baseline entry matched this missing defense. */
+  baselined?: boolean
   /** Scoring weight (critical defenses count more than informational ones). */
   weight?: number
 }
@@ -355,6 +359,8 @@ export interface ScanReport {
   score: number
   grade: Grade
   pass: boolean
+  /** Present when a baseline file was applied. */
+  baseline?: { path: string; matched: number }
 }
 
 export interface CliOptions {
