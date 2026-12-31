@@ -27,7 +27,7 @@ permissions:
 
 Keep `security-events: write` as well when `upload-sarif` stays `true`.
 
-The action reads `GITHUB_TOKEN` from the workflow. It calls the GitHub REST API with Node `fetch`. `gh` is not required.
+The action reads `GITHUB_TOKEN` only when `pr-comment` is `true`. Scanner processes run with that variable unset. Commenting calls the GitHub REST API with Node `fetch`. `gh` is not required.
 
 ## Fork pull requests
 

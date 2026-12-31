@@ -111,6 +111,34 @@ jobs:
           grep -E 'Score|分數' "$summary"
           grep -F '<!-- ultraprobe-action-summary -->' "$summary"
 
+      - name: Scanner process does not receive GITHUB_TOKEN
+        env:
+          ACTION_PATH: ${{ github.workspace }}
+          INPUT_FILE: prompt-ci.txt
+          INPUT_THRESHOLD: '0'
+          INPUT_SARIF_FILE: token-check.sarif
+          INPUT_SCAN_DEPS: 'false'
+          INPUT_PR_COMMENT: 'false'
+          GITHUB_TOKEN: scanner-must-not-see-this-token
+          GITHUB_OUTPUT: ${{ runner.temp }}/token-check-output.txt
+          GITHUB_STEP_SUMMARY: ${{ runner.temp }}/token-check-summary.md
+        run: |
+          set -euo pipefail
+          real_node="$(command -v node)"
+          guard="${RUNNER_TEMP}/token-guard"
+          mkdir -p "$guard"
+          cat > "${guard}/node" << EOF
+          #!/usr/bin/env bash
+          if [[ -n "\${GITHUB_TOKEN:-}" || -n "\${GH_TOKEN:-}" ]]; then
+            echo "scanner received a GitHub token" >&2
+            exit 99
+          fi
+          exec "${real_node}" "\$@"
+          EOF
+          chmod +x "${guard}/node"
+          PATH="${guard}:${PATH}" bash .github/actions/scan.sh
+          grep -F 'exit-code=0' "${RUNNER_TEMP}/token-check-output.txt"
+
       - name: Below-threshold scan fails the action
         id: gate
         continue-on-error: true

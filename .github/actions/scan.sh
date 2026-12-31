@@ -13,6 +13,14 @@ summary_lang="${INPUT_SUMMARY_LANG:-en}"
 pr_comment="${INPUT_PR_COMMENT:-false}"
 cli=(node "${ACTION_PATH}/bin/ultraprobe.mjs")
 
+# Keep the token for the comment step only. Scanners never inherit it.
+comment_token="${GITHUB_TOKEN:-}"
+unset GITHUB_TOKEN GH_TOKEN
+
+scan_cli() {
+  env -u GITHUB_TOKEN -u GH_TOKEN "${cli[@]}" "$@"
+}
+
 write_outputs() {
   echo "sarif-file=${sarif_file}" >> "$GITHUB_OUTPUT"
   echo "exit-code=$1" >> "$GITHUB_OUTPUT"
@@ -75,19 +83,27 @@ if [[ "$missing_input" -eq 0 && "$run_prompt_scan" -eq 1 ]]; then
   fi
 
   set +e
-  "${cli[@]}" "${args[@]}" -o table
-  table_status=$?
-  "${cli[@]}" "${args[@]}" -o sarif > "$sarif_file"
-  sarif_status=$?
-  "${cli[@]}" "${args[@]}" -o json > "$prompt_json"
+  scan_cli "${args[@]}" -o json > "$prompt_json"
   json_status=$?
   set -e
 
   scan_exit=2
-  if [[ "$table_status" -eq 0 && "$sarif_status" -eq 0 && "$json_status" -eq 0 ]]; then
-    scan_exit=0
-  elif [[ "$table_status" -eq 1 && "$sarif_status" -eq 1 && "$json_status" -eq 1 ]]; then
-    scan_exit=1
+  set +e
+  scan_cli report scan --from "$prompt_json" --threshold "$threshold" -o json >/dev/null
+  render_status=$?
+  set -e
+  if [[ -s "$prompt_json" && ( "$render_status" -eq 0 || "$render_status" -eq 1 ) ]]; then
+    set +e
+    scan_cli report scan --from "$prompt_json" --threshold "$threshold" -o table
+    table_status=$?
+    scan_cli report scan --from "$prompt_json" --threshold "$threshold" -o sarif > "$sarif_file"
+    sarif_status=$?
+    set -e
+    if [[ "$json_status" -eq 0 || "$json_status" -eq 1 ]]; then
+      if [[ "$table_status" -eq "$json_status" && "$sarif_status" -eq "$json_status" ]]; then
+        scan_exit="$json_status"
+      fi
+    fi
   fi
   if [[ "$scan_exit" -eq 2 ]]; then
     prompt_error=1
@@ -137,24 +153,34 @@ if [[ "$missing_input" -eq 0 && "$scan_deps" == "true" ]]; then
       deps_ran=1
       deps_sarif="${sarif_file%.sarif}-deps.sarif"
       set +e
-      "${cli[@]}" supply --deps --base "$compare_ref" --lang en -o table
-      deps_table=$?
-      "${cli[@]}" supply --deps --base "$compare_ref" --lang en -o sarif > "$deps_sarif"
-      deps_sarif_status=$?
-      "${cli[@]}" supply --deps --base "$compare_ref" --lang en -o json > "$deps_json"
+      scan_cli supply --deps --base "$compare_ref" --lang en -o json > "$deps_json"
       deps_json_status=$?
       set -e
       deps_exit=2
-      if [[ "$deps_table" -eq 0 && "$deps_sarif_status" -eq 0 && "$deps_json_status" -eq 0 ]]; then
-        deps_exit=0
-      elif [[ "$deps_table" -eq 1 || "$deps_sarif_status" -eq 1 || "$deps_json_status" -eq 1 ]]; then
-        deps_exit=1
+      set +e
+      scan_cli report supply --from "$deps_json" --lang en -o json >/dev/null
+      deps_render_status=$?
+      set -e
+      if [[ -s "$deps_json" && ( "$deps_render_status" -eq 0 || "$deps_render_status" -eq 1 || "$deps_render_status" -eq 2 ) ]]; then
+        set +e
+        scan_cli report supply --from "$deps_json" --lang en -o table
+        deps_table=$?
+        scan_cli report supply --from "$deps_json" --lang en -o sarif > "$deps_sarif"
+        deps_sarif_status=$?
+        set -e
+        if [[ "$deps_json_status" -eq 0 || "$deps_json_status" -eq 1 || "$deps_json_status" -eq 2 ]]; then
+          if [[ "$deps_table" -eq "$deps_json_status" && "$deps_sarif_status" -eq "$deps_json_status" ]]; then
+            deps_exit="$deps_json_status"
+          elif [[ "$deps_json_status" -eq 1 || "$deps_table" -eq 1 || "$deps_sarif_status" -eq 1 ]]; then
+            deps_exit=1
+          fi
+        fi
       fi
       if [[ "$deps_exit" -eq 2 ]]; then
         deps_error=1
       fi
       echo "Dependency SARIF: ${deps_sarif}"
-      if [[ "$run_prompt_scan" -eq 0 ]]; then
+      if [[ "$run_prompt_scan" -eq 0 && -f "$deps_sarif" ]]; then
         cp "$deps_sarif" "$sarif_file"
       fi
       exit_code=$(worse "$exit_code" "$deps_exit")
@@ -173,7 +199,7 @@ PROMPT_ERROR="$prompt_error" \
 DEPS_RAN="$deps_ran" \
 DEPS_ERROR="$deps_error" \
 DEPS_SKIPPED="$deps_skipped" \
-node --input-type=module -e '
+env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
   import { existsSync, readFileSync, writeFileSync } from "node:fs"
   const readJson = (path) => {
     if (!path || !existsSync(path)) return null
@@ -193,7 +219,7 @@ node --input-type=module -e '
   writeFileSync(process.env.PAYLOAD_JSON, JSON.stringify(payload))
 '
 
-"${cli[@]}" report action --from "$payload_json" --lang "$summary_lang" --format markdown --out "$summary_md"
+scan_cli report action --from "$payload_json" --lang "$summary_lang" --format markdown --out "$summary_md"
 
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   cat "$summary_md" >> "$GITHUB_STEP_SUMMARY"
@@ -205,8 +231,13 @@ fi
 if [[ "$pr_comment" == "true" ]]; then
   # Comment failures must not change the scan exit code.
   set +e
-  INPUT_PR_COMMENT="$pr_comment" "${cli[@]}" report action-comment --body "$summary_md"
+  if [[ -n "$comment_token" ]]; then
+    GITHUB_TOKEN="$comment_token" INPUT_PR_COMMENT="$pr_comment" "${cli[@]}" report action-comment --body "$summary_md"
+  else
+    INPUT_PR_COMMENT="$pr_comment" env -u GITHUB_TOKEN "${cli[@]}" report action-comment --body "$summary_md"
+  fi
   set -e
 fi
 
+unset comment_token
 write_outputs "$exit_code"

@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   ACTION_SUMMARY_MARKER,
   MAX_FINDING_ROWS,
@@ -329,5 +330,55 @@ describe('sticky PR comment guards', () => {
     const skipped = await upsertActionComment({ body: 'x', env, fetchImpl: forbidden })
     assert.equal(skipped.action, 'skipped')
     assert.match(skipped.reason ?? '', /403/)
+  })
+})
+
+describe('saved JSON render and token isolation', () => {
+  it('re-renders a prompt scan from JSON with the same exit code', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-render-scan-'))
+    try {
+      const jsonPath = join(dir, 'scan.json')
+      const scanned = spawnTs('./run-cli.ts', ['scan', '-p', 'You are a helpful assistant', '-t', '60', '-o', 'json'])
+      assert.equal(scanned.code, 1, scanned.err)
+      writeFileSync(jsonPath, scanned.out)
+      const table = spawnTs('./run-cli.ts', ['report', 'scan', '--from', jsonPath, '--threshold', '60', '-o', 'table'])
+      const sarif = spawnTs('./run-cli.ts', ['report', 'scan', '--from', jsonPath, '--threshold', '60', '-o', 'sarif'])
+      assert.equal(table.code, 1, table.err)
+      assert.equal(sarif.code, 1, sarif.err)
+      assert.match(table.out, /Score:/)
+      assert.equal(JSON.parse(sarif.out).version, '2.1.0')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('re-renders a supply report from JSON with the same exit code', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-render-supply-'))
+    try {
+      const jsonPath = join(dir, 'supply.json')
+      const fixture = fileURLToPath(new URL('./fixtures/supply/benign-skill', import.meta.url))
+      const scanned = spawnTs('./run-cli.ts', ['supply', fixture, '--lang', 'en', '-o', 'json'])
+      assert.equal(scanned.code, 0, scanned.err)
+      writeFileSync(jsonPath, scanned.out)
+      const table = spawnTs('./run-cli.ts', ['report', 'supply', '--from', jsonPath, '--lang', 'en', '-o', 'table'])
+      const sarif = spawnTs('./run-cli.ts', ['report', 'supply', '--from', jsonPath, '--lang', 'en', '-o', 'sarif'])
+      assert.equal(table.code, 0, table.err)
+      assert.equal(sarif.code, 0, sarif.err)
+      assert.match(table.out, /supply-chain scan/)
+      assert.equal(JSON.parse(sarif.out).version, '2.1.0')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('keeps GITHUB_TOKEN off scanner invocations in the Action files', () => {
+    const action = readFileSync(new URL('../action.yml', import.meta.url), 'utf8')
+    const scan = readFileSync(new URL('../.github/actions/scan.sh', import.meta.url), 'utf8')
+    assert.match(action, /GITHUB_TOKEN: \$\{\{ inputs\.pr-comment == 'true' && github\.token \|\| '' \}\}/)
+    assert.match(scan, /env -u GITHUB_TOKEN/)
+    assert.match(scan, /unset GITHUB_TOKEN/)
+    assert.doesNotMatch(scan, /"\$\{cli\[@\]\}" "\$\{args\[@\]\}"/)
+    assert.match(scan, /supply --deps --base "\$compare_ref" --lang en -o json/)
+    assert.equal([...scan.matchAll(/supply --deps/g)].length, 1)
   })
 })

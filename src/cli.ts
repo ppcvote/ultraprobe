@@ -53,7 +53,7 @@ ${cyan('USAGE')}
   ultraprobe supply --deps [--base <git-ref>] [path]     Scan packages a change adds or bumps
   ultraprobe supply --rules [path]               Scan agent instruction files before they are obeyed
   ultraprobe monitor [init|run|diff|issue]  Rescan, diff a baseline, write a workflow
-  ultraprobe report monthly|compliance|action  Monthly, compliance, or Action Markdown summary
+  ultraprobe report monthly|compliance|action|scan|supply  Monthly, compliance, Action summary, or re-render saved JSON
   ultraprobe outage <domain-or-url> [--json] [--out file]  Public site, DNS and routing checks
   ultraprobe score  <results.json...>  Risk score from scan/supply JSON
   ultraprobe badge  <results.json...>  SVG badge + attestation JSON
