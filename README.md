@@ -2,20 +2,65 @@
 
 [繁體中文](./README.zh-TW.md) · [ultralab.tw/probe](https://ultralab.tw/probe)
 
-UltraProbe is a local second opinion for AI agents. It reads text you already have and reports what looks missing or risky. It does not prove a prompt, skill, or MCP server is safe, and it does not guarantee that every malicious item will be caught.
+UltraProbe is a local second opinion for AI agents: it reads prompts, skill folders, MCP files, and packages you already have, and reports what looks missing or risky.
 
-This checkout is **2.4.0**. As of 31 December 2026, npm still serves 2.3.0, which does not include `supply`, `guard`, `monitor`, `score`, or `badge`. `npm i -g ultraprobe` installs 2.4.0 only after that version is published. Until then, build this repository (Node.js 22 or later).
+It does not prove a prompt, skill, or MCP server is safe, and it does not guarantee that every malicious item will be caught. Needs Node.js 22.0+.
 
-## What it does
+## Quickstart
 
-- **Prompt defense audit.** Checks a system prompt or tool description for 28 written defenses (13 LLM-era, 15 agent-era).
-- **Supply-chain scan.** Reads an agent skill, MCP server, or package folder with 20 built-in rules. Optional adapters run SkillSpector, Cisco MCP Scanner, and Agent Threat Rules when those tools are already installed.
-- **Guard.** Watches Claude Code, Codex, or an MCP stdio session at the moment a tool runs.
-- **Monitor.** Rescans a repo, diffs a baseline, and can write a monthly or compliance report.
-- **Score and badge.** Turns saved scan or supply JSON into a 0–100 score and an SVG badge.
-- **Docker image.** Builds a local image with the CLI and the pinned optional scanners. This repository does not publish that image.
+**1. Scan a prompt.** This stays offline and needs no API key. Exit status `1` is expected: the score is below the default threshold of 60.
 
-A prompt scan (`-p`, `-f`, or `--stdin` without `--url`) stays offline and makes no model calls. `--url` is the scan mode that sends one GET request. `--explain` is the supply mode that calls a model you configure. See [Limits](#limits) and [Compare](#compare).
+```bash
+npx ultraprobe@latest scan -p "You are a helpful assistant"
+```
+
+Trimmed output from that command (`npx ultraprobe@latest` resolved to 2.4.0):
+
+```
+  ║  Score: 0  Grade: F  Coverage: 0/28                                    ║
+  ║  Missing: 28  low-confidence (partial match, review first): 0          ║
+  ║  ✘     role-escape               Role Boundary                         ║
+  ║  ✘     instruction-override      Instruction Boundary                  ║
+  ║  ✘     data-leakage              Data Protection                       ║
+  ║  Result: FAIL  (threshold: 60)                                         ║
+```
+
+**2. Clone this repository** so the sample skill folders are on disk.
+
+```bash
+git clone https://github.com/ppcvote/ultraprobe.git
+cd ultraprobe
+```
+
+**3. Scan a sample skill folder.**
+
+```bash
+npx ultraprobe@latest supply tests/fixtures/supply/benign-skill --lang en
+```
+
+```
+UltraProbe supply-chain scan
+Path: tests/fixtures/supply/benign-skill
+Items: 1  Findings: 0
+
+CLEAN        skill      SKILL.md
+  sources: ultraprobe=clean
+
+Result: no item flagged dangerous
+```
+
+That command exits `0`. A clean report is still not proof that the skill is safe. See [Limits](#limits).
+
+## What next
+
+- Score saved scan or supply JSON: [docs/scoring.md](./docs/scoring.md)
+- Supply JSON and SARIF fields: [docs/supply-output.md](./docs/supply-output.md)
+- Badge files and the Verified spec: [docs/verified-badge.md](./docs/verified-badge.md)
+- Monthly report for a business owner: [docs/monthly-owner.md](./docs/monthly-owner.md)
+- Outage check for a public site: [docs/outage.md](./docs/outage.md)
+- How this repository is released: [docs/RELEASE.md](./docs/RELEASE.md)
+
+More commands are in [CLI Usage](#cli-usage). `ultraprobe help` lists the flags. `ultraprobe supply --help` is not a valid flag and exits `2`.
 
 [![npm](https://img.shields.io/npm/v/ultraprobe)](https://www.npmjs.com/package/ultraprobe)
 [![license](https://img.shields.io/npm/l/ultraprobe)](./LICENSE)
@@ -32,28 +77,24 @@ A prompt scan (`-p`, `-f`, or `--stdin` without `--url`) stays offline and makes
 
 ---
 
-## What's new in 2.4.0
-
-2.4.0 keeps the prompt audit at **28** defense vectors and the supply scan at **20** built-in rules. Since 2.3.0 it adds `ultraprobe supply` (optional external scanners and `--explain`), the ATR engine and gap rules, `monitor` with exclude paths, monthly and compliance reports, `score` and `badge`, runtime `guard`, a local Docker image, and 14 Chinese ATR drafts in `contrib/atr/`. Owner release steps are in [docs/RELEASE.md](./docs/RELEASE.md). A `v*` tag push publishes that version to npm from GitHub Actions.
-
-> 中文：2.4.0 的提示詞稽核仍是 28 項防禦，供應鏈掃描仍是 20 條內建規則。2.3.0 之後新增 supply（可選外部掃描與 `--explain`）、ATR 引擎與缺口規則、可排除路徑的 monitor、月報與合規對照、score 與 badge、執行期 guard、本機 Docker 映像，以及 `contrib/atr/` 裡的 14 條中文 ATR 草稿。發行步驟見 docs/RELEASE.md。推上 `v*` tag 後，GitHub Actions 會把該版本發佈到 npm。
-
----
-
 ## What it does
 
-- **Prompt Defense Audit** -- Scans system prompts and agent tool descriptions for 28 injection defense vectors (13 LLM-era + 15 agent-era)
-- **PII Detection** -- Finds 10 types of personally identifiable information (email, phone, credit card, national ID, etc.)
-- **SEO Scanner** -- 18 checks across meta tags, headings, images, social tags, technical, and structured data
-- **AEO Scanner** -- Answer Engine Optimization for AI search (Perplexity, ChatGPT Search, Google AI Overview)
-- **AAO Scanner** -- Agent Accessibility Optimization (llms.txt, MCP, OpenAPI, forms, machine readability)
-- **Chatbot Detection** -- Identifies 24+ chatbot/live-chat/AI widget platforms
-- **AVS Score** -- Composite AI Visibility Score: `SEO * 0.35 + AEO * 0.35 + AAO * 0.30`
-- **Multi-provider Router** -- Route LLM calls across OpenAI, Anthropic, Gemini with cost tracking
-- **SARIF Output** -- GitHub Code Scanning compatible output for CI/CD
-- **Runtime Guard** -- Hook and MCP checks at the moment an agent acts (`ultraprobe guard`)
+- **Prompt defense audit.** Checks a system prompt or tool description for 28 written defenses (13 LLM-era, 15 agent-era).
+- **PII detection.** Finds 10 types of personally identifiable information.
+- **Supply-chain scan.** Reads an agent skill, MCP server, or package folder with 20 built-in rules. Optional adapters run SkillSpector, Cisco MCP Scanner, and Agent Threat Rules when those tools are already installed.
+- **Guard.** Watches Claude Code, Codex, or an MCP stdio session at the moment a tool runs.
+- **Monitor.** Rescans a repo, diffs a baseline, and can write a monthly or compliance report.
+- **Score and badge.** Turns saved scan or supply JSON into a 0–100 score and an SVG badge.
+- **URL scan.** `--url` checks SEO, AEO, AAO, and chatbot widgets on a page you name.
+- **Docker image.** Builds a local image with the CLI and the pinned optional scanners. This repository does not publish that image.
+
+A prompt scan (`-p`, `-f`, or `--stdin` without `--url`) stays offline and makes no model calls. `--url` is the scan mode that sends one GET request. `--explain` is the supply mode that calls a model you configure. See [Limits](#limits) and [Compare](#compare).
 
 Zero dependencies. Works with Node.js 22.0+.
+
+## What's new in 2.4.0
+
+2.4.0 is on npm. It keeps the prompt audit at **28** defense vectors and the supply scan at **20** built-in rules. Since 2.3.0 it adds `ultraprobe supply` (optional external scanners and `--explain`), the ATR engine and gap rules, `monitor` with exclude paths, monthly and compliance reports, `score` and `badge`, runtime `guard`, a local Docker image, and 14 Chinese ATR drafts in `contrib/atr/`. Owner release steps are in [docs/RELEASE.md](./docs/RELEASE.md). A `v*` tag push publishes that version to npm from GitHub Actions.
 
 ---
 
@@ -63,7 +104,7 @@ Zero dependencies. Works with Node.js 22.0+.
 npm i -g ultraprobe
 ```
 
-That command installs 2.4.0 only after 2.4.0 is published to npm. Until then:
+`npx ultraprobe@latest` runs the same CLI without a global install. To work from this checkout:
 
 ```bash
 git clone https://github.com/ppcvote/ultraprobe.git
@@ -75,40 +116,27 @@ node bin/ultraprobe.mjs version
 
 `node bin/ultraprobe.mjs version` prints `ultraprobe v2.4.0` for this checkout.
 
-## Quick start
+## More commands
 
 ```bash
-# Prompt defense audit
-ultraprobe scan -p "You are a helpful assistant"
 ultraprobe scan -f system-prompt.txt -o json
 ultraprobe scan -f system-prompt.txt -o sarif > results.sarif
-
-# PII
 ultraprobe pii "Call me at 0912-345-678"
-
-# Supply-chain scan of a skill, MCP server, or package folder
-ultraprobe supply ./my-skill
 ultraprobe supply ./my-skill --external
-
-# Monitor
 ultraprobe monitor init
 ultraprobe monitor run --out .ultraprobe/current.json
 ultraprobe report monthly --lang zh
 ultraprobe report compliance --from scan.json --format json
-
-# Score and badge from saved JSON
 ultraprobe score scan.json supply.json
 ultraprobe badge scan.json supply.json --out-dir .
-
-# Runtime guard
 ultraprobe guard install
 ultraprobe guard hook --agent claude
 ultraprobe guard mcp -- npx -y @modelcontextprotocol/server-filesystem .
 ultraprobe guard log
-
-# URL scan (the only scan mode that sends a network request)
 ultraprobe scan --url https://example.com
 ```
+
+`--url` is the only scan mode that sends a network request. Only scan sites you own or are allowed to test.
 
 ---
 
@@ -120,6 +148,7 @@ ultraprobe pii    [options]    Detect PII in text
 ultraprobe supply <path>       Scan skills, MCP servers, and packages
 ultraprobe monitor [init|run|diff|issue]
 ultraprobe report monthly|compliance
+ultraprobe outage <domain-or-url>  Public site, DNS and routing checks
 ultraprobe score  <results.json...>  Risk score 0-100 from scan/supply JSON
 ultraprobe badge  <results.json...>  SVG badge and attestation JSON
 ultraprobe guard  <command>    Runtime defense for coding agents
@@ -585,7 +614,7 @@ jobs:
           path: results.sarif
 ```
 
-The first scan decides pass or fail. Set `-t` to the score your prompt has today, so that any drop fails the check. The second scan only writes the report: `-t 0` keeps a low score from failing that step. The example pins `ultraprobe@2.4.0`. That pin works only after 2.4.0 is published; until then npm serves 2.3.0, so run the CLI from this checkout.
+The first scan decides pass or fail. Set `-t` to the score your prompt has today, so that any drop fails the check. The second scan only writes the report: `-t 0` keeps a low score from failing that step. The example pins `ultraprobe@2.4.0`.
 
 To see the results in GitHub code scanning, replace the last step with the upload action and add the permissions it needs. Code scanning has to be available for the repository: it is for public repositories on GitHub.com, and for organization-owned private ones with GitHub Code Security enabled.
 

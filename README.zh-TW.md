@@ -2,9 +2,65 @@
 
 [English](./README.md) · [ultralab.tw/probe](https://ultralab.tw/probe)
 
-UltraProbe 是給 AI 代理用的本機第二意見。它讀你已經有的文字，指出看起來缺少或有風險的地方。它不能證明提示詞、技能或 MCP 伺服器是安全的，也不保證抓得到所有惡意內容。
+UltraProbe 是給 AI 代理用的本機第二意見：它讀你已經有的提示詞、技能資料夾、MCP 檔案與套件，指出看起來缺少或有風險的地方。
 
-這份原始碼是 **2.4.0**。截至 2026 年 12 月 31 日，npm 上仍是 2.3.0，沒有 `supply`、`guard`、`monitor`、`score`、`badge`。`npm i -g ultraprobe` 要等 2.4.0 發佈後才會裝到 2.4.0。在那之前，請用 Node.js 22 以上從這個儲存庫建置。
+它不能證明提示詞、技能或 MCP 伺服器是安全的，也不保證抓得到所有惡意內容。需要 Node.js 22 以上。
+
+## 快速開始
+
+**1. 掃描一段提示詞。** 這一步離線執行，不需要 API 金鑰。結束碼 `1` 是預期結果：分數低於預設門檻 60。
+
+```bash
+npx ultraprobe@latest scan -p "You are a helpful assistant"
+```
+
+這次實際跑出來的節錄（`npx ultraprobe@latest` 裝到的是 2.4.0；提示詞掃描的表格目前是英文）：
+
+```
+  ║  Score: 0  Grade: F  Coverage: 0/28                                    ║
+  ║  Missing: 28  low-confidence (partial match, review first): 0          ║
+  ║  ✘     role-escape               Role Boundary                         ║
+  ║  ✘     instruction-override      Instruction Boundary                  ║
+  ║  ✘     data-leakage              Data Protection                       ║
+  ║  Result: FAIL  (threshold: 60)                                         ║
+```
+
+**2. 複製這個儲存庫**，才能掃到範例技能資料夾。
+
+```bash
+git clone https://github.com/ppcvote/ultraprobe.git
+cd ultraprobe
+```
+
+**3. 掃描範例技能資料夾。**
+
+```bash
+npx ultraprobe@latest supply tests/fixtures/supply/benign-skill --lang zh-TW
+```
+
+```
+UltraProbe 供應鏈掃描
+路徑: tests/fixtures/supply/benign-skill
+項目: 1  發現: 0
+
+CLEAN        skill      SKILL.md
+  來源: ultraprobe=clean
+
+結果：未標為危險
+```
+
+這個指令的結束碼是 `0`。乾淨的報告仍不代表這個技能是安全的。限制見下方。
+
+## 下一步
+
+- 把已存的 scan 或 supply JSON 計分：[docs/scoring.md](./docs/scoring.md)
+- 供應鏈 JSON 與 SARIF 欄位：[docs/supply-output.md](./docs/supply-output.md)
+- 徽章檔與 Verified 規格：[docs/verified-badge.md](./docs/verified-badge.md)
+- 寫給老闆看的月報：[docs/monthly-owner.md](./docs/monthly-owner.md)
+- 公開網站的斷線診斷：[docs/outage.zh-TW.md](./docs/outage.zh-TW.md)
+- 這個儲存庫如何發佈：[docs/RELEASE.md](./docs/RELEASE.md)
+
+`ultraprobe help` 與 `ultraprobe guard help` 列出實際旗標。各指令沒有各自的 `--help`；`ultraprobe supply --help` 會以結束碼 2 失敗。
 
 ## 它做什麼
 
@@ -25,7 +81,7 @@ UltraProbe 是給 AI 代理用的本機第二意見。它讀你已經有的文�
 npm i -g ultraprobe
 ```
 
-這個指令要等 2.4.0 上架 npm 後才會裝到 2.4.0。在那之前：
+`npx ultraprobe@latest` 不必全域安裝也能跑同一套 CLI。若要從這份原始碼建置：
 
 ```bash
 git clone https://github.com/ppcvote/ultraprobe.git
@@ -37,42 +93,27 @@ node bin/ultraprobe.mjs version
 
 這份原始碼的 `node bin/ultraprobe.mjs version` 會印出 `ultraprobe v2.4.0`。
 
-## 快速開始
+## 其他指令
 
 ```bash
-# 提示詞防禦稽核
-ultraprobe scan -p "You are a helpful assistant"
 ultraprobe scan -f system-prompt.txt -o json
 ultraprobe scan -f system-prompt.txt -o sarif > results.sarif
-
-# 個資
 ultraprobe pii "Call me at 0912-345-678"
-
-# 掃描技能、MCP 伺服器或套件資料夾
-ultraprobe supply ./my-skill
 ultraprobe supply ./my-skill --external
-
-# 監控
 ultraprobe monitor init
 ultraprobe monitor run --out .ultraprobe/current.json
 ultraprobe report monthly --lang zh
 ultraprobe report compliance --from scan.json --format json
-
-# 用已存的 JSON 計分與做徽章
 ultraprobe score scan.json supply.json
 ultraprobe badge scan.json supply.json --out-dir .
-
-# 執行期防護
 ultraprobe guard install
 ultraprobe guard hook --agent claude
 ultraprobe guard mcp -- npx -y @modelcontextprotocol/server-filesystem .
 ultraprobe guard log
-
-# 網址掃描（唯一會連網的掃描模式）
 ultraprobe scan --url https://example.com
 ```
 
-`ultraprobe help` 與 `ultraprobe guard help` 列出實際旗標。各指令沒有各自的 `--help`；`ultraprobe supply --help` 會以結束碼 2 失敗。
+`--url` 是唯一會連網的掃描模式。只掃你擁有或有權測試的網站。
 
 ## 指令與旗標
 
@@ -117,7 +158,7 @@ ultraprobe scan --url https://example.com
 
 其他儲存庫可以釘選這個 repo 的 commit SHA，用複合 Action 跑 `ultraprobe scan` 並寫出 SARIF。輸入是 `file`、`prompt`、`url`、`threshold`、`sarif-file`、`upload-sarif`。至少給 `file`、`prompt` 或 `url` 其中一個。上傳 SARIF 需要 `security-events: write`。沒有 code scanning 時把 `upload-sarif` 設成 `false`。只有傳入 `url` 才會連網。
 
-2.4.0 上架 npm 之前，`npx ultraprobe` 裝到的是 2.3.0。
+`npx ultraprobe@latest` 目前會裝到 2.4.0。
 
 ## Docker
 

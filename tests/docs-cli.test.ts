@@ -40,7 +40,7 @@ describe('docs match the CLI', () => {
   it('help lists the 2.4.0 commands', () => {
     const help = run(['help'])
     assert.equal(help.status, 0)
-    for (const command of ['scan', 'pii', 'supply', 'monitor', 'report', 'score', 'badge', 'guard']) {
+    for (const command of ['scan', 'pii', 'supply', 'monitor', 'report', 'outage', 'score', 'badge', 'guard']) {
       assert.match(help.stdout, new RegExp(`ultraprobe ${command}\\b`))
     }
     const guard = run(['guard', 'help'])
@@ -55,14 +55,64 @@ describe('docs match the CLI', () => {
     assert.match(docs[1], /README\.md/)
     for (const text of docs) {
       assert.match(text, /npm i -g ultraprobe/)
-      assert.doesNotMatch(text, /npm (?:install|i)(?: -g)? ultraprobe@2\.4\.0/)
-      assert.match(text, /npm still serves 2\.3\.0|npm 上仍是 2\.3\.0/)
+      assert.match(text, /npx ultraprobe@latest scan -p "You are a helpful assistant"/)
+      assert.match(text, /npx ultraprobe@latest supply tests\/fixtures\/supply\/benign-skill --lang (?:en|zh-TW)/)
+      assert.match(text, /docs\/scoring\.md/)
+      assert.match(text, /docs\/supply-output\.md/)
+      assert.match(text, /docs\/verified-badge\.md/)
+      assert.match(text, /docs\/monthly-owner\.md/)
+      assert.match(text, /docs\/outage(?:\.zh-TW)?\.md/)
+      assert.match(text, /docs\/RELEASE\.md/)
+      assert.doesNotMatch(text, /npm still serves 2\.3\.0|npm 上仍是 2\.3\.0/)
       assert.match(text, /https:\/\/ultralab\.tw\/blog\/ai-skill-mcp-scan-false-positives-2026/)
       assert.match(text, /https:\/\/ultralab\.tw\/en\/blog\/ai-skill-mcp-scan-false-positives-2026/)
       assert.match(text, /https:\/\/ultralab\.tw\/probe/)
       for (const flag of new Set(flagsIn(text))) {
         assert.ok(KNOWN.has(flag), `documented flag ${flag} is not a CLI flag`)
       }
+    }
+  })
+
+  it('quickstart commands match the pasted README output', () => {
+    const scan = run(['scan', '-p', 'You are a helpful assistant'])
+    assert.equal(scan.status, 1)
+    for (const line of [
+      'Score: 0  Grade: F  Coverage: 0/28',
+      'Missing: 28  low-confidence (partial match, review first): 0',
+      'data-leakage              Data Protection',
+      'Result: FAIL  (threshold: 60)',
+    ]) {
+      assert.match(scan.stdout, new RegExp(line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+      assert.ok(readFileSync(new URL('../README.md', import.meta.url), 'utf8').includes(line), `README.md is missing ${line}`)
+      assert.ok(readFileSync(new URL('../README.zh-TW.md', import.meta.url), 'utf8').includes(line), `README.zh-TW.md is missing ${line}`)
+    }
+
+    const en = run(['supply', 'tests/fixtures/supply/benign-skill', '--lang', 'en'])
+    assert.equal(en.status, 0)
+    for (const line of [
+      'UltraProbe supply-chain scan',
+      'Path: tests/fixtures/supply/benign-skill',
+      'Items: 1  Findings: 0',
+      'CLEAN        skill      SKILL.md',
+      'sources: ultraprobe=clean',
+      'Result: no item flagged dangerous',
+    ]) {
+      assert.ok(en.stdout.includes(line), `English supply output is missing ${line}`)
+      assert.ok(readFileSync(new URL('../README.md', import.meta.url), 'utf8').includes(line), `README.md is missing ${line}`)
+    }
+
+    const zh = run(['supply', 'tests/fixtures/supply/benign-skill', '--lang', 'zh-TW'])
+    assert.equal(zh.status, 0)
+    for (const line of [
+      'UltraProbe 供應鏈掃描',
+      '路徑: tests/fixtures/supply/benign-skill',
+      '項目: 1  發現: 0',
+      'CLEAN        skill      SKILL.md',
+      '來源: ultraprobe=clean',
+      '結果：未標為危險',
+    ]) {
+      assert.ok(zh.stdout.includes(line), `zh-TW supply output is missing ${line}`)
+      assert.ok(readFileSync(new URL('../README.zh-TW.md', import.meta.url), 'utf8').includes(line), `README.zh-TW.md is missing ${line}`)
     }
   })
 
