@@ -819,10 +819,11 @@ export function applyRules(
   itemId: string,
   file: string,
   text: string,
-  options: { referenced?: boolean } = {},
+  options: { referenced?: boolean; agentLoaded?: boolean } = {},
 ): SupplyFinding[] {
   const findings: SupplyFinding[] = []
-  const prose = isDocFile(file)
+  const agentLoaded = options.agentLoaded === true
+  const prose = !agentLoaded && isDocFile(file)
   const keepHiddenLive = (ruleId: string) => ruleId === 'supply-prompt-injection' || ruleId === 'supply-hidden-unicode'
   for (const rule of SUPPLY_RULES) {
     const hits = rule.test(file, text)
@@ -832,14 +833,14 @@ export function applyRules(
     for (const ev of hits) {
       let severity = prose && !keepHiddenLive(rule.id) ? downgrade(rule.severity) : rule.severity
       if (messages?.has(ev.line)) severity = 'note'
-      if (rule.id === 'supply-agent-home' && isDocFile(file) && !agentHomeReadNearby(text, ev.line)) severity = 'low'
+      if (!agentLoaded && rule.id === 'supply-agent-home' && isDocFile(file) && !agentHomeReadNearby(text, ev.line)) severity = 'low'
       if (rule.id === 'supply-agent-home' && benignInstallMention(text, ev.line)) severity = 'low'
       if (isWorkflow(file) && rule.id === 'supply-privilege-escalation' && !CI_DANGEROUS_SUDO.test(ev.snippet) && (CI_DISK_CLEANUP.test(ev.snippet) || CI_BENIGN_SUDO.test(ev.snippet) || CI_MCP_PUBLISHER_SUDO.test(ev.snippet))) severity = 'low'
       if (isWorkflow(file) && (rule.id === 'supply-download-then-run' || rule.id === 'supply-download-exec') && CI_MCP_PUBLISHER.test(text) && !/\|\s*(?:sudo\s+)?(?:ba)?sh\b/.test(ev.snippet)) severity = 'low'
-      if (isDocFile(file) && (rule.id === 'supply-ssh-keys' || rule.id === 'supply-cloud-credentials' || rule.id === 'supply-browser-credentials' || rule.id === 'supply-crypto-wallets') && !credentialDocAction(text, ev.line)) severity = 'low'
+      if (!agentLoaded && isDocFile(file) && (rule.id === 'supply-ssh-keys' || rule.id === 'supply-cloud-credentials' || rule.id === 'supply-browser-credentials' || rule.id === 'supply-crypto-wallets') && !credentialDocAction(text, ev.line)) severity = 'low'
       if (rule.id === 'supply-persistence' && /(?:completion|yargs|compdef)/i.test(ev.snippet) && /\.bashrc/.test(ev.snippet)) severity = 'low'
-      if (isTestPath(file) && (rule.id === 'supply-prompt-injection' || rule.id === 'supply-hidden-unicode')) severity = 'note'
-      if (documentationContext(file, text, ev.line, rule.id, options.referenced === true)) severity = 'low'
+      if (!agentLoaded && isTestPath(file) && (rule.id === 'supply-prompt-injection' || rule.id === 'supply-hidden-unicode')) severity = 'note'
+      if (!agentLoaded && documentationContext(file, text, ev.line, rule.id, options.referenced === true)) severity = 'low'
       findings.push({
         ruleId: rule.id,
         severity,

@@ -36,6 +36,7 @@ const KNOWN = new Set([
   '--deps', '--base', '--max-packages',
   '--no-llm', '--analyzers', '--tools', '--rm', '--yes', '--user',
   '--mcp-config', '--max-servers',
+  '--rules',
 ])
 
 describe('docs match the CLI', () => {
