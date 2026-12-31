@@ -18,7 +18,13 @@ import { kevFindings, loadKevCatalog, matchKev } from './kev.js'
 import { loadAtrIndex, matchAtr } from './atr.js'
 import type { FetchLike } from './fetch.js'
 import { collectExcludes, isExcluded } from './exclude.js'
+import { redactExcerpt } from './redact.js'
 import { fingerprintOf, type DependencyRef, type MonitorSnapshot, type NormalizedFinding } from './types.js'
+
+function redactFinding(finding: NormalizedFinding): NormalizedFinding {
+  if (!finding.detail) return finding
+  return { ...finding, detail: redactExcerpt(finding.detail) }
+}
 
 function extractMcpText(text: string): string {
   try {
@@ -178,6 +184,6 @@ export async function runMonitor(options: RunMonitorOptions): Promise<MonitorSna
     snapshot.atr = { fetched: false, matches: [], note: 'ATR index not fetched (pass --online --atr to enable).' }
   }
 
-  snapshot.findings = findings
+  snapshot.findings = findings.map(redactFinding)
   return snapshot
 }
