@@ -49,7 +49,35 @@ export function readPackageVersion(root) {
   if (lockRoot !== pkg.version) {
     throw new Error(`package-lock.json packages[""].version ${lockRoot} does not match package.json ${pkg.version}`)
   }
-  return { name: pkg.name, version: pkg.version }
+  assertServerJsonMatchesPackage(root, pkg)
+  return { name: pkg.name, version: pkg.version, mcpName: pkg.mcpName }
+}
+
+export function readServerJson(root) {
+  return JSON.parse(readFileSync(resolve(root, 'server.json'), 'utf8'))
+}
+
+export function assertServerJsonMatchesPackage(root, pkg) {
+  const server = readServerJson(root)
+  if (typeof pkg.mcpName !== 'string' || !pkg.mcpName) {
+    throw new Error('package.json is missing mcpName required by the MCP Registry')
+  }
+  if (typeof server.name !== 'string' || !server.name) throw new Error('server.json is missing name')
+  if (typeof server.version !== 'string' || !server.version) throw new Error('server.json is missing version')
+  if (server.version !== pkg.version) {
+    throw new Error(`server.json version ${server.version} does not match package.json ${pkg.version}`)
+  }
+  if (server.name !== pkg.mcpName) {
+    throw new Error(`server.json name ${server.name} does not match package.json mcpName ${pkg.mcpName}`)
+  }
+  const packages = Array.isArray(server.packages) ? server.packages : []
+  if (packages.length === 0) throw new Error('server.json is missing a packages entry')
+  for (const [index, entry] of packages.entries()) {
+    if (entry?.version !== pkg.version) {
+      throw new Error(`server.json packages[${index}].version ${entry?.version} does not match package.json ${pkg.version}`)
+    }
+  }
+  return server
 }
 
 export function assertTagMatchesVersion(tag, version) {

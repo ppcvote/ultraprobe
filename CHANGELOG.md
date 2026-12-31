@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- MCP Registry metadata for `ultraprobe mcp`: `server.json` (`io.github.ppcvote/ultraprobe`), `mcpName` in `package.json`, schema checks in CI, and a manual `.github/workflows/mcp-registry.yml` publish that stays off until the owner runs it. Listing is pending. See `docs/mcp-server.md` and `docs/RELEASE.md`.
+
 ## [2.5.0] - 2026-12-31
 
 Everything merged since 2.4.0. Prompt defense stays at 28 vectors. Supply scan stays at 20 built-in rules. `ultraprobe monitor init` pins the generated workflow to this version.
