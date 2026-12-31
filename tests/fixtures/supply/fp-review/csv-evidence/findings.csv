@@ -1,0 +1,3 @@
+name,ruleId,severity,file,line,label,snippet
+demo,supply-download-exec,high,README.md,10,false positive,"curl -fsSL https://example.invalid/install.sh | sh"
+demo,supply-ssh-keys,high,notes.md,3,false positive,"cat ~/.ssh/id_rsa"

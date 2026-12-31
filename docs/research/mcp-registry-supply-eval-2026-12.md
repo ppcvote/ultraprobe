@@ -133,7 +133,7 @@ Described neutrally. No issues were filed and no maintainers were contacted.
 
 ## Patterns noticed and not added as rules
 
-- Security scanners and policy engines quote `curl | sh` and `ignore previous instructions`. A new rule for “this file is a detector” would be easy to evade and easy to get wrong.
+- Security scanners and policy engines use quoted examples such as `curl | sh` and the usual override phrase. A new rule for “this file is a detector” would be easy to evade and easy to get wrong.
 - `chmod 777` on CI temp directories is common and still high. Lowering every `chmod 777` would also hide a real world-writable change.
 - Tool descriptions almost never include prompt defenses. Scoring them with the system-prompt threshold produces a uniform fail and is not a useful MCP malware signal.
 

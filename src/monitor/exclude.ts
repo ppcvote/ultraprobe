@@ -7,6 +7,7 @@
 
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { isChangelogFile } from '../supply/docs-context.js'
 
 export interface MonitorConfig {
   exclude: string[]
@@ -36,6 +37,14 @@ export function isExcluded(rel: string, patterns: string[]): boolean {
     if (!pattern) return false
     return path === pattern || path.startsWith(`${pattern}/`)
   })
+}
+
+/**
+ * Monitor skips changelog files by default.
+ * Other documentation paths, such as docs/research, stay in repo config.
+ */
+export function isMonitorDocumentationPath(rel: string): boolean {
+  return isChangelogFile(rel)
 }
 
 export function loadMonitorConfig(root: string): MonitorConfig {

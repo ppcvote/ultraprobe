@@ -3,6 +3,7 @@
     "tests",
     "README.md",
     "contrib/atr",
+    "docs/research",
     ".ultraprobe/baseline.json",
     ".ultraprobe/current.json",
     ".ultraprobe/history",
