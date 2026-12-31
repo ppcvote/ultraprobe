@@ -57,6 +57,7 @@ That command exits `0`. A clean report is still not proof that the skill is safe
 - Supply JSON and SARIF fields: [docs/supply-output.md](./docs/supply-output.md)
 - Badge files and the Verified spec: [docs/verified-badge.md](./docs/verified-badge.md)
 - Monthly report for a business owner: [docs/monthly-owner.md](./docs/monthly-owner.md)
+- Outage check for a public site: [docs/outage.md](./docs/outage.md)
 - How this repository is released: [docs/RELEASE.md](./docs/RELEASE.md)
 
 More commands are in [CLI Usage](#cli-usage). `ultraprobe help` lists the flags. `ultraprobe supply --help` is not a valid flag and exits `2`.
@@ -147,6 +148,7 @@ ultraprobe pii    [options]    Detect PII in text
 ultraprobe supply <path>       Scan skills, MCP servers, and packages
 ultraprobe monitor [init|run|diff|issue]
 ultraprobe report monthly|compliance
+ultraprobe outage <domain-or-url>  Public site, DNS and routing checks
 ultraprobe score  <results.json...>  Risk score 0-100 from scan/supply JSON
 ultraprobe badge  <results.json...>  SVG badge and attestation JSON
 ultraprobe guard  <command>    Runtime defense for coding agents

@@ -40,7 +40,7 @@ describe('docs match the CLI', () => {
   it('help lists the 2.4.0 commands', () => {
     const help = run(['help'])
     assert.equal(help.status, 0)
-    for (const command of ['scan', 'pii', 'supply', 'monitor', 'report', 'score', 'badge', 'guard']) {
+    for (const command of ['scan', 'pii', 'supply', 'monitor', 'report', 'outage', 'score', 'badge', 'guard']) {
       assert.match(help.stdout, new RegExp(`ultraprobe ${command}\\b`))
     }
     const guard = run(['guard', 'help'])
@@ -61,6 +61,7 @@ describe('docs match the CLI', () => {
       assert.match(text, /docs\/supply-output\.md/)
       assert.match(text, /docs\/verified-badge\.md/)
       assert.match(text, /docs\/monthly-owner\.md/)
+      assert.match(text, /docs\/outage(?:\.zh-TW)?\.md/)
       assert.match(text, /docs\/RELEASE\.md/)
       assert.doesNotMatch(text, /npm still serves 2\.3\.0|npm 上仍是 2\.3\.0/)
       assert.match(text, /https:\/\/ultralab\.tw\/blog\/ai-skill-mcp-scan-false-positives-2026/)

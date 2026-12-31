@@ -57,6 +57,7 @@ CLEAN        skill      SKILL.md
 - 供應鏈 JSON 與 SARIF 欄位：[docs/supply-output.md](./docs/supply-output.md)
 - 徽章檔與 Verified 規格：[docs/verified-badge.md](./docs/verified-badge.md)
 - 寫給老闆看的月報：[docs/monthly-owner.md](./docs/monthly-owner.md)
+- 公開網站的斷線診斷：[docs/outage.zh-TW.md](./docs/outage.zh-TW.md)
 - 這個儲存庫如何發佈：[docs/RELEASE.md](./docs/RELEASE.md)
 
 `ultraprobe help` 與 `ultraprobe guard help` 列出實際旗標。各指令沒有各自的 `--help`；`ultraprobe supply --help` 會以結束碼 2 失敗。
