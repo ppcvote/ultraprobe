@@ -27,6 +27,7 @@ import { symlinkOrSkip } from './fixtures/symlink.js'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/supply')
 const RULES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/rules-scan')
 const WORKFLOWS = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/workflows-scan')
+const PRECOMMIT = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/precommit-scan')
 const MCP_CONFIG = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/mcp-config')
 const SECRET = 'FIXTURE_SECRET_VALUE_DO_NOT_PRINT_9f3a'
 const RUN_CLI = fileURLToPath(new URL('./fixtures/run-cli.ts', import.meta.url))
@@ -191,7 +192,7 @@ describe('ultraprobe mcp protocol', () => {
 
         const listed = await mcp.request('tools/list')
         const names = listed.result.tools.map((t: { name: string }) => t.name)
-        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_rules', 'scan_workflows', 'audit_mcp_config', 'scan_package', 'scan_deps'])
+        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_rules', 'scan_workflows', 'scan_precommit', 'audit_mcp_config', 'scan_package', 'scan_deps'])
         for (const tool of listed.result.tools) {
           assert.equal(tool.inputSchema.type, 'object')
           assert.equal(tool.annotations.readOnlyHint, true)
@@ -342,7 +343,7 @@ describe('ultraprobe mcp limits and risky fixtures', () => {
         await mcp.handshake()
         const listed = await mcp.request('tools/list')
         const names = listed.result.tools.map((t: { name: string }) => t.name)
-        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_rules', 'scan_workflows', 'audit_mcp_config'])
+        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_rules', 'scan_workflows', 'scan_precommit', 'audit_mcp_config'])
         const pkg = await mcp.request('tools/call', {
           name: 'scan_package',
           arguments: { spec: 'npm:left-pad' },
@@ -401,6 +402,40 @@ describe('ultraprobe mcp scan_workflows', () => {
 
       const dashed = await mcp.request('tools/call', {
         name: 'scan_workflows',
+        arguments: { path: 'unpinned', base: '-n' },
+      })
+      assert.equal(dashed.result.isError, true)
+      assert.match(dashed.result.content[0].text, /does not start with '-'/)
+    }, ['--offline'])
+  })
+})
+
+describe('ultraprobe mcp scan_precommit', () => {
+  it('scan_precommit stays offline, inside the root, and available with --offline', async () => {
+    await withServer(PRECOMMIT, async mcp => {
+      await mcp.handshake()
+      const listed = await mcp.request('tools/list')
+      const names = listed.result.tools.map((t: { name: string }) => t.name)
+      assert.ok(names.includes('scan_precommit'))
+
+      const unpinned = await mcp.request('tools/call', {
+        name: 'scan_precommit',
+        arguments: { path: 'unpinned' },
+      })
+      assert.equal(unpinned.result.isError, false, unpinned.result.content?.[0]?.text)
+      assert.equal(unpinned.result.structuredContent.summary.highest, 'medium')
+      assert.ok(unpinned.result.structuredContent.precommit.files >= 1)
+      assert.match(unpinned.result.content[0].text, /Pre-commit scan/)
+
+      const outside = await mcp.request('tools/call', {
+        name: 'scan_precommit',
+        arguments: { path: '..' },
+      })
+      assert.equal(outside.result.isError, true)
+      assert.match(outside.result.content[0].text, /outside the allowed root/)
+
+      const dashed = await mcp.request('tools/call', {
+        name: 'scan_precommit',
         arguments: { path: 'unpinned', base: '-n' },
       })
       assert.equal(dashed.result.isError, true)

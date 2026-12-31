@@ -38,6 +38,7 @@ const KNOWN = new Set([
   '--mcp-config', '--max-servers',
   '--rules',
   '--workflows',
+  '--precommit',
   '--hooks',
   '--update-baseline',
 ])

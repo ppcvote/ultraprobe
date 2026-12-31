@@ -1,0 +1,5 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3d3c42e5aac5ba805825da76410c181273ba90b1  # frozen: v4.5.0
+    hooks:
+      - id: trailing-whitespace

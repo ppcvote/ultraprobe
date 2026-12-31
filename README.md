@@ -57,6 +57,7 @@ That command exits `0`. A clean report is still not proof that the skill is safe
 - Supply JSON and SARIF fields: [docs/supply-output.md](./docs/supply-output.md)
 - Scan packages a change adds or bumps, including offline look-alike names: [docs/supply-deps.md](./docs/supply-deps.md)
 - Scan GitHub Actions workflow `uses:` pins: [docs/workflows-scan.md](./docs/workflows-scan.md)
+- Scan pre-commit `rev:` pins and local hooks: [docs/precommit-scan.md](./docs/precommit-scan.md)
 - GitHub Action job summary and PR comments: [docs/github-action.md](./docs/github-action.md)
 - Audit MCP servers in client configs: [docs/mcp-config-audit.md](./docs/mcp-config-audit.md)
 - Agent hooks that scan before trust: [docs/agent-hooks.md](./docs/agent-hooks.md)
@@ -119,6 +120,7 @@ Since 2.4.0 this release adds `ultraprobe mcp` so coding agents can scan a promp
 - Audit MCP servers already listed in client configs, without starting them: [docs/mcp-config-audit.md](./docs/mcp-config-audit.md).
 - Scan agent instruction files with `ultraprobe supply --rules`, MCP `scan_rules`, or hooks on write: [docs/rules-scan.md](./docs/rules-scan.md).
 - Scan GitHub Actions `uses:` pins with `ultraprobe supply --workflows` and MCP `scan_workflows`: [docs/workflows-scan.md](./docs/workflows-scan.md).
+- Scan pre-commit configs with `ultraprobe supply --precommit` and MCP `scan_precommit`: [docs/precommit-scan.md](./docs/precommit-scan.md).
 - GitHub Action input `scan-workflows` defaults to false. On `pull_request` it reports only changed `uses:` lines. `ultraprobe init` enables it when workflow files exist: [docs/workflows-scan.md](./docs/workflows-scan.md).
 - Workflow pin scan eval fixes: ignore `$/` local actions, recognize quoted or indented `pull_request_target`, and resolve YAML anchors on `uses:`: [docs/workflows-scan.md](./docs/workflows-scan.md).
 - `ultraprobe init [path]` detects the repo and proposes `.github/workflows/ultraprobe.yml`. Dry-run by default; `--write` saves files; no overwrite without `--force` (backup first): [docs/init.md](./docs/init.md).
@@ -268,6 +270,8 @@ ultraprobe badge scan.json supply.json --out-dir .
 `ultraprobe supply --rules [path]` scans agent instruction files such as `AGENTS.md` and `CLAUDE.md` before a coding agent obeys them. See [docs/rules-scan.md](./docs/rules-scan.md).
 
 `ultraprobe supply --workflows [path]` scans GitHub Actions workflow and composite action `uses:` pins. See [docs/workflows-scan.md](./docs/workflows-scan.md).
+
+`ultraprobe supply --precommit [path]` scans `.pre-commit-config.yaml` and `.pre-commit-hooks.yaml`. See [docs/precommit-scan.md](./docs/precommit-scan.md).
 
 ```bash
 ultraprobe supply ./my-skill
