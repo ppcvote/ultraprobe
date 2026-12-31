@@ -106,7 +106,7 @@ CLEAN        skill      SKILL.md
 - 工作流程釘選掃描實測修正：略過 `$/` 本機 action、辨識加引號或縮排的 `pull_request_target`，並解析 `uses:` 上的 YAML 錨點：[docs/workflows-scan.md](./docs/workflows-scan.md)。
 - `ultraprobe init [path]` 會偵測儲存庫並提出 `.github/workflows/ultraprobe.yml`。預設只試跑；加上 `--write` 才寫入；沒有 `--force` 不會覆寫（會先備份）：[docs/init.md](./docs/init.md)。
 - 用 `--baseline` 與 `--update-baseline` 把既有發現寫進基準檔，套用在 `supply`（含 `--deps`、`--rules`、`--mcp-config`）與 `scan`。沒指定時若有 `.ultraprobe-baseline.json` 就讀它。指紋不含行號；critical 項目必須有 `reason`。Action 的 `baseline` 在 `pull_request` 只讀 base commit 上的版本，不讀 PR 分支上的版本：[docs/baseline.md](./docs/baseline.md)。
-- 代理 hook 會掃描即將寫入的 GitHub Actions 工作流程與 composite `action.yml`。新出現的 high / critical `uses:` 發現會擋住寫入；medium / low 只警告；出錯或 YAML 無效時失敗開放：[docs/agent-hooks.md](./docs/agent-hooks.md)。
+- 代理 hook 會掃描即將寫入的 GitHub Actions 工作流程與 composite `action.yml`。新出現的 high / critical `uses:` 發現會擋住寫入；medium / low 只警告；掃描出錯或 YAML 無效時一律放行並警告：[docs/agent-hooks.md](./docs/agent-hooks.md)。
 - 離線比對近似熱門套件名稱（規則 `supply-package-typosquat`），套用在 `supply --deps`、`npm:` / `pypi:` 掃描、MCP `scan_package` / `scan_deps`，以及 hook 的安裝指令檢查。預設 medium；同一次掃描已有其他風險訊號時升為 high。可用 `--baseline` 列入基準：[docs/supply-deps.md](./docs/supply-deps.md)。
 
 ## 安裝
