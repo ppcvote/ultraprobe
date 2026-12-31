@@ -1,6 +1,6 @@
 # UltraProbe MCP server
 
-`ultraprobe mcp` is a stdio [Model Context Protocol](https://modelcontextprotocol.io/) server. A coding agent (Claude Code, Codex, Cursor) can call it to check a system prompt, a skill folder, an MCP server folder, agent instruction files, MCP client configs, or a package folder **before** trusting that content.
+`ultraprobe mcp` is a stdio [Model Context Protocol](https://modelcontextprotocol.io/) server. A coding agent (Claude Code, Codex, Cursor) can call it to check a system prompt, a skill folder, an MCP server folder, agent instruction files, MCP client configs, a package folder, or the packages a git change adds or bumps **before** trusting that content.
 
 This is a scanner. It is not [`ultraprobe guard mcp`](../README.md#runtime-guard), which sits in front of another MCP server and inspects live tool traffic.
 
@@ -23,6 +23,7 @@ UltraProbe is prepared for the official MCP Registry as `io.github.ppcvote/ultra
 - `scan_rules` is offline. It uses the same discovery and rule engine as `ultraprobe supply --rules`. The path must stay inside the allowed root. Includes are never fetched.
 - `audit_mcp_config` reads a config path inside the allowed root, or one of the documented client config locations in [mcp-config-audit.md](./mcp-config-audit.md). It is offline by default. Package downloads run only when the server was **not** started with `--offline` **and** the caller sets `download_packages` to `true`. The report never includes secret values.
 - `scan_package` talks only to `registry.npmjs.org`, `pypi.org`, and `files.pythonhosted.org`. Start the server with `--offline` to disable it.
+- `scan_deps` runs the same dependency-diff scan as `ultraprobe supply --deps`. The path must stay inside the allowed root, and the git repository root must stay inside that root too. An optional `base` git ref is compared at the merge base of `HEAD` and that ref. A `base` value that starts with `-` is refused. The scan uses `--end-of-options` for git refs and falls back to the fetched base commit when a shallow checkout cannot run `git merge-base`. It talks only to the official npm and PyPI registries. Start the server with `--offline` to disable it. The report never includes secret values.
 - Every other tool stays offline. `--offline` also keeps `audit_mcp_config` from downloading packages.
 
 A clean report is not proof that a prompt, skill, or MCP server is safe.
@@ -37,6 +38,7 @@ A clean report is not proof that a prompt, skill, or MCP server is safe.
 | `audit_mcp_config` | `{ "path": "..." }` optional, plus optional `download_packages` and `max_servers` | The same JSON as `ultraprobe supply --mcp-config [path] -o json`. Offline unless `download_packages` is true and the server is not `--offline`. Secret values are omitted. |
 | `score` | `{ "results": ... }` and/or `{ "path": "..." }` / `{ "paths": ["..."] }` | The same JSON as `ultraprobe score -o json` |
 | `scan_package` | `{ "spec": "npm:left-pad" }` or `{ "spec": "pypi:requests==2.31.0" }` | The same JSON as `ultraprobe supply <spec> -o json`. Networked. Omitted when the server is started with `--offline`. |
+| `scan_deps` | `{ "path": "..." }` (path optional, default: the allowed root), plus optional `base` | The same JSON as `ultraprobe supply --deps [path] [--base <git-ref>] -o json`. Networked. Omitted when the server is started with `--offline`. Secret values are omitted. |
 
 Each successful `tools/call` returns a short text summary, the JSON as a second text block, and `structuredContent`. Failures use JSON-RPC errors (unknown method, unknown tool, invalid params) or a tool result with `isError: true` (path refused, oversized input, unreadable file).
 
@@ -106,15 +108,16 @@ args = ["-y", "ultraprobe@latest", "mcp"]
 
 ## 繁體中文
 
-`ultraprobe mcp` 讓 Claude Code、Codex、Cursor 這類寫程式代理，在信任一段系統提示詞、技能資料夾、MCP 資料夾、代理指令檔、用戶端 MCP 設定或套件之前，先呼叫 UltraProbe 做檢查。
+`ultraprobe mcp` 讓 Claude Code、Codex、Cursor 這類寫程式代理，在信任一段系統提示詞、技能資料夾、MCP 資料夾、代理指令檔、用戶端 MCP 設定、套件，或這次變更新增／改版的依賴之前，先呼叫 UltraProbe 做檢查。
 
 這是掃描伺服器，不是 `ultraprobe guard mcp`（後者是擋在另一個 MCP 伺服器前面的執行期代理）。
 
-- 工具：`scan_prompt`（28 項提示詞防禦）、`scan_supply`（本機路徑的供應鏈掃描 JSON）、`scan_rules`（與 `ultraprobe supply --rules` 相同的指令檔掃描）、`audit_mcp_config`（稽核用戶端 MCP 設定，預設離線）、`score`（0–100 風險分數）、`scan_package`（向官方 npm / PyPI registry 下載已發佈套件再掃描）。
+- 工具：`scan_prompt`（28 項提示詞防禦）、`scan_supply`（本機路徑的供應鏈掃描 JSON）、`scan_rules`（與 `ultraprobe supply --rules` 相同的指令檔掃描）、`audit_mcp_config`（稽核用戶端 MCP 設定，預設離線）、`score`（0–100 風險分數）、`scan_package`（向官方 npm / PyPI registry 下載已發佈套件再掃描）、`scan_deps`（與 `ultraprobe supply --deps` 相同的依賴差異掃描）。
 - 唯讀、不執行被掃內容、不跑外部掃描器、不使用 `--explain`。
 - `scan_rules` 的路徑必須落在允許的根目錄內。`audit_mcp_config` 的路徑必須在根目錄內，或是文件列出的用戶端設定檔位置。報告不寫出密鑰值。
 - `audit_mcp_config` 只有在伺服器沒有加 `--offline`、且呼叫端把 `download_packages` 設為 `true` 時，才會下載套件。
-- `scan_package` 會連網。加上 `--offline` 會關閉它，也會讓 `audit_mcp_config` 不下載套件。
+- `scan_package` 與 `scan_deps` 會連網。加上 `--offline` 會關閉它們，也會讓 `audit_mcp_config` 不下載套件。
+- `scan_deps` 的路徑必須落在允許的根目錄內，git 儲存庫根目錄也必須在該根目錄內。可選的 `base` 不可用 `-` 開頭。報告不寫出密鑰值。
 - 路徑必須落在允許的根目錄內（預設為目前工作目錄，可用 `--root` 覆寫）。`../`、根目錄外的絕對路徑、指到根目錄外的符號連結都會被拒絕。
 - `npx -y ultraprobe@latest mcp` 需要 **2.6.0**。擁有者推上 `v2.6.0` tag 之前，npm 仍是 2.4.0，請先建置本儲存庫。
 - 官方 MCP Registry 名稱預定為 `io.github.ppcvote/ultraprobe`，**尚未上架**。要等含 `mcpName` 的 npm 版本上線，且擁有者手動跑 registry workflow 之後，才能從 Registry 安裝。

@@ -1,15 +1,15 @@
 /**
  * ultraprobe mcp — read-only scan tools.
  * Prompt defense, offline supply scan, rules scan, MCP config audit,
- * published-package scan, and risk score.
+ * published-package scan, dependency-diff scan, and risk score.
  * No --explain, no external adapters, no execution of scanned content.
- * scan_package uses the network. audit_mcp_config downloads packages only
+ * scan_package and scan_deps use the network. audit_mcp_config downloads packages only
  * when the server is not --offline and the caller sets download_packages.
  *
  * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
 import { scanDefense } from '../core/defense.js'
 import { computeScore } from '../score/formula.js'
@@ -19,6 +19,8 @@ import { scanSupply } from '../supply/scan.js'
 import { scanPublishedPackage } from '../supply/package-scan.js'
 import { scanAgentRules } from '../supply/rules-scan.js'
 import { redactSecrets } from '../supply/rules.js'
+import { assertSafeGitRef, runGit } from '../supply/deps-git.js'
+import { scanDependencyDiff, type DepsSupplyReport } from '../supply/deps-scan.js'
 import {
   auditMcpConfig,
   type McpConfigAuditReport,
@@ -97,6 +99,11 @@ function auditSummary(report: McpConfigAuditReport): string {
   return `MCP config audit: ${report.summary.servers} server(s), scanned ${report.summary.scanned}, skipped ${report.summary.skipped}, ${report.summary.findings} finding(s), highest ${highest}.`
 }
 
+function depsSummary(report: DepsSupplyReport): string {
+  const highest = report.summary.highest ?? 'none'
+  return `Dependency scan: scanned ${report.deps.scanned.length}, skipped ${report.deps.skipped.length}, failed ${report.deps.failed.length}, ${report.summary.findings} finding(s), highest ${highest}.`
+}
+
 function redactFinding(finding: SupplyFinding): SupplyFinding {
   return {
     ...finding,
@@ -104,6 +111,28 @@ function redactFinding(finding: SupplyFinding): SupplyFinding {
       ...finding.evidence,
       file: redactSecrets(finding.evidence.file),
       snippet: redactSecrets(finding.evidence.snippet),
+    },
+  }
+}
+
+/** Reuse supply snippet redaction so MCP dependency-scan output never copies a secret value. */
+export function redactDepsReport(report: DepsSupplyReport): DepsSupplyReport {
+  return {
+    ...report,
+    findings: report.findings.map(redactFinding),
+    deps: {
+      ...report.deps,
+      skipped: report.deps.skipped.map(item => ({
+        ...item,
+        spec: redactSecrets(item.spec),
+        reason: redactSecrets(item.reason),
+        file: redactSecrets(item.file),
+      })),
+      failed: report.deps.failed.map(item => ({
+        ...item,
+        spec: redactSecrets(item.spec),
+        error: redactSecrets(item.error),
+      })),
     },
   }
 }
@@ -152,6 +181,77 @@ export function scanPromptTool(args: unknown): McpToolSuccess {
   }
   const result = scanDefense(rec.text)
   return { summary: promptSummary(result), structured: result as unknown as Record<string, unknown> }
+}
+
+function assertGitRootInsideAllowed(cwd: string, ctx: McpToolContext): void {
+  const top = runGit(cwd, ['rev-parse', '--show-toplevel'])
+  if (top.code !== 0 || top.stdout.trim() === '') {
+    throw new McpToolError('scan_deps needs a git repository inside the allowed root.')
+  }
+  let gitRoot: string
+  try {
+    gitRoot = realpathSync(top.stdout.trim())
+  } catch {
+    throw new McpToolError('Cannot resolve the git repository root.')
+  }
+  if (!pathIsInsideRoot(ctx.rootReal, gitRoot)) {
+    throw new McpToolError('Git repository is outside the allowed root.')
+  }
+}
+
+export async function scanDepsTool(args: unknown, ctx: McpToolContext): Promise<McpToolSuccess> {
+  if (ctx.offline) {
+    throw new McpToolError('scan_deps is disabled because the server was started with --offline.')
+  }
+  const rec = asRecord(args) ?? {}
+  const path = rec.path === undefined ? '.' : rec.path
+  if (typeof path !== 'string') {
+    throw new McpToolError('scan_deps "path" must be a string when it is set.')
+  }
+  if (rec.base !== undefined && typeof rec.base !== 'string') {
+    throw new McpToolError('scan_deps "base" must be a string when it is set.')
+  }
+  if (typeof rec.base === 'string') {
+    try {
+      assertSafeGitRef(rec.base)
+    } catch (err) {
+      throw new McpToolError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  let real: string
+  try {
+    real = resolveInsideRoot(path, ctx.rootReal, ctx.cwd)
+  } catch (err) {
+    throw new McpToolError(err instanceof Error ? err.message : String(err))
+  }
+  let st
+  try {
+    st = statSync(real)
+  } catch {
+    throw new McpToolError(`Cannot stat path: ${path}`)
+  }
+  if (!st.isDirectory()) {
+    throw new McpToolError('scan_deps "path" must be a directory inside the allowed root.')
+  }
+  try {
+    assertGitRootInsideAllowed(real, ctx)
+  } catch (err) {
+    throw new McpToolError(err instanceof Error ? err.message : String(err))
+  }
+
+  try {
+    const report = await scanDependencyDiff({
+      cwd: real,
+      base: typeof rec.base === 'string' ? rec.base : undefined,
+      http: ctx.registryHttp,
+      external: false,
+    })
+    const redacted = redactDepsReport(report)
+    return { summary: depsSummary(redacted), structured: redacted as unknown as Record<string, unknown> }
+  } catch (err) {
+    throw new McpToolError(err instanceof Error ? err.message : String(err))
+  }
 }
 
 export async function scanPackageTool(args: unknown, ctx: McpToolContext): Promise<McpToolSuccess> {

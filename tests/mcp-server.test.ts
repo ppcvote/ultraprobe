@@ -7,13 +7,16 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
+import { gzipSync } from 'node:zlib'
 import { MAX_SCAN_FILES, resolveAllowedRoot } from '../src/mcp/paths.js'
-import { auditMcpConfigTool, MAX_PROMPT_BYTES } from '../src/mcp/tools.js'
+import { auditMcpConfigTool, MAX_PROMPT_BYTES, scanDepsTool } from '../src/mcp/tools.js'
 import { scanDefense, hasSuspiciousUnicode } from '../src/core/defense.js'
 import { containsMaliciousPatterns } from '../src/core/sanitize.js'
 import { applyRules } from '../src/supply/rules.js'
@@ -187,7 +190,7 @@ describe('ultraprobe mcp protocol', () => {
 
         const listed = await mcp.request('tools/list')
         const names = listed.result.tools.map((t: { name: string }) => t.name)
-        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_rules', 'audit_mcp_config', 'scan_package'])
+        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_rules', 'audit_mcp_config', 'scan_package', 'scan_deps'])
         for (const tool of listed.result.tools) {
           assert.equal(tool.inputSchema.type, 'object')
           assert.equal(tool.annotations.readOnlyHint, true)
@@ -331,7 +334,7 @@ describe('ultraprobe mcp limits and risky fixtures', () => {
     }
   })
 
-  it('--offline hides scan_package and refuses a call to it', async () => {
+  it('--offline hides scan_package and scan_deps and refuses a call to them', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-offline-'))
     try {
       await withServer(dir, async mcp => {
@@ -339,11 +342,16 @@ describe('ultraprobe mcp limits and risky fixtures', () => {
         const listed = await mcp.request('tools/list')
         const names = listed.result.tools.map((t: { name: string }) => t.name)
         assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_rules', 'audit_mcp_config'])
-        const reply = await mcp.request('tools/call', {
+        const pkg = await mcp.request('tools/call', {
           name: 'scan_package',
           arguments: { spec: 'npm:left-pad' },
         })
-        assert.equal(reply.error?.code, -32602)
+        assert.equal(pkg.error?.code, -32602)
+        const deps = await mcp.request('tools/call', {
+          name: 'scan_deps',
+          arguments: { path: '.' },
+        })
+        assert.equal(deps.error?.code, -32602)
       }, ['--offline'])
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -482,6 +490,227 @@ describe('ultraprobe mcp scan_rules and audit_mcp_config', () => {
       )
       const refusedServers = refused.structured.servers as Array<{ name: string; status: string }>
       assert.equal(refusedServers.find(s => s.name === 'pinned')?.status, 'skipped')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+function tarHeader(name: string, size: number, type = '0'): Buffer {
+  const buf = Buffer.alloc(512)
+  buf.write(name.slice(0, 100), 0)
+  buf.write('0000644\0', 100)
+  buf.write('0000000\0', 108)
+  buf.write('0000000\0', 116)
+  buf.write(size.toString(8).padStart(11, '0') + '\0', 124)
+  buf.write('00000000000\0', 136)
+  buf.write('        ', 148)
+  buf[156] = type.charCodeAt(0)
+  buf.write('ustar\0', 257)
+  buf.write('00', 263)
+  let sum = 0
+  for (const b of buf) sum += b
+  buf.write(sum.toString(8).padStart(6, '0') + '\0 ', 148)
+  return buf
+}
+
+function tarFile(name: string, body: string | Buffer, type = '0'): Buffer {
+  const data = Buffer.isBuffer(body) ? body : Buffer.from(body)
+  const pad = (512 - (data.length % 512)) % 512
+  return Buffer.concat([tarHeader(name, data.length, type), data, Buffer.alloc(pad)])
+}
+
+function packTarGz(files: Array<{ name: string; body?: string; type?: string }>): Buffer {
+  const parts = files.map(file => tarFile(file.name, file.body ?? '', file.type ?? (file.name.endsWith('/') ? '5' : '0')))
+  parts.push(Buffer.alloc(1024))
+  return gzipSync(Buffer.concat(parts))
+}
+
+function sha512Integrity(buf: Buffer): string {
+  return `sha512-${createHash('sha512').update(buf).digest('base64')}`
+}
+
+function mockHttp(routes: Record<string, { status?: number; body: Buffer | string }>, seen: string[] = []): RegistryHttp {
+  return {
+    async get(url) {
+      seen.push(url.href)
+      const hit = routes[url.href] ?? routes[url.pathname]
+      if (!hit) throw new Error(`unexpected URL ${url.href}`)
+      const body = typeof hit.body === 'string' ? Buffer.from(hit.body) : hit.body
+      return { status: hit.status ?? 200, body }
+    },
+  }
+}
+
+const BENIGN_TGZ = packTarGz([
+  { name: 'package/', type: '5' },
+  { name: 'package/package.json', body: JSON.stringify({ name: 'benign-scan-pkg', version: '1.0.0' }, null, 2) + '\n' },
+  { name: 'package/index.js', body: `const API_KEY=${SECRET}\nexport function add(a, b) { return a + b }\n` },
+])
+
+function npmRoute(name: string, version: string, archive: Buffer) {
+  return {
+    [`https://registry.npmjs.org/${name}/${version}`]: {
+      body: JSON.stringify({
+        name,
+        version,
+        dist: {
+          tarball: `https://registry.npmjs.org/${name}/-/${name}-${version}.tgz`,
+          integrity: sha512Integrity(archive),
+        },
+      }),
+    },
+    [`https://registry.npmjs.org/${name}/-/${name}-${version}.tgz`]: { body: archive },
+  }
+}
+
+function git(cwd: string, args: string[]): void {
+  const result = spawnSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    windowsHide: true,
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'UltraProbe',
+      GIT_AUTHOR_EMAIL: 'test@example.invalid',
+      GIT_COMMITTER_NAME: 'UltraProbe',
+      GIT_COMMITTER_EMAIL: 'test@example.invalid',
+    },
+  })
+  assert.equal(result.status, 0, result.stderr || result.stdout)
+}
+
+function makeRepo(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-deps-'))
+  git(dir, ['init'])
+  git(dir, ['config', 'user.email', 'test@example.invalid'])
+  git(dir, ['config', 'user.name', 'UltraProbe'])
+  git(dir, ['config', 'commit.gpgsign', 'false'])
+  return dir
+}
+
+function commitAll(dir: string, message: string): void {
+  git(dir, ['add', '-A'])
+  git(dir, ['commit', '-m', message])
+}
+
+describe('ultraprobe mcp scan_deps', () => {
+  it('refuses a path outside the allowed root', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-deps-root-'))
+    const outside = makeRepo()
+    try {
+      writeFileSync(join(outside, 'package.json'), JSON.stringify({ name: 'app', version: '1.0.0' }))
+      commitAll(outside, 'base')
+      await withServer(root, async mcp => {
+        await mcp.handshake()
+        const dotdot = await mcp.request('tools/call', {
+          name: 'scan_deps',
+          arguments: { path: '..' },
+        })
+        const abs = await mcp.request('tools/call', {
+          name: 'scan_deps',
+          arguments: { path: outside },
+        })
+        for (const reply of [dotdot, abs]) {
+          assert.equal(reply.error, undefined, JSON.stringify(reply.error))
+          assert.equal(reply.result.isError, true)
+          assert.match(reply.result.content[0].text, /outside the allowed root/)
+        }
+      })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+      rmSync(outside, { recursive: true, force: true })
+    }
+  })
+
+  it('refuses a git repository whose root sits outside the allowed root', async () => {
+    const repo = makeRepo()
+    try {
+      writeFileSync(join(repo, 'package.json'), JSON.stringify({ name: 'app', version: '1.0.0' }))
+      commitAll(repo, 'base')
+      mkdirSync(join(repo, 'nested'))
+      writeFileSync(join(repo, 'nested', 'keep.txt'), 'ok\n')
+      await withServer(join(repo, 'nested'), async mcp => {
+        await mcp.handshake()
+        const reply = await mcp.request('tools/call', {
+          name: 'scan_deps',
+          arguments: { path: '.' },
+        })
+        assert.equal(reply.result.isError, true)
+        assert.match(reply.result.content[0].text, /outside the allowed root/)
+      })
+    } finally {
+      rmSync(repo, { recursive: true, force: true })
+    }
+  })
+
+  it('rejects a base ref that starts with a dash', async () => {
+    const dir = makeRepo()
+    try {
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'app', version: '1.0.0' }))
+      commitAll(dir, 'base')
+      await withServer(dir, async mcp => {
+        await mcp.handshake()
+        const reply = await mcp.request('tools/call', {
+          name: 'scan_deps',
+          arguments: { path: '.', base: '--output=x' },
+        })
+        assert.equal(reply.result.isError, true)
+        assert.match(reply.result.content[0].text, /does not start with '-'/)
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('scanDepsTool refuses --offline before any registry call', async () => {
+    const dir = makeRepo()
+    try {
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'app', version: '1.0.0' }))
+      commitAll(dir, 'base')
+      const http: RegistryHttp = {
+        async get() {
+          throw new Error('registry should stay unused when the server is offline')
+        },
+      }
+      await assert.rejects(
+        () => scanDepsTool({ path: '.' }, { rootReal: resolveAllowedRoot(dir), cwd: dir, offline: true, registryHttp: http }),
+        /disabled because the server was started with --offline/,
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('scans an added package through a mocked registry and never returns a fixture secret', async () => {
+    const dir = makeRepo()
+    try {
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'app', version: '1.0.0' }))
+      commitAll(dir, 'base')
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({
+        name: 'app',
+        version: '1.0.0',
+        dependencies: { 'benign-scan-pkg': '1.0.0' },
+      }))
+      writeFileSync(join(dir, '.env'), `API_KEY=${SECRET}\n`)
+      const seen: string[] = []
+      const http = mockHttp(npmRoute('benign-scan-pkg', '1.0.0', BENIGN_TGZ), seen)
+      const result = await scanDepsTool(
+        { path: '.' },
+        { rootReal: resolveAllowedRoot(dir), cwd: dir, registryHttp: http },
+      )
+      const report = result.structured as {
+        deps: { scanned: Array<{ name: string; version: string }>; failed: unknown[] }
+        findings: unknown[]
+      }
+      assert.equal(report.deps.scanned.length, 1)
+      assert.equal(report.deps.scanned[0]?.name, 'benign-scan-pkg')
+      assert.equal(report.deps.scanned[0]?.version, '1.0.0')
+      assert.equal(report.deps.failed.length, 0)
+      assert.equal(seen.length, 2)
+      assert.ok(seen.every(url => url.includes('benign-scan-pkg')))
+      assert.equal(JSON.stringify(result).includes(SECRET), false, 'scan_deps leaked a fixture secret')
+      assert.match(result.summary, /Dependency scan/)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
