@@ -145,12 +145,13 @@ function maskHost(host: string): string {
   const masked = labels.map(label => isSecretHostLabel(label) ? '[redacted]' : label)
   for (let i = 0; i < labels.length; i++) {
     if (!isJwtSegment(labels[i] ?? '')) continue
+    const second = labels[i + 1] ?? ''
+    const third = labels[i + 2] ?? ''
+    if (!/^[A-Za-z0-9_-]+$/.test(second) || !/^[A-Za-z0-9_-]+$/.test(third)) continue
     masked[i] = '[redacted]'
-    for (let j = i + 1; j < labels.length && j <= i + 2; j++) {
-      const next = labels[j] ?? ''
-      if (next.length < 8 || !/^[A-Za-z0-9_-]+$/.test(next)) break
-      masked[j] = '[redacted]'
-    }
+    masked[i + 1] = '[redacted]'
+    masked[i + 2] = '[redacted]'
+    i += 2
   }
   return masked.join('.')
 }
@@ -206,14 +207,49 @@ function decodePart(value: string): string {
   try { return decodeURIComponent(value) } catch { return value }
 }
 
-function maskSecrets(text: string): string {
+const AWS_SECRET = /(?<![A-Za-z0-9+=])[A-Za-z0-9/+=]{40}(?![A-Za-z0-9/+=])/g
+
+function isAwsSecretShape(value: string): boolean {
+  return value.length === 40
+    && /^[A-Za-z0-9/+=]+$/.test(value)
+    && /[A-Z]/.test(value)
+    && /[a-z]/.test(value)
+    && /\d/.test(value)
+}
+
+function maskAwsSecrets(text: string): string {
+  return text.replace(AWS_SECRET, match => isAwsSecretShape(match) ? '[redacted]' : match)
+}
+
+function maskKnownSecrets(text: string): string {
   let out = maskPrivateKeys(text)
   out = maskJwts(out)
   out = maskPrefixes(out)
+  out = maskAwsSecrets(out)
+  return out
+}
+
+function maskSecrets(text: string): string {
+  let out = maskKnownSecrets(text)
   out = redactSupplySecrets(out)
   out = maskAssignments(out)
   out = maskOpaque(out)
   return out
+}
+
+function maskJoinedPath(pathname: string): string {
+  const parts = pathname.split('/')
+  for (let i = 0; i < parts.length; i++) {
+    for (let n = 2; n <= 4 && i + n <= parts.length; n++) {
+      const joined = parts.slice(i, i + n).join('/')
+      if (!joined || joined.includes('[redacted]')) continue
+      if (isAwsSecretShape(joined) || maskKnownSecrets(joined) !== joined) {
+        for (let k = 0; k < n; k++) parts[i + k] = k === 0 ? '[redacted]' : ''
+      }
+    }
+  }
+  return parts.filter((part, index) => part !== '' || index === 0 || index === parts.length - 1).join('/')
+    || pathname
 }
 
 const CREDENTIAL_WORDS = /^(?:password|passwd|pwd|secret|token|api[_-]?key|credential)$/i
@@ -228,7 +264,8 @@ function maskPathSegment(segment: string): string {
 
 function rewriteParsedUrl(url: URL): string {
   const userinfo = url.username || url.password ? '[redacted]@' : ''
-  const path = url.pathname.split('/').map(segment => segment ? maskPathSegment(segment) : '').join('/')
+  const rawPath = maskKnownSecrets(url.pathname)
+  const path = maskJoinedPath(rawPath.split('/').map(segment => segment ? maskPathSegment(segment) : '').join('/'))
   const pairs = [...url.searchParams.entries()].map(([key, value]) => {
     const maskedKey = maskSecrets(key)
     const maskedValue = maskSecrets(value)
@@ -251,13 +288,20 @@ function rewriteParsedUrl(url: URL): string {
   return `${url.protocol}//${userinfo}${maskHost(url.host)}${path}${query}${hash}`
 }
 
+function splitTrailingPunctuation(raw: string): { url: string; trail: string } {
+  const match = /^(.*?)([)\].,;:!?'"]*)$/.exec(raw)
+  return { url: match?.[1] || raw, trail: match?.[2] ?? '' }
+}
+
 function rewriteUrls(text: string): string {
   return text.split(/(https?:\/\/[^\s]+)/gi).map(part => {
     if (!/^https?:\/\//i.test(part)) return maskSecrets(part)
+    const { url, trail } = splitTrailingPunctuation(part)
+    const scrubbed = maskKnownSecrets(url)
     try {
-      return rewriteParsedUrl(new URL(part))
+      return rewriteParsedUrl(new URL(scrubbed)) + trail
     } catch {
-      return maskSecrets(part)
+      return maskSecrets(url) + trail
     }
   }).join('')
 }
@@ -299,12 +343,18 @@ function maskOpaque(text: string): string {
 }
 
 /** Redact every outbound field. Secrets are removed before PII substitution. */
+function redactPiiOutsideHosts(text: string): string {
+  return text.split(/(https?:\/\/[^\s]+)/gi).map(part => {
+    const types = /^https?:\/\//i.test(part)
+      ? ['email', 'phone', 'api_key', 'credit_card', 'national_id'] as const
+      : ['email', 'phone', 'api_key', 'credit_card', 'national_id', 'ip_address'] as const
+    const matches = detectPii(part, { types: [...types] })
+    return matches.length === 0 ? part : redactText(part, matches, 'redact').cleaned
+  }).join('')
+}
+
 export function redactOutbound(text: string, max = MAX_FIELD): string {
-  let out = rewriteUrls(maskHeaders(normalizeOutbound(text)))
-  const matches = detectPii(out, {
-    types: ['email', 'phone', 'api_key', 'credit_card', 'national_id', 'ip_address'],
-  })
-  if (matches.length > 0) out = redactText(out, matches, 'redact').cleaned
+  const out = redactPiiOutsideHosts(rewriteUrls(maskHeaders(normalizeOutbound(text))))
   return out.length > max ? `${out.slice(0, Math.max(0, max - 3))}...` : out
 }
 

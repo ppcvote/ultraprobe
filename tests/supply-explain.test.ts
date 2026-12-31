@@ -669,11 +669,15 @@ describe('supply explain', () => {
       { name: 'zero width', raw: 'npm_\u200ba1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6' },
       { name: 'credential fragment kept', raw: 'https://cdn.example.invalid/tool.bin#password', keep: '#password' },
       { name: 'credential fragment masked', raw: 'https://cdn.example.invalid/tool.bin?token=abcdEFGH1234ijklMNOP#password' },
+      { name: 'aws secret path', raw: 'https://cdn.example.invalid/wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY', keep: 'https://cdn.example.invalid/' },
+      { name: 'short jwt host', raw: 'https://eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abcd.cdn.example.invalid/x', keep: 'cdn.example.invalid' },
+      { name: 'ip host', raw: 'http://192.0.2.10/install.sh', keep: 'http://192.0.2.10/install.sh' },
+      { name: 'trailing punctuation', raw: 'see "(https://cdn.example.invalid/tool.bin)".', keep: 'https://cdn.example.invalid/tool.bin' },
     ]
     for (const row of rows) {
       const report = grayReport()
       report.findings[0].evidence.snippet = row.raw
-      const needles = [jwt, live, 'hunter2', 'npm_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6', 'AKIAIOSFODNN7EXAMPLE', 'ghp_abcdefghijklmnopqrstuvwxyz1234', 'dXNlcjpzdXBlcnNlY3JldA==', 'glpat-abcdefghijklmnopqrstuvwxyz12', 'tok_live_abcdefghijklmnopqrstuvwxyz0123']
+      const needles = [jwt, live, 'hunter2', 'npm_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6', 'AKIAIOSFODNN7EXAMPLE', 'ghp_abcdefghijklmnopqrstuvwxyz1234', 'dXNlcjpzdXBlcnNlY3JldA==', 'glpat-abcdefghijklmnopqrstuvwxyz12', 'tok_live_abcdefghijklmnopqrstuvwxyz0123', 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY', 'wJalrXUtnFEMI', 'K7MDENG', 'bPxRfiCYEXAMPLEKEY', 'eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxIn0']
         .filter(value => row.raw.includes(value) && !(row.keep && row.keep.includes(value)))
       if (!row.keep) needles.push(row.raw)
       const server = await listen((_req, res, body) => {
@@ -682,6 +686,13 @@ describe('supply explain', () => {
           assert.equal(body.includes(needle), false, `${row.name}: ${needle}`)
         }
         if (row.keep) assert.equal(body.includes(row.keep), true, `${row.name} kept ${row.keep}`)
+        if (row.name === 'short jwt host') assert.equal(body.includes('.abcd.'), false, 'short jwt signature')
+        if (row.name === 'trailing punctuation') {
+          const payload = JSON.parse(body) as { messages: Array<{ role: string; content: string }> }
+          const prompt = payload.messages.find(message => message.role === 'user')?.content ?? ''
+          const parsed = JSON.parse(prompt.slice(prompt.lastIndexOf('\n') + 1)) as { findings: Array<{ snippet: string }> }
+          assert.equal(parsed.findings[0]?.snippet, 'see "(https://cdn.example.invalid/tool.bin)".')
+        }
         res.setHeader('content-type', 'application/json')
         res.end(jsonReply([{
           ruleId: 'supply-example',
