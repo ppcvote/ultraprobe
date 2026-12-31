@@ -116,7 +116,7 @@ Since 2.4.0 this release adds `ultraprobe mcp` so coding agents can scan a promp
 - Later eval fixes: Yarn Berry metadata 10, pnpm peer-suffixed versions, plugin `.mcp.json` remote entries, `scan_deps --root` from another cwd, and two false-positive fixes: [docs/supply-deps.md](./docs/supply-deps.md).
 - Audit MCP servers already listed in client configs, without starting them: [docs/mcp-config-audit.md](./docs/mcp-config-audit.md).
 - Scan agent instruction files with `ultraprobe supply --rules`, MCP `scan_rules`, or hooks on write: [docs/rules-scan.md](./docs/rules-scan.md).
-- One-command project setup: [docs/init.md](./docs/init.md)
+- `ultraprobe init [path]` detects the repo and proposes `.github/workflows/ultraprobe.yml`. Dry-run by default; `--write` saves files; no overwrite without `--force` (backup first): [docs/init.md](./docs/init.md).
 
 ---
 

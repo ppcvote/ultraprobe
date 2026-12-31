@@ -27,6 +27,7 @@ All notable changes to this project will be documented in this file.
 - The GitHub Action writes a Markdown job summary (`summary-lang` `en` or `zh-TW`) and, when `pr-comment` is true, one sticky PR comment. Commenting needs `pull-requests: write`, is skipped on fork PRs and HTTP 403, refuses `pull_request_target`, and receives the token only when commenting. `scan-deps` runs once. See `docs/github-action.md`.
 - MCP tool **`scan_deps`** exposes `ultraprobe supply --deps` on `ultraprobe mcp`. The path and git repository root must stay inside the server root. A `base` that starts with `-` is refused. `--offline` hides the tool. See `docs/mcp-server.md` and `docs/supply-deps.md`.
 - The GitHub Action inputs `scan-rules` and `scan-mcp-config` default to `false`. `scan-mcp-config` audits only repo-local `.mcp.json`, `.cursor/mcp.json`, and `.vscode/mcp.json`. A directory passed to `--mcp-config` audits only those project files. See `docs/github-action.md` and `docs/mcp-config-audit.md`.
+- **`ultraprobe init [path]`** detects agent instruction files, repo-local MCP configs, npm/PyPI manifests and lockfiles, and existing workflows, then proposes `.github/workflows/ultraprobe.yml`. Dry-run by default; `--write` saves files; an existing workflow is left alone unless `--force` (backup first). Optional `--hooks`, `--lang en|zh-TW`, and `-o json`. See `docs/init.md`.
 
 ## [2.5.0] - 2026-12-31
 
