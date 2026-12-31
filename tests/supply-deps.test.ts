@@ -15,6 +15,7 @@ import { gzipSync } from 'node:zlib'
 import { collectDeclaredDeps, parsePackageJson, parsePackageLock, parsePyproject, parseRequirements } from '../src/supply/deps-manifest.js'
 import { diffDeclaredDeps, scanDependencyDiff } from '../src/supply/deps-scan.js'
 import { formatSupplyJson, formatSupplySarif, formatSupplyTable } from '../src/supply/report.js'
+import { resolveCompareRefs } from '../src/supply/deps-git.js'
 import type { RegistryHttp } from '../src/supply/registry.js'
 import { spawnTs } from './fixtures/spawn-ts.js'
 
@@ -201,6 +202,36 @@ describe('dependency manifest parsing', () => {
       dependencies: { 'benign-scan-pkg': { version: '1.0.0' } },
     }))
     assert.equal(deps[0]?.pinned, '1.0.0')
+  })
+})
+
+describe('git base refs', () => {
+  it('rejects a dashed --base before calling git', () => {
+    assert.throws(() => resolveCompareRefs(process.cwd(), '--output=x'), /does not start with '-'/)
+  })
+
+  it('falls back to the base commit when merge-base cannot run', () => {
+    const dir = makeRepo()
+    const shallow = mkdtempSync(join(tmpdir(), 'ultraprobe-deps-shallow-'))
+    try {
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'app', version: '1.0.0' }))
+      commitAll(dir, 'base')
+      const baseSha = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).stdout.trim()
+      writeFileSync(join(dir, 'README.md'), 'mid\n')
+      commitAll(dir, 'mid')
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'app', version: '1.0.1' }))
+      commitAll(dir, 'head')
+      const fileUrl = process.platform === 'win32' ? `file:///${dir.replace(/\\/g, '/')}` : `file://${dir}`
+      git(shallow, ['clone', '--depth', '1', fileUrl, '.'])
+      git(shallow, ['fetch', '--no-tags', '--depth', '1', 'origin', baseSha])
+      const merge = spawnSync('git', ['merge-base', '--end-of-options', 'HEAD', baseSha], { cwd: shallow, encoding: 'utf8' })
+      assert.notEqual(merge.status, 0)
+      const refs = resolveCompareRefs(shallow, baseSha)
+      assert.equal(refs.baseRef, baseSha)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+      rmSync(shallow, { recursive: true, force: true })
+    }
   })
 })
 
@@ -406,6 +437,14 @@ describe('supply --deps CLI', () => {
     const result = spawnTs('./run-cli.ts', ['supply', '--deps', '--offline'])
     assert.equal(result.code, 2)
     assert.match(result.err, /--offline/)
+    assert.equal(result.out, '')
+  })
+
+  it('rejects a --base value that starts with a dash', () => {
+    const result = spawnTs('./run-cli.ts', ['supply', '--deps', '--base', '--output=x'])
+    assert.equal(result.code, 2)
+    assert.match(result.err, /--base/)
+    assert.match(result.err, /does not start with '-'/)
     assert.equal(result.out, '')
   })
 

@@ -13,7 +13,7 @@ ultraprobe supply --deps --max-packages 10 -o json
 - `package.json`, `package-lock.json`, `npm-shrinkwrap.json`
 - `requirements*.txt`, `pyproject.toml`
 
-A lockfile pin wins over a `package.json` range. Without `--base`, the working tree is compared with `HEAD`. With `--base <git-ref>`, the comparison uses the merge base of `HEAD` and that ref.
+A lockfile pin wins over a `package.json` range. Without `--base`, the working tree is compared with `HEAD`. With `--base <git-ref>`, the comparison uses the merge base of `HEAD` and that ref. A `--base` value that starts with `-` is a usage error. If the checkout is too shallow for `git merge-base`, UltraProbe compares against the fetched base commit instead.
 
 Git, file, URL, and workspace dependencies are listed as skipped and are never fetched.
 
@@ -29,7 +29,7 @@ The table, JSON, and SARIF reports include scanned, skipped, and failed counts. 
 
 ## GitHub Action
 
-The composite action accepts `scan-deps`. The default is `false`. When it is `true` on a `pull_request` event, the action runs `ultraprobe supply --deps --base <pr base sha>`. Other events skip that step.
+The composite action accepts `scan-deps`. The default is `false`. When it is `true` on a `pull_request` event, the action fetches the PR base and runs `ultraprobe supply --deps --base <pr base sha>`. If only `GITHUB_BASE_REF` is set, it fetches that branch and compares against `origin/<base_ref>` (or `FETCH_HEAD`). A fetch-depth 1 checkout is deepened when possible so merge-base can run; otherwise the scan compares against the fetched base commit. Other events skip that step.
 
 ## 繁體中文
 

@@ -24,6 +24,7 @@ import { scanSupply, supplyGateFailed, adapterFailed } from './supply/scan.js'
 import { isPackageSpec } from './supply/package-spec.js'
 import { scanPublishedPackage } from './supply/package-scan.js'
 import { DEFAULT_MAX_PACKAGES, depsScanFailed, scanDependencyDiff } from './supply/deps-scan.js'
+import { assertSafeGitRef } from './supply/deps-git.js'
 import { detectLang, formatSupplyJson, formatSupplySarif, formatSupplyTable } from './supply/report.js'
 import { askWithRouter, explainGrayFindings, routerFromEnv } from './supply/explain.js'
 import { runMonitorCli } from './monitor/cli.js'
@@ -370,6 +371,7 @@ async function runSupply(argv: string[]): Promise<void> {
   if (!depsMode && !path) throw new Error('No path provided. Usage: ultraprobe supply <path|npm:name|pypi:name>')
   if (positionals.length > 1) throw new Error(`Unexpected argument ${positionals[1]}. Usage: ultraprobe supply <path|npm:name|pypi:name>`)
   if (!depsMode && values.base !== undefined) throw new Error('Option --base requires --deps.')
+  if (depsMode && typeof values.base === 'string') assertSafeGitRef(values.base)
   if (!depsMode && values['max-packages'] !== String(DEFAULT_MAX_PACKAGES) && argv.some(arg => arg === '--max-packages' || arg.startsWith('--max-packages='))) {
     throw new Error('Option --max-packages requires --deps.')
   }

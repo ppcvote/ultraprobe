@@ -36,18 +36,26 @@ export function assertGitRepo(cwd: string): void {
   }
 }
 
+/** Reject values git could parse as options. Callers still pass refs after --end-of-options. */
+export function assertSafeGitRef(base: string): void {
+  if (base.trim() === '' || base.startsWith('-')) {
+    throw new Error(`Invalid --base ${JSON.stringify(base)}: expected a git ref that does not start with '-'.`)
+  }
+}
+
 export function resolveCompareRefs(cwd: string, base?: string): { baseRef: string; compareLabel: string } {
   assertGitRepo(cwd)
   if (!base) {
-    const head = runGit(cwd, ['rev-parse', '--verify', 'HEAD'])
+    const head = runGit(cwd, ['rev-parse', '--verify', '--end-of-options', 'HEAD'])
     if (head.code !== 0) throw new Error('ultraprobe supply --deps needs a HEAD commit to compare against.')
     return { baseRef: 'HEAD', compareLabel: 'working tree' }
   }
-  const merge = runGit(cwd, ['merge-base', 'HEAD', base])
+  assertSafeGitRef(base)
+  const merge = runGit(cwd, ['merge-base', '--end-of-options', 'HEAD', base])
   if (merge.code === 0 && merge.stdout.trim() !== '') {
     return { baseRef: merge.stdout.trim(), compareLabel: 'working tree' }
   }
-  const verify = runGit(cwd, ['rev-parse', '--verify', base])
+  const verify = runGit(cwd, ['rev-parse', '--verify', '--end-of-options', base])
   if (verify.code !== 0) {
     throw new Error(`Cannot resolve --base ${base}: ${merge.stderr.trim() || verify.stderr.trim() || 'unknown git ref'}`)
   }
@@ -85,7 +93,7 @@ export function listWorkingManifests(root: string): string[] {
 }
 
 export function listRefManifests(cwd: string, ref: string): string[] {
-  const result = runGit(cwd, ['ls-tree', '-r', '--name-only', '-z', ref])
+  const result = runGit(cwd, ['ls-tree', '-r', '--name-only', '-z', '--end-of-options', ref])
   if (result.code !== 0) {
     throw new Error(`Cannot list files at ${ref}: ${result.stderr.trim() || 'git ls-tree failed'}`)
   }

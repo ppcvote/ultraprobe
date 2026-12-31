@@ -75,21 +75,41 @@ if [[ "$scan_deps" == "true" ]]; then
   else
     base_sha="${PR_BASE_SHA:-}"
     base_ref="${GITHUB_BASE_REF:-}"
-    if [[ -n "$base_sha" ]]; then
-      git fetch --no-tags origin "$base_sha" >/dev/null 2>&1 || true
-    elif [[ -n "$base_ref" ]]; then
-      git fetch --no-tags origin "$base_ref" >/dev/null 2>&1 || true
-      base_sha="$base_ref"
+    compare_ref=""
+
+    fetch_base() {
+      local spec="$1"
+      if [[ -z "$spec" || "$spec" == -* ]]; then
+        return 1
+      fi
+      git fetch --no-tags origin --end-of-options "$spec" >/dev/null 2>&1 || return 1
+      if [[ "$(git rev-parse --is-shallow-repository 2>/dev/null || echo false)" == "true" ]]; then
+        git fetch --unshallow --no-tags origin >/dev/null 2>&1 \
+          || git fetch --deepen=1000 --no-tags origin >/dev/null 2>&1 \
+          || true
+      fi
+    }
+
+    if [[ -n "$base_sha" && "$base_sha" != -* ]]; then
+      fetch_base "$base_sha" || true
+      compare_ref="$base_sha"
+    elif [[ -n "$base_ref" && "$base_ref" != -* ]]; then
+      fetch_base "$base_ref" || true
+      if git rev-parse --verify --end-of-options "origin/${base_ref}" >/dev/null 2>&1; then
+        compare_ref="origin/${base_ref}"
+      else
+        compare_ref="FETCH_HEAD"
+      fi
     fi
-    if [[ -z "$base_sha" ]]; then
-      echo "UltraProbe Action: scan-deps needs the pull request base SHA." >&2
+    if [[ -z "$compare_ref" ]]; then
+      echo "UltraProbe Action: scan-deps needs the pull request base SHA or GITHUB_BASE_REF." >&2
       exit_code=$(worse "$exit_code" 2)
     else
       deps_sarif="${sarif_file%.sarif}-deps.sarif"
       set +e
-      "${cli[@]}" supply --deps --base "$base_sha" --lang en -o table
+      "${cli[@]}" supply --deps --base "$compare_ref" --lang en -o table
       deps_table=$?
-      "${cli[@]}" supply --deps --base "$base_sha" --lang en -o sarif > "$deps_sarif"
+      "${cli[@]}" supply --deps --base "$compare_ref" --lang en -o sarif > "$deps_sarif"
       deps_sarif_status=$?
       set -e
       deps_exit=2
