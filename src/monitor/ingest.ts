@@ -8,7 +8,7 @@
 import type { Severity } from '../types.js'
 import { fingerprintOf, type FindingSource, type NormalizedFinding } from './types.js'
 
-const SEVERITIES: readonly Severity[] = ['critical', 'high', 'medium', 'low']
+const SEVERITIES: readonly Severity[] = ['critical', 'high', 'medium', 'low', 'note']
 
 function asSeverity(value: unknown, fallback: Severity = 'medium'): Severity {
   return SEVERITIES.find(s => s === value) ?? fallback

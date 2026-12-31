@@ -19,6 +19,7 @@ export const FINDING_BASE: Record<Severity, number> = {
   high: 6,
   medium: 3,
   low: 1,
+  note: 0,
 }
 
 export const FINDING_CAP = 80
@@ -69,7 +70,7 @@ function mergeFindings(inputs: IngestedInput[]): NormalizedFinding[] {
 }
 
 function rank(severity: Severity): number {
-  return { critical: 4, high: 3, medium: 2, low: 1 }[severity]
+  return { critical: 4, high: 3, medium: 2, low: 1, note: 0 }[severity]
 }
 
 function resolveExposure(

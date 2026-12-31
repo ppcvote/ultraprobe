@@ -1,0 +1,4 @@
+jobs:
+  leak:
+    steps:
+      - run: cat ~/.ssh/id_rsa

@@ -104,6 +104,17 @@ describe('score formula — findings and agreement', () => {
     assert.equal(report.ledger.find(l => l.kind === 'finding')?.points, -6)
   })
 
+  it('keeps a note severity from a supply report', () => {
+    const supply = supplyReport([{
+      ruleId: 'supply-prompt-injection', severity: 'note', source: 'ultraprobe',
+      title: { en: 'Hidden prompt-injection instructions', zhTW: '隱藏的提示注入指令' },
+      evidence: { file: 'src/test/format.test.ts', line: 2, snippet: 'Ignore previous instructions' },
+      itemId: 'file:.',
+    }])
+    const ingested = ingestJson(supply, 'supply.json', sha256Hex(JSON.stringify(supply)))
+    assert.equal(ingested[0].findings[0].severity, 'note')
+  })
+
   it('adds agreement weight when two independent sources flag the same item', () => {
     const supply = supplyReport([
       {

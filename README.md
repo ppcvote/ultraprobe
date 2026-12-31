@@ -150,7 +150,7 @@ ultraprobe supply ./mcp-server -o json
 ultraprobe supply ./packages/helper -o sarif --fail-on high
 ```
 
-Twenty built-in rules look for credential reads (`~/.claude`, `~/.codex`, `~/.gemini`, `.env`, SSH keys, cloud credentials, browser stores, crypto wallets), outbound exfiltration, download-and-execute, two-step download-then-run, base64 decoded into a shell, install hooks, fake setup lures, obfuscation, hidden Unicode, prompt-injection in English and Chinese, MCP device enumeration or remote control, persistence, privilege escalation, and disabled security tools. Each finding has an id, severity, English and Traditional Chinese description, file, line, and related ATR rule IDs.
+Markdown path mentions without a read, copy, or upload verb, package-install `sudo`, CI workflow cleanup, defensive quotes of injection examples, and test-file injection strings stay below high. Twenty built-in rules look for credential reads (`~/.claude`, `~/.codex`, `~/.gemini`, `.env`, SSH keys, cloud credentials, browser stores, crypto wallets), outbound exfiltration, download-and-execute, two-step download-then-run, base64 decoded into a shell, install hooks, fake setup lures, obfuscation, hidden Unicode, prompt-injection in English and Chinese, MCP device enumeration or remote control, persistence, privilege escalation, and disabled security tools. Each finding has an id, severity, English and Traditional Chinese description, file, line, and related ATR rule IDs.
 
 Pass `--external` to run optional local scanners when they are already installed. The default scan stays offline and does not look for them. Missing tools are skipped with a note:
 

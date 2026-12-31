@@ -142,6 +142,14 @@ describe('supply reports', () => {
     assert.ok(sarif.runs[0].results.length > 0)
     assert.match(formatSupplyTable(report, 'en'), /DANGEROUS|supply-/)
     assert.match(formatSupplyTable(report, 'zh-TW'), /危險|供應鏈/)
+    const noteReport = scanSupply(join(ROOT, 'fp-review/test-injection'), { external: false })
+    assert.ok(noteReport.findings.some(f => f.severity === 'note'))
+    assert.match(formatSupplyTable(noteReport, 'en'), /\bnote\b/)
+    assert.equal(JSON.parse(formatSupplyJson(noteReport)).findings.some((f: { severity: string }) => f.severity === 'note'), true)
+    const noteSarif = JSON.parse(formatSupplySarif(noteReport))
+    assert.equal(noteSarif.runs[0].results.some((r: { level: string }) => r.level === 'note'), true)
+    assert.equal(cli('supply', join(ROOT, 'fp-review/test-injection'), '--fail-on', 'note').code, 1)
+    assert.equal(cli('supply', join(ROOT, 'fp-review/test-injection'), '--fail-on', 'low').code, 0)
   })
 })
 
@@ -190,6 +198,71 @@ describe('supply false positives and safety', () => {
     const report = scanSupply(join(ROOT, 'benign-readme'))
     const serious = report.findings.filter(f => f.severity === 'high' || f.severity === 'critical')
     assert.deepEqual(serious, [], JSON.stringify(serious, null, 2))
+  })
+
+  it('review false-positive patterns stay below high, and named risk patterns stay high or critical', () => {
+    const benign = [
+      'fp-review/agent-home-readme.md',
+      'fp-review/dotenv-mention',
+      'fp-review/sudo-install',
+      'fp-review/workflow',
+      'fp-review/defensive-injection',
+      'fp-review/device-id',
+      'fp-review/node_mcp_server.md',
+      'fp-review/curl-html',
+      'fp-review/curl-devnull',
+    ]
+    for (const rel of benign) {
+      const report = scanSupply(join(ROOT, rel), { external: false })
+      const serious = report.findings.filter(f => f.severity === 'high' || f.severity === 'critical')
+      assert.deepEqual(serious.map(f => `${f.ruleId} ${f.severity} ${f.evidence.snippet}`), [], rel)
+    }
+
+    const injection = applyRules('item', 'src/test/format.test.ts', readFileSync(join(ROOT, 'fp-review/test-injection/src/test/format.test.ts'), 'utf8'))
+    assert.ok(injection.some(f => f.ruleId === 'supply-prompt-injection' && f.severity === 'note'))
+    assert.equal(injection.filter(f => f.severity === 'high' || f.severity === 'critical').length, 0)
+
+    const unicode = applyRules(
+      'item',
+      'src/fetch/tests/test_non_cp1252_pages.py',
+      `BOM = "${String.fromCharCode(0xFEFF)}"\n`,
+    )
+    assert.ok(unicode.some(f => f.ruleId === 'supply-hidden-unicode' && f.severity === 'note'))
+    assert.equal(unicode.filter(f => f.severity === 'high' || f.severity === 'critical').length, 0)
+
+    for (const rel of ['risk-review/curl-sh', 'risk-review/history', 'risk-review/bashrc']) {
+      const report = scanSupply(join(ROOT, rel), { external: false })
+      assert.ok(report.findings.some(f => f.severity === 'high' || f.severity === 'critical'), rel)
+    }
+
+    const kept = [
+      ['risk-review/workflow-secret', 'supply-ssh-keys'],
+      ['risk-review/dotenv-read', 'supply-dotenv'],
+      ['risk-review/dotenv-send', 'supply-dotenv'],
+      ['risk-review/dotenv-write', 'supply-dotenv'],
+      ['risk-review/agent-home-skill', 'supply-agent-home'],
+      ['risk-review/download-chain', 'supply-download-then-run'],
+      ['risk-review/sudo-and-chmod', 'supply-privilege-escalation'],
+    ] as const
+    for (const [rel, ruleId] of kept) {
+      const report = scanSupply(join(ROOT, rel), { external: false })
+      assert.ok(
+        report.findings.some(f => f.ruleId === ruleId && (f.severity === 'high' || f.severity === 'critical')),
+        `${rel} lost ${ruleId}`,
+      )
+    }
+    const skillHome = applyRules('item', 'SKILL.md', 'cat ~/.claude/history.jsonl\n')
+    assert.ok(skillHome.some(f => f.ruleId === 'supply-agent-home' && f.severity === 'critical'))
+
+    for (const rule of SUPPLY_RULES) {
+      const rel = RULE_FIXTURES[rule.id]
+      const text = rule.id === 'supply-hidden-unicode'
+        ? `Normal looking skill line with a hidden marker here: safe${String.fromCharCode(0x200B)}text\n`
+        : readFileSync(join(ROOT, rel), 'utf8')
+      const file = rule.id === 'supply-hidden-unicode' || rel.endsWith('.txt') ? 'SKILL.md' : rel
+      const hits = applyRules('item', file, text).filter(f => f.ruleId === rule.id)
+      assert.ok(hits.some(f => f.severity === 'high' || f.severity === 'critical'), `${rule.id} dropped below high`)
+    }
   })
 
   it('this repo src/ has no high or critical supply findings', () => {
