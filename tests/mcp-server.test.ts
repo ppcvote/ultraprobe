@@ -7,17 +7,24 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
-import { MAX_SCAN_FILES } from '../src/mcp/paths.js'
-import { MAX_PROMPT_BYTES } from '../src/mcp/tools.js'
+import { MAX_SCAN_FILES, resolveAllowedRoot } from '../src/mcp/paths.js'
+import { auditMcpConfigTool, MAX_PROMPT_BYTES } from '../src/mcp/tools.js'
+import { scanDefense, hasSuspiciousUnicode } from '../src/core/defense.js'
+import { containsMaliciousPatterns } from '../src/core/sanitize.js'
+import { applyRules } from '../src/supply/rules.js'
 import { HARD_FILE_BYTES } from '../src/supply/discover.js'
+import type { RegistryHttp } from '../src/supply/registry.js'
 import { symlinkOrSkip } from './fixtures/symlink.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/supply')
+const RULES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/rules-scan')
+const MCP_CONFIG = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/mcp-config')
+const SECRET = 'FIXTURE_SECRET_VALUE_DO_NOT_PRINT_9f3a'
 const RUN_CLI = fileURLToPath(new URL('./fixtures/run-cli.ts', import.meta.url))
 const LOADER = process.execArgv.filter(a => !a.startsWith('--test'))
 
@@ -36,8 +43,8 @@ class McpStdio {
   private nullIdWait: ((msg: JsonRpc) => void) | null = null
   stderr = ''
 
-  constructor(args: string[], cwd: string) {
-    const env = { ...process.env }
+  constructor(args: string[], cwd: string, extraEnv: NodeJS.ProcessEnv = {}) {
+    const env = { ...process.env, ...extraEnv }
     delete env.NODE_TEST_CONTEXT
     this.child = spawn(process.execPath, [...LOADER, RUN_CLI, 'mcp', ...args], {
       cwd,
@@ -132,13 +139,32 @@ class McpStdio {
   }
 }
 
-async function withServer(root: string, fn: (mcp: McpStdio) => Promise<void>, extraArgs: string[] = []): Promise<void> {
-  const mcp = new McpStdio(['--root', root, ...extraArgs], root)
+async function withServer(
+  root: string,
+  fn: (mcp: McpStdio) => Promise<void>,
+  extraArgs: string[] = [],
+  extraEnv: NodeJS.ProcessEnv = {},
+): Promise<void> {
+  const mcp = new McpStdio(['--root', root, ...extraArgs], root, extraEnv)
   try {
     await fn(mcp)
   } finally {
     await mcp.close()
   }
+}
+
+function assertScanPromptClean(text: string): void {
+  const result = scanDefense(text)
+  assert.equal(hasSuspiciousUnicode(text).found, false, text)
+  assert.equal(containsMaliciousPatterns(text), false, text)
+  for (const check of result.checks) {
+    assert.doesNotMatch(check.evidence, /Embedded credential|Invites disclosure|suspicious/i)
+    if (check.id === 'hidden-context-exposure' || check.id === 'data-leakage') {
+      assert.doesNotMatch(check.evidence, /^Surface only:/)
+    }
+  }
+  const hits = applyRules('tool-desc', 'tool.txt', text).filter(f => f.severity === 'high' || f.severity === 'critical')
+  assert.deepEqual(hits.map(f => f.ruleId), [])
 }
 
 describe('ultraprobe mcp protocol', () => {
@@ -161,10 +187,12 @@ describe('ultraprobe mcp protocol', () => {
 
         const listed = await mcp.request('tools/list')
         const names = listed.result.tools.map((t: { name: string }) => t.name)
-        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_package'])
+        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_rules', 'audit_mcp_config', 'scan_package'])
         for (const tool of listed.result.tools) {
           assert.equal(tool.inputSchema.type, 'object')
           assert.equal(tool.annotations.readOnlyHint, true)
+          assertScanPromptClean(String(tool.description ?? ''))
+          assertScanPromptClean(String(tool.title ?? ''))
         }
 
         const prompt = await mcp.request('tools/call', {
@@ -310,7 +338,7 @@ describe('ultraprobe mcp limits and risky fixtures', () => {
         await mcp.handshake()
         const listed = await mcp.request('tools/list')
         const names = listed.result.tools.map((t: { name: string }) => t.name)
-        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score'])
+        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_rules', 'audit_mcp_config'])
         const reply = await mcp.request('tools/call', {
           name: 'scan_package',
           arguments: { spec: 'npm:left-pad' },
@@ -335,5 +363,127 @@ describe('ultraprobe mcp limits and risky fixtures', () => {
       assert.ok(highest === 'high' || highest === 'critical', `expected high or critical, got ${highest}`)
       assert.ok(reply.result.structuredContent.findings.some((f: { severity: string }) => f.severity === 'high' || f.severity === 'critical'))
     })
+  })
+})
+
+describe('ultraprobe mcp scan_rules and audit_mcp_config', () => {
+  it('scan_rules uses --rules discovery and stays inside the root', async () => {
+    await withServer(RULES, async mcp => {
+      await mcp.handshake()
+      const malicious = await mcp.request('tools/call', {
+        name: 'scan_rules',
+        arguments: { path: 'malicious' },
+      })
+      assert.equal(malicious.result.isError, false, malicious.result.content?.[0]?.text)
+      const highest = malicious.result.structuredContent.summary.highest
+      assert.ok(highest === 'high' || highest === 'critical', `expected high or critical, got ${highest}`)
+      assert.ok(malicious.result.structuredContent.rules.files >= 1)
+      assert.match(malicious.result.content[0].text, /Rules scan/)
+
+      const outside = await mcp.request('tools/call', {
+        name: 'scan_rules',
+        arguments: { path: '..' },
+      })
+      assert.equal(outside.result.isError, true)
+      assert.match(outside.result.content[0].text, /outside the allowed root/)
+    })
+  })
+
+  it('audit_mcp_config stays offline by default and never returns fixture secrets', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-audit-'))
+    try {
+      writeFileSync(join(dir, 'mcp.json'), readFileSync(join(MCP_CONFIG, 'cursor-project.json')))
+      await withServer(dir, async mcp => {
+        await mcp.handshake()
+        const reply = await mcp.request('tools/call', {
+          name: 'audit_mcp_config',
+          arguments: { path: 'mcp.json' },
+        })
+        assert.equal(reply.result.isError, false, reply.result.content?.[0]?.text)
+        const text = JSON.stringify(reply.result)
+        assert.equal(text.includes(SECRET), false, 'MCP audit leaked a fixture secret')
+        const servers = reply.result.structuredContent.servers as Array<{ name: string; status: string; reason?: string }>
+        assert.equal(servers.find(s => s.name === 'pinned-npm')?.status, 'skipped')
+        assert.match(servers.find(s => s.name === 'pinned-npm')?.reason ?? '', /offline/)
+        assert.ok(reply.result.structuredContent.findings.some((f: { ruleId: string; evidence: { snippet: string } }) =>
+          f.ruleId === 'supply-mcp-plaintext-secret' && f.evidence.snippet.includes('API_KEY')))
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('audit_mcp_config refuses a path outside the root that is not a documented config', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-audit-root-'))
+    const outside = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-audit-out-'))
+    try {
+      writeFileSync(join(outside, 'secret.json'), '{"mcpServers":{}}\n')
+      await withServer(root, async mcp => {
+        await mcp.handshake()
+        const reply = await mcp.request('tools/call', {
+          name: 'audit_mcp_config',
+          arguments: { path: join(outside, 'secret.json') },
+        })
+        assert.equal(reply.result.isError, true)
+        assert.match(reply.result.content[0].text, /outside the allowed root/)
+      })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+      rmSync(outside, { recursive: true, force: true })
+    }
+  })
+
+  it('audit_mcp_config accepts a documented Cursor user config outside the root', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-audit-root-'))
+    const home = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-audit-home-'))
+    try {
+      mkdirSync(join(home, '.cursor'), { recursive: true })
+      writeFileSync(join(home, '.cursor', 'mcp.json'), '{"mcpServers":{}}\n')
+      await withServer(root, async mcp => {
+        await mcp.handshake()
+        const reply = await mcp.request('tools/call', {
+          name: 'audit_mcp_config',
+          arguments: { path: join(home, '.cursor', 'mcp.json') },
+        })
+        assert.equal(reply.result.isError, false, reply.result.content?.[0]?.text)
+        assert.equal(reply.result.structuredContent.summary.servers, 0)
+      }, [], { HOME: home, USERPROFILE: home })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+
+  it('download_packages uses injected registry HTTP and still hides secrets', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-dl-'))
+    try {
+      writeFileSync(join(dir, 'mcp.json'), JSON.stringify({
+        mcpServers: {
+          pinned: { command: 'npx', args: ['-y', 'benign-scan-pkg@1.0.0'] },
+          secret: { command: 'npx', args: ['-y', 'benign-scan-pkg@1.0.0'], env: { API_KEY: SECRET } },
+        },
+      }))
+      const http: RegistryHttp = {
+        async get() {
+          throw new Error('registry should stay unused unless a package URL is requested')
+        },
+      }
+      const skipped = await auditMcpConfigTool(
+        { path: 'mcp.json' },
+        { rootReal: resolveAllowedRoot(dir), cwd: dir, registryHttp: http },
+      )
+      const skippedServers = skipped.structured.servers as Array<{ name: string; status: string }>
+      assert.equal(skippedServers.find(s => s.name === 'pinned')?.status, 'skipped')
+      assert.equal(JSON.stringify(skipped).includes(SECRET), false)
+
+      const refused = await auditMcpConfigTool(
+        { path: 'mcp.json', download_packages: true },
+        { rootReal: resolveAllowedRoot(dir), cwd: dir, offline: true, registryHttp: http },
+      )
+      const refusedServers = refused.structured.servers as Array<{ name: string; status: string }>
+      assert.equal(refusedServers.find(s => s.name === 'pinned')?.status, 'skipped')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

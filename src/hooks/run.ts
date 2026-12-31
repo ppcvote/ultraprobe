@@ -6,15 +6,18 @@
  * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { scanSupply, supplyGateFailed } from '../supply/scan.js'
 import { scanPublishedPackage } from '../supply/package-scan.js'
+import { scanAgentRules } from '../supply/rules-scan.js'
 import type { RegistryHttp } from '../supply/registry.js'
 import type { SupplyReport } from '../supply/types.js'
 import { detectPackageInstalls } from './detect.js'
-import { isSkillOrMcpPath, scanTargetFor } from './paths.js'
+import {
+  filesFromApplyPatch, instructionTempRelPath, isAgentInstructionPath, isHookScanPath, scanTargetFor,
+} from './paths.js'
 import { shellForTool } from './parse.js'
 import type { HookAgent } from './snippet.js'
 
@@ -29,9 +32,10 @@ export interface HookRunOptions {
   http?: RegistryHttp
   scanPackage?: (spec: string) => Promise<SupplyReport>
   scanPath?: (path: string) => SupplyReport
+  scanRules?: (path: string) => SupplyReport
 }
 
-const FAIL_OPEN = 'UltraProbe could not finish the supply check. The action was allowed. Review the skill, MCP config, or package yourself.'
+const FAIL_OPEN = 'UltraProbe could not finish the supply check. The action was allowed. Review the skill, MCP config, instruction file, or package yourself.'
 
 function json(value: unknown): HookRunResult {
   return { stdout: `${JSON.stringify(value)}\n`, stderr: '', exitCode: 0 }
@@ -101,13 +105,47 @@ function defaultScanPath(path: string): SupplyReport {
   return scanSupply(path, { external: false })
 }
 
+function defaultScanRules(path: string): SupplyReport {
+  return scanAgentRules(path)
+}
+
+function scanForPath(
+  path: string,
+  scanPath: (path: string) => SupplyReport,
+  scanRules: (path: string) => SupplyReport,
+): SupplyReport {
+  if (isAgentInstructionPath(path) && !isSkillPathOnly(path)) return scanRules(path)
+  return scanPath(isSkillOrMcpScanTarget(path))
+}
+
+function isSkillPathOnly(path: string): boolean {
+  const name = basename(path.replace(/\\/g, '/'))
+  return name === 'SKILL.md'
+}
+
+function isSkillOrMcpScanTarget(path: string): string {
+  return scanTargetFor(path)
+}
+
 async function defaultScanPackage(spec: string, http?: RegistryHttp): Promise<SupplyReport> {
   return scanPublishedPackage(spec, { http, external: false })
 }
 
-function scanProposedFile(filePath: string, content: string, scanPath: (path: string) => SupplyReport): SupplyReport {
+function scanProposedFile(
+  filePath: string,
+  content: string,
+  scanPath: (path: string) => SupplyReport,
+  scanRules: (path: string) => SupplyReport,
+): SupplyReport {
   const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-hook-'))
   try {
+    if (isAgentInstructionPath(filePath) && basename(filePath.replace(/\\/g, '/')) !== 'SKILL.md') {
+      const rel = instructionTempRelPath(filePath)
+      const target = join(dir, rel)
+      mkdirSync(dirname(target), { recursive: true })
+      writeFileSync(target, content, 'utf8')
+      return scanRules(target)
+    }
     const name = basename(filePath) || 'SKILL.md'
     const target = join(dir, name)
     writeFileSync(target, content, 'utf8')
@@ -140,11 +178,17 @@ async function scanPackages(
   return {}
 }
 
-function scanSkillPath(path: string, scanPath: (path: string) => SupplyReport): { blocked?: string; warning?: string } {
+function scanSkillPath(
+  path: string,
+  scanPath: (path: string) => SupplyReport,
+  scanRules: (path: string) => SupplyReport,
+): { blocked?: string; warning?: string } {
   try {
-    const target = existsSync(path) ? scanTargetFor(path) : path
+    const target = existsSync(path)
+      ? (isAgentInstructionPath(path) ? path : scanTargetFor(path))
+      : path
     if (!existsSync(target)) return {}
-    const report = scanPath(target)
+    const report = scanForPath(target, scanPath, scanRules)
     if (supplyGateFailed(report, 'high')) return { blocked: findingReason(report, path) }
     return {}
   } catch (err) {
@@ -182,11 +226,12 @@ export async function runAgentHook(raw: string, options: HookRunOptions = {}): P
   const agent = detectAgent(input, options.agent)
   const eventName = String(input.hook_event_name ?? '')
   const scanPath = options.scanPath ?? defaultScanPath
+  const scanRules = options.scanRules ?? defaultScanRules
   const scanPackage = options.scanPackage ?? ((spec: string) => defaultScanPackage(spec, options.http))
 
   try {
-    if (agent === 'cursor') return await runCursor(input, eventName, scanPath, scanPackage)
-    return await runClaudeLike(agent, input, eventName, scanPath, scanPackage)
+    if (agent === 'cursor') return await runCursor(input, eventName, scanPath, scanRules, scanPackage)
+    return await runClaudeLike(agent, input, eventName, scanPath, scanRules, scanPackage)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     return failOpenResult(agent, eventName, message)
@@ -200,11 +245,51 @@ function failOpenResult(agent: HookAgent, eventName: string, detail: string): Ho
   return claudeWarn(eventName || 'PreToolUse', message)
 }
 
+function scanWriteOrEdit(
+  path: string,
+  tool: string,
+  toolInput: Record<string, unknown>,
+  scanPath: (path: string) => SupplyReport,
+  scanRules: (path: string) => SupplyReport,
+): SupplyReport | null {
+  if (tool === 'Write' && typeof toolInput.content === 'string') {
+    return scanProposedFile(path, toolInput.content, scanPath, scanRules)
+  }
+  if (tool === 'Edit' && typeof toolInput.old_string === 'string' && typeof toolInput.new_string === 'string') {
+    const original = existsSync(path) ? readFileSync(path, 'utf8') : ''
+    const next = applyEdit(original, toolInput.old_string, toolInput.new_string, toolInput.replace_all === true)
+    return scanProposedFile(path, next, scanPath, scanRules)
+  }
+  if (existsSync(path)) {
+    const target = isAgentInstructionPath(path) ? path : scanTargetFor(path)
+    return scanForPath(target, scanPath, scanRules)
+  }
+  return null
+}
+
+function scanApplyPatch(
+  command: string,
+  scanPath: (path: string) => SupplyReport,
+  scanRules: (path: string) => SupplyReport,
+): SupplyReport | null {
+  let blocked: SupplyReport | null = null
+  for (const file of filesFromApplyPatch(command)) {
+    if (!isHookScanPath(file.path)) continue
+    const report = file.content
+      ? scanProposedFile(file.path, file.content, scanPath, scanRules)
+      : (existsSync(file.path) ? scanForPath(file.path, scanPath, scanRules) : null)
+    if (report && supplyGateFailed(report, 'high')) return report
+    if (report) blocked = report
+  }
+  return blocked
+}
+
 async function runClaudeLike(
   agent: HookAgent,
   input: Record<string, unknown>,
   eventName: string,
   scanPath: (path: string) => SupplyReport,
+  scanRules: (path: string) => SupplyReport,
   scanPackage: (spec: string) => Promise<SupplyReport>,
 ): Promise<HookRunResult> {
   if (eventName === 'PreToolUse' || eventName === '') {
@@ -229,20 +314,17 @@ async function runClaudeLike(
     }
 
     if (tool === 'Write' || tool === 'Edit' || tool === 'apply_patch') {
-      const path = filePathFromInput(input)
-      if (!path || !isSkillOrMcpPath(path)) return claudePass()
       const toolInput = asRecord(input.tool_input) ?? {}
       try {
-        let report: SupplyReport | null = null
-        if (tool === 'Write' && typeof toolInput.content === 'string') {
-          report = scanProposedFile(path, toolInput.content, scanPath)
-        } else if (tool === 'Edit' && typeof toolInput.old_string === 'string' && typeof toolInput.new_string === 'string') {
-          const original = existsSync(path) ? readFileSync(path, 'utf8') : ''
-          const next = applyEdit(original, toolInput.old_string, toolInput.new_string, toolInput.replace_all === true)
-          report = scanProposedFile(path, next, scanPath)
-        } else if (existsSync(path)) {
-          report = scanPath(scanTargetFor(path))
+        if (tool === 'apply_patch' && typeof toolInput.command === 'string') {
+          const patched = scanApplyPatch(toolInput.command, scanPath, scanRules)
+          if (patched && supplyGateFailed(patched, 'high')) {
+            return claudeDeny(findingReason(patched, 'apply_patch'))
+          }
         }
+        const path = filePathFromInput(input)
+        if (!path || !isHookScanPath(path)) return claudePass()
+        const report = scanWriteOrEdit(path, tool, toolInput, scanPath, scanRules)
         if (report && supplyGateFailed(report, 'high')) {
           return claudeDeny(findingReason(report, path))
         }
@@ -257,11 +339,11 @@ async function runClaudeLike(
 
   if (eventName === 'ConfigChange' || eventName === 'FileChanged') {
     const path = typeof input.file_path === 'string' ? input.file_path : ''
-    if (!path || (!isSkillOrMcpPath(path) && String(input.source ?? '') !== 'skills')) {
+    if (!path || (!isHookScanPath(path) && String(input.source ?? '') !== 'skills')) {
       return claudePass()
     }
     const scanAt = path && existsSync(path) ? path : path
-    const outcome = scanAt ? scanSkillPath(scanAt, scanPath) : {}
+    const outcome = scanAt ? scanSkillPath(scanAt, scanPath, scanRules) : {}
     if (outcome.warning) return claudeWarn(eventName, outcome.warning)
     if (outcome.blocked) {
       if (eventName === 'ConfigChange') {
@@ -290,12 +372,13 @@ async function runCursor(
   input: Record<string, unknown>,
   eventName: string,
   scanPath: (path: string) => SupplyReport,
+  scanRules: (path: string) => SupplyReport,
   scanPackage: (spec: string) => Promise<SupplyReport>,
 ): Promise<HookRunResult> {
   if (eventName === 'afterFileEdit') {
     const path = typeof input.file_path === 'string' ? input.file_path : ''
-    if (!path || !isSkillOrMcpPath(path)) return json({})
-    const outcome = scanSkillPath(path, scanPath)
+    if (!path || !isHookScanPath(path)) return json({})
+    const outcome = scanSkillPath(path, scanPath, scanRules)
     if (outcome.warning) return json({ user_message: outcome.warning })
     if (outcome.blocked) return json({ user_message: outcome.blocked, agent_message: outcome.blocked })
     return json({})

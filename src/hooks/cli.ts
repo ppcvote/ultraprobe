@@ -10,7 +10,7 @@ import { applyInstall, applyUninstall, formatInstallReport } from './install.js'
 import { hookMain } from './run.js'
 import { formatPrint, type HookAgent } from './snippet.js'
 
-const HELP = `ultraprobe hooks — run UltraProbe before an agent trusts a skill, MCP config, or package
+const HELP = `ultraprobe hooks — run UltraProbe before an agent trusts a skill, MCP config, instruction file, or package
 
 USAGE
   ultraprobe hooks print     --agent claude-code|codex|cursor

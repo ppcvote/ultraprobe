@@ -17,6 +17,7 @@ describe('hooks print', () => {
     const claude = formatPrint('claude-code')
     assert.match(claude, /"PreToolUse"/)
     assert.match(claude, /"Bash\|PowerShell"/)
+    assert.match(claude, /AGENTS\.md/)
     assert.match(claude, /ultraprobe hooks run --agent claude-code/)
     const codex = formatPrint('codex')
     assert.match(codex, /"commandWindows"/)
@@ -91,6 +92,32 @@ describe('hooks install', () => {
       assert.equal(settings.hooks.PreToolUse.length, 1)
       assert.equal(settings.hooks.PreToolUse[0].hooks[0].command, 'echo keep-me')
       assert.equal(settings.hooks.FileChanged, undefined)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('upgrades an older UltraProbe FileChanged matcher and stays idempotent', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-hooks-upgrade-'))
+    try {
+      mkdirSync(join(dir, '.claude'), { recursive: true })
+      const path = join(dir, '.claude', 'settings.json')
+      writeFileSync(path, JSON.stringify({
+        hooks: {
+          FileChanged: [{
+            matcher: 'SKILL.md|.mcp.json|mcp.json',
+            hooks: [{ type: 'command', command: 'ultraprobe hooks run --agent claude-code', timeout: 30 }],
+          }],
+        },
+      }, null, 2))
+      const first = applyInstall({ cwd: dir, project: true, yes: true })
+      assert.equal(first.wrote, true)
+      const settings = JSON.parse(readFileSync(path, 'utf8'))
+      const matchers = settings.hooks.FileChanged.map((group: { matcher: string }) => group.matcher)
+      assert.equal(matchers.filter((matcher: string) => matcher.includes('SKILL.md')).length, 1)
+      assert.match(matchers.join('\n'), /AGENTS\.md/)
+      const second = applyInstall({ cwd: dir, project: true, yes: true })
+      assert.equal(second.changed, false)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

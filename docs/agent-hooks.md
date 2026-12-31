@@ -1,6 +1,6 @@
 # Agent hooks
 
-`ultraprobe hooks` makes a coding agent run UltraProbe **before** it trusts a new skill, MCP config, or package install.
+`ultraprobe hooks` makes a coding agent run UltraProbe **before** it trusts a new skill, MCP config, agent instruction file, or package install.
 
 This is separate from [`ultraprobe mcp`](./mcp-server.md) (a scanner the agent may call) and from [`ultraprobe guard`](../README.md#runtime-guard) (a runtime proxy for live tool traffic).
 
@@ -55,15 +55,15 @@ What the hook does:
 
 Medium, low, note, and a clean report pass through. Commands that are not installs, and commands the parser cannot read, pass through immediately.
 
-2. **PreToolUse** on `Write|Edit` when the path is under `.claude/skills`, named `SKILL.md`, or named `.mcp.json` / `mcp.json`. UltraProbe runs the offline supply scan (`ultraprobe supply <path>`, no `--external`). High or critical findings deny the write.
+2. **PreToolUse** on `Write|Edit` when the path is under `.claude/skills`, named `SKILL.md`, named `.mcp.json` / `mcp.json`, or is a documented agent instruction file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.cursor/rules`, Copilot instructions, and the rest of the `--rules` list). Skill and MCP paths use the offline supply scan (`ultraprobe supply <path>`, no `--external`). Instruction files use `ultraprobe supply --rules` on that file. High or critical findings deny the write.
 
-3. **ConfigChange** with matcher `skills`, and **FileChanged** watching the literal names `SKILL.md`, `.mcp.json`, and `mcp.json`. FileChanged cannot block; it returns a `systemMessage`. ConfigChange can return `"decision": "block"` on high or critical findings.
+3. **ConfigChange** with matcher `skills`, and **FileChanged** watching the literal names `SKILL.md`, `.mcp.json`, `mcp.json`, `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `GEMINI.md`, `.cursorrules`, `.windsurfrules`, `.clinerules`, and `copilot-instructions.md`. FileChanged watches those names in the working directory. Nested instruction files are still covered when Claude writes them with `Write` or `Edit`. FileChanged cannot block; it returns a `systemMessage`. ConfigChange can return `"decision": "block"` on high or critical findings.
 
 The hook never passes the agent command through a shell. It tokenizes Bash, `cmd`, and PowerShell itself, including quotes. Anything it cannot parse is treated as pass-through.
 
 ### Fail open
 
-If UltraProbe itself errors, the package registry is unreachable, or the hook input is not JSON, the hook **allows** the action and returns a visible `systemMessage` warning. That choice keeps a scanner outage from freezing the agent. Review the skill, MCP config, or package yourself when you see the warning.
+If UltraProbe itself errors, the package registry is unreachable, or the hook input is not JSON, the hook **allows** the action and returns a visible `systemMessage` warning. That choice keeps a scanner outage from freezing the agent. Review the skill, MCP config, instruction file, or package yourself when you see the warning.
 
 The hook does not set Claude Code `onFailure` to `"block"`.
 
@@ -99,7 +99,7 @@ You can also register the MCP scanner in `.cursor/mcp.json` as shown in [docs/mc
 
 ## 繁體中文
 
-`ultraprobe hooks` 讓寫程式代理在信任新的技能、MCP 設定或套件安裝之前，自動跑 UltraProbe。
+`ultraprobe hooks` 讓寫程式代理在信任新的技能、MCP 設定、代理指令檔或套件安裝之前，自動跑 UltraProbe。
 
 ```bash
 ultraprobe hooks print --agent claude-code

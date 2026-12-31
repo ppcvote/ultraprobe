@@ -108,6 +108,7 @@ On this checkout, after those 2.5.0 notes:
 - Let Claude Code, Codex, or Cursor run UltraProbe before trusting a package, skill, or MCP config: [docs/agent-hooks.md](./docs/agent-hooks.md).
 - Scan only packages a change adds or bumps: [docs/supply-deps.md](./docs/supply-deps.md).
 - Audit MCP servers already listed in client configs, without starting them: [docs/mcp-config-audit.md](./docs/mcp-config-audit.md).
+- Scan agent instruction files with `ultraprobe supply --rules`, MCP `scan_rules`, or hooks on write: [docs/rules-scan.md](./docs/rules-scan.md).
 
 ---
 
