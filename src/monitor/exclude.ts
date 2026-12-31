@@ -12,6 +12,18 @@ export interface MonitorConfig {
   exclude: string[]
 }
 
+/**
+ * Monitor output that a later scan must not treat as repository content.
+ * The workflow restores the previous baseline to `.ultraprobe/prev/baseline.json`
+ * before rescanning, and supply scan would otherwise read those finding excerpts.
+ */
+export const DEFAULT_MONITOR_EXCLUDES = [
+  '.ultraprobe/baseline.json',
+  '.ultraprobe/current.json',
+  '.ultraprobe/history',
+  '.ultraprobe/prev',
+] as const
+
 function normalize(path: string): string {
   return path.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '')
 }
@@ -40,5 +52,9 @@ export function loadMonitorConfig(root: string): MonitorConfig {
 }
 
 export function collectExcludes(root: string, cli: string[] = []): string[] {
-  return [...new Set([...loadMonitorConfig(root).exclude, ...cli.map(normalize).filter(Boolean)])]
+  return [...new Set([
+    ...DEFAULT_MONITOR_EXCLUDES,
+    ...loadMonitorConfig(root).exclude,
+    ...cli.map(normalize).filter(Boolean),
+  ])]
 }

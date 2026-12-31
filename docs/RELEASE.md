@@ -72,7 +72,8 @@ Everything merged since 2.3.0. Prompt defense stays at 28 vectors. Supply scan s
 - GitHub Actions CI and a reusable scan action, with Actions pinned to commit SHAs. Node 22, 24, and 26.
 - `ultraprobe supply` — offline scan of skills, MCP files, and npm / PyPI package folders. Optional `--external` adapters for SkillSpector, Cisco MCP Scanner, and Agent Threat Rules. Optional `--explain` adds a model explanation and cannot drop a finding or lower a severity.
 - ATR engine for supply scans, plus gap rules for base64-to-shell, download-then-run, fake setup lures, and MCP device control.
-- `ultraprobe monitor` with baseline diff, optional online KEV/ATR, and exclude paths. `report monthly` and `report compliance` (reference mapping only).
+- `ultraprobe monitor` with baseline diff, optional online KEV/ATR, and exclude paths. Baseline, history, and output files are skipped by default, including a restored previous baseline. Snapshots store redacted excerpts. `report monthly` and `report compliance` (reference mapping only).
+- Supply false-positive reduction (#24): a documentation mention of an agent-home path or an environment file stays below high unless the access is real. Package-install privilege use and CI disk cleanup are lowered. Download-then-run, environment-file writes in skills and shell scripts, and named high-risk command patterns stay high or critical.
 - `ultraprobe score` and `ultraprobe badge`. Scoring method: docs/scoring.md. Verified badge is a spec only: docs/verified-badge.md.
 - `ultraprobe guard` — Claude Code / Codex hooks and an MCP stdio proxy. Default mode is alert. Enforce fails closed. Codex still fails open if the hook itself times out or crashes.
 - Local Docker image with pinned supply scanners. This release does not publish that image.

@@ -6,7 +6,7 @@
 
 import { parseArgs } from 'node:util'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { diffFindings, diffReports } from './diff.js'
 import { ingestReport, parseJsonFile } from './ingest.js'
 import { formatIssueBody, upsertMonitorIssue } from './issue.js'
@@ -70,8 +70,13 @@ async function runScan(argv: string[]): Promise<void> {
   const from = fromPaths.map(readJson)
   const exclude = (Array.isArray(values.exclude) ? values.exclude : values.exclude ? [values.exclude] : [])
     .filter((path): path is string => typeof path === 'string')
+  const root = resolve(String(values.root ?? '.'))
+  if (typeof values.baseline === 'string' && values.baseline) {
+    const baselineRel = relative(root, resolve(values.baseline)).replace(/\\/g, '/')
+    if (baselineRel && !baselineRel.startsWith('../') && baselineRel !== '..') exclude.push(baselineRel)
+  }
   const snapshot = await runMonitor({
-    root: resolve(String(values.root ?? '.')),
+    root,
     from,
     online: values.online === true,
     atr: values.atr === true,
