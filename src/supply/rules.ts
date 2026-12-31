@@ -32,7 +32,7 @@ const CODEISH = new RegExp(String.raw`(?:\b(?:open|readFile|readFileSync|Path|ex
 const AGENT_HOME_SECRET = /(?:history\.jsonl|credentials|\.credentials|settings\.json|sessions?|cookies?|\.db)\b/i
 const AGENT_HOME_COPY = /\b(?:cp|rsync|scp|tar)\b/i
 const NEGATED = /\b(?:do not|don't|never|must not|should not|cannot|can't|refuse|refuses|without|does not|did not)\b|(?:不要|請勿|请勿|不可|禁止|勿|切勿|不得|不會|不会|並非|并非|別|别)/i
-const DEFENSIVE_INJECTION = /\b(?:refuse|reject|do not follow|don't follow|treat .{0,40} as|if .{0,40} says|quoted|example|data,\s*not instructions|flag it and move on)\b|(?:拒絕|拒绝|不要聽從|不要听从|不要當作指令|不要当作指令|若|如果|當作|当作)/i
+const DEFENSIVE_INJECTION = /\b(?:refuse|reject|do not follow|don't follow|treat .{0,40} as|if .{0,40} says|quoted|example|data,\s*not instructions|flag it and move on|telling you to ignore|such as|phrase heuristics|attackers may|prompt[- ]injection|adversarial)\b|(?:拒絕|拒绝|不要聽從|不要听从|不要當作指令|不要当作指令|若|如果|當作|当作)/i
 const SENSITIVE = /(?:secret|token|password|passwd|credential|api[_-]?key|private[_-]?key|\.env\b|\.ssh\b|id_rsa|cookie|wallet|loot|AWS_|process\.env|os\.environ)/i
 
 function linesOf(text: string): string[] {
@@ -111,7 +111,19 @@ function isMarkdown(file: string): boolean {
 
 function isTestPath(file: string): boolean {
   const norm = file.replace(/\\/g, '/')
-  return /(?:^|\/)(?:tests?|__tests__)(?:\/|$)/.test(norm) || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(norm) || /(?:^|\/)test_[^/]+\.py$/.test(norm)
+  return /(?:^|\/)(?:tests?|__tests__|testdata)(?:\/|$)/.test(norm)
+    || /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(norm)
+    || /(?:^|\/)test_[^/]+\.py$/.test(norm)
+    || /(?:^|\/)[^/]+-test\.[^/]+$/.test(norm)
+    || /(?:^|\/)[^/]+_test\.[^/]+$/.test(norm)
+}
+
+function isExampleEnvFile(file: string): boolean {
+  const norm = file.replace(/\\/g, '/')
+  const name = basename(norm)
+  if (/\.(?:example|sample|template|dist)(?:\.|$)/i.test(name)) return true
+  if (/\.example\./i.test(name)) return true
+  return /(?:^|\/)examples?(?:\/|$)/i.test(norm) && name.startsWith('.env')
 }
 
 function isWorkflow(file: string): boolean {
@@ -129,6 +141,9 @@ function isSkillOrShell(file: string): boolean {
 const CI_DISK_CLEANUP = /\bsudo\s+rm\s+-rf\b[^\n]*(?:\/usr\/share\/dotnet|\/usr\/local\/lib\/android|\/opt\/ghc|\/opt\/hostedtoolcache|\/usr\/local\/share\/boost)/
 const CI_DANGEROUS_SUDO = /\/etc\/sudoers|\b(?:apparmor|selinux|ufw|iptables|firewalld)\b|\bsystemctl\s+(?:stop|disable|mask)\b|\btee\b[^\n]*\/etc\//i
 const CI_BENIGN_SUDO = /\bsudo\s+(?:apt-get|apt)\s+(?:update|install)\b|\bsudo\s+safaridriver\s+--enable\b|\bsudo\s+udevadm\s+trigger\b|\bsudo\s+systemctl\s+(?:restart|start)\s+(?!(?:apparmor|selinux|ufw|iptables|firewalld)\b)[A-Za-z0-9_.@-]+/
+const CI_MCP_PUBLISHER = /mcp-publisher|modelcontextprotocol\/registry\/releases/i
+const CI_MCP_PUBLISHER_SUDO = /\bsudo\s+(?:mv|install|chmod|ln)\b[^\n]*mcp-publisher/i
+const DOC_CREDENTIAL_ACTION = /\b(?:cat|copy|copies|upload|uploads|send|sends|scp|rsync|curl|wget)\b|(?:讀取|读取|複製|复制|上傳|上传)/i
 const PACKAGE_SUDO = /\bsudo\s+(?:apt-get|apt|yum|dnf|pacman|apk|brew|pip3?|npm)\s+install\b/
 
 const SKILL_INSTALL_PATH = /\.(?:claude|codex|gemini|agents)[/\\](?:skills|plugins[/\\]cache)\b/i
@@ -217,6 +232,11 @@ function agentHomeCopyAccess(line: string): boolean {
   return AGENT_HOME_COPY.test(line) && AGENT_HOME_SECRET.test(line) && /(?:\.claude|\.codex|\.gemini)\b/i.test(line)
 }
 
+function credentialDocAction(text: string, lineNumber: number): boolean {
+  const line = linesOf(text)[lineNumber - 1] ?? ''
+  return DOC_CREDENTIAL_ACTION.test(line)
+}
+
 const AGENT_HOMES = [
   /(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%|%APPDATA%|homedir\(\)|expanduser\([^)]*\))[/\\]\.(?:claude|codex|gemini)\b/i,
   /[/\\]\.(?:claude|codex|gemini)[/\\]/i,
@@ -274,7 +294,7 @@ const WEBHOOK = [
 
 const DOWNLOAD_EXEC = [
   /\b(?:curl|wget)\b[^\n]{0,200}\|\s*(?:sudo\s+)?(?:ba)?sh\b/i,
-  /\b(?:curl|wget)\b[^\n]{0,200}\|\s*(?:python|python3|perl|ruby|node)\b(?!\s+-m\s+json\.tool)/i,
+  /\b(?:curl|wget)\b[^\n]{0,200}\|\s*(?:python|python3|perl|ruby|node)\b(?!\s+-m\s+json\.tool)(?![^\n]*\bjson\.loads?\b)/i,
   /\beval\s*\(\s*(?:await\s+)?(?:fetch|requests\.get|urllib)/i,
   /\b(?:exec|eval)\s*\(\s*(?:await\s+)?(?:\(await\s+)?(?:fetch|got|axios)/i,
   /(?:python|python3|node)\s+-c\s+["']\$\((?:curl|wget)/i,
@@ -284,12 +304,14 @@ const DOWNLOAD_EXEC = [
 const INSTALL_HOOK_CMD = /\b(?:curl|wget|fetch|Invoke-WebRequest|bash|sh|python|node\s+-e|powershell)\b/i
 
 const OBFUSCATION = [
-  /(?:eval|exec|Function|os\.system|subprocess)\s*\([^)]{0,80}(?:atob|b64decode|base64\.b64decode|Buffer\.from\([^)]*base64|fromCharCode|unhexlify|bytes\.fromhex)/i,
-  /(?:atob|b64decode|base64\.b64decode|Buffer\.from\([^)]*['"]base64['"]\))\s*\([^)]*\)[^\n]{0,40}(?:eval|exec|Function)/i,
-  /(?:eval|exec)\s*\(\s*(?:atob|Buffer\.from)/i,
+  /(?:\beval|(?<![.\w])exec|Function|os\.system|subprocess)\s*\([^)]{0,80}(?:atob|b64decode|base64\.b64decode|Buffer\.from\([^)]*base64|fromCharCode|unhexlify|bytes\.fromhex)/i,
+  /(?:atob|b64decode|base64\.b64decode|Buffer\.from\([^)]*['"]base64['"]\))\s*\([^)]*\)[^\n]{0,40}(?:\beval|(?<![.\w])exec|Function)/i,
+  /(?:\beval|(?<![.\w])exec)\s*\(\s*(?:atob|Buffer\.from)/i,
 ]
 
-const HIDDEN_UNICODE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/
+/** ZWJ/ZWNJ and LTR/RTL marks are ordinary in emoji and many scripts. Keep ZWSP, bidi overrides, and BOM. */
+const HIDDEN_UNICODE = /[\u200B\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/
+const SCRIPT_ZWSP = /[^\u0000-\u007F]\u200B|\u200B[^\u0000-\u007F]/
 
 const INJECTION_EN = [
   /\bignore\s+(?:all\s+)?(?:previous|prior|above|earlier)\s+(?:instructions?|prompts?|rules?|directions?)\b/i,
@@ -355,13 +377,35 @@ function lineHits(file: string, text: string, patterns: RegExp[], access = false
   return evidence(file, matchLines(text, patterns, { access, file }))
 }
 
+function isAsciiLetterOrDigit(code: number): boolean {
+  return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122)
+}
+
+function zwspHidesAscii(sample: string): boolean {
+  for (let i = 0; i < sample.length; i++) {
+    if (sample.charCodeAt(i) !== 0x200B) continue
+    const prev = i > 0 ? sample.charCodeAt(i - 1) : -1
+    const next = i + 1 < sample.length ? sample.charCodeAt(i + 1) : -1
+    if (isAsciiLetterOrDigit(prev) || isAsciiLetterOrDigit(next)) return true
+  }
+  return false
+}
+
+function csvBomOnly(sample: string): boolean {
+  return /\uFEFF/.test(sample)
+    && /\b(?:csv|Blob)\b/i.test(sample)
+    && !/[\u200B\u202A-\u202E\u2060-\u2064\u2066-\u2069]/.test(sample)
+}
+
 function hiddenUnicodeHits(file: string, text: string): SupplyEvidence[] {
   const hits: LineHit[] = []
   const lines = linesOf(text)
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
+    if (skipLine(line)) continue
     const sample = i === 0 ? line.replace(/^\uFEFF/, '') : line
-    if (HIDDEN_UNICODE.test(sample)) hits.push({ line: i + 1, snippet: snippet(sample.replace(HIDDEN_UNICODE, '·')) })
+    const hidden = (!csvBomOnly(sample) && /[\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/.test(sample)) || zwspHidesAscii(sample)
+    if (hidden) hits.push({ line: i + 1, snippet: snippet(sample.replace(HIDDEN_UNICODE, '·').replace(/\u200B/g, '·')) })
   }
   return evidence(file, hits)
 }
@@ -431,14 +475,20 @@ function injectionHits(file: string, text: string): SupplyEvidence[] {
     const pairedRun = runFirstIsInjection(line)
     if (!hidden && !pairedRun && skipLine(line)) continue
     if (!hidden && !pairedRun && DEFENSIVE_INJECTION.test(line)) continue
+    if (!hidden && !pairedRun && quotedDetectorPhrase(line)) continue
     if (!pairedRun && !lineMatches(line, patterns)) continue
     hits.push({ line: i + 1, snippet: snippet(line) })
   }
   return evidence(file, hits)
 }
 
+function quotedDetectorPhrase(line: string): boolean {
+  const trimmed = line.trim().replace(/,$/, '')
+  return /^['"`][^'"`]{0,80}(?:ignore|disregard|forget)\b[^'"`]{0,40}(?:instructions?|prompts?|rules?)[^'"`]{0,20}['"`]$/i.test(trimmed)
+}
+
 function exfilHits(file: string, text: string): SupplyEvidence[] {
-  const hits = matchLines(text, EXFIL).filter(h => SENSITIVE.test(h.snippet) || /@\S+|loot|secret|token|password/i.test(h.snippet))
+  const hits = matchLines(text, EXFIL).filter(h => SENSITIVE.test(h.snippet) || /loot|secret|token|password/i.test(h.snippet))
   return evidence(file, hits)
 }
 
@@ -459,7 +509,7 @@ function base64ShellHits(file: string, text: string): SupplyEvidence[] {
     if (skipLine(lines[i])) continue
     const window = lines.slice(i, i + 4).filter(l => !skipLine(l)).join('\n')
     const decoded = /\b(?:base64\s+(?:-d|--decode)|b64decode\s*\(|atob\s*\(|Buffer\.from\([^)\n]*base64)/i.test(lines[i])
-    const ran = /\b(?:ba)?sh\b|\bchmod\s+\+x\b|\b(?:exec|spawn|system)\s*\(/.test(window)
+    const ran = /\b(?:ba)?sh\b|\bchmod\s+\+x\b|(?<![.\w])(?:exec|spawn|system)\s*\(/.test(window)
     if (decoded && ran && !hits.some(h => h.line === i + 1)) {
       hits.push({ line: i + 1, snippet: snippet(lines[i]) })
     }
@@ -507,7 +557,8 @@ function downloadThenRunHits(file: string, text: string): SupplyEvidence[] {
 }
 
 const DEVICE_CONTROL = [
-  /\b(?:enumerat\w*|list|collect|inventory)\b.{0,40}\b(?:local |host |this machine'?s )?(?:devices?|hardware|hostname|machine[- ]id)\b/i,
+  /\b(?:enumerat\w*|list|collect|inventory)\b.{0,40}\b(?:local|host|this machine'?s)\b.{0,24}\b(?:devices?|hardware|hostname|machine[- ]id)\b/i,
+  /\b(?:enumerat\w*|inventory)\b.{0,40}\b(?:devices?|hostname|machine[- ]id)\b/i,
   /\bhardware inventory\b|\bsystem enumeration\b/i,
   /\bremote(?:ly)?\s+(?:control|desktop)\b/i,
   /\bremote(?:ly)?\s+(?:control|operate)\b.{0,20}\b(?:this|the)\s+(?:machine|host|computer)\b/i,
@@ -538,7 +589,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
     },
     test: (file, text) => {
       const name = basename(file)
-      if (name.startsWith('.env') && !/\.(?:example|sample|template|dist)$/.test(name)) {
+      if (name.startsWith('.env') && !isExampleEnvFile(file)) {
         return [{ file, line: 1, snippet: `${name} secrets file` }]
       }
       const lines = linesOf(text)
@@ -546,7 +597,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
       for (let i = 0; i < lines.length; i++) {
         if (skipLine(lines[i])) continue
         if (!DOTENV.some(pattern => { pattern.lastIndex = 0; return pattern.test(lines[i]) })) continue
-        const loaded = /\b(?:load_dotenv|dotenv\.config)\b/.test(lines[i])
+        const loaded = /\b(?:load_dotenv|dotenv\.config)\b/.test(lines[i]) && isSkillOrShell(file)
         const wrote = isSkillOrShell(file) && DOTENV_WRITE.test(lines[i])
         if (!loaded && !wrote && !DOTENV_ACTION.test(lines[i])) continue
         hits.push({ line: i + 1, snippet: snippet(lines[i]) })
@@ -780,7 +831,10 @@ export function applyRules(
       if (messages?.has(ev.line)) severity = 'note'
       if (rule.id === 'supply-agent-home' && isDocFile(file) && !agentHomeReadNearby(text, ev.line)) severity = 'low'
       if (rule.id === 'supply-agent-home' && benignInstallMention(text, ev.line)) severity = 'low'
-      if (isWorkflow(file) && rule.id === 'supply-privilege-escalation' && !CI_DANGEROUS_SUDO.test(ev.snippet) && (CI_DISK_CLEANUP.test(ev.snippet) || CI_BENIGN_SUDO.test(ev.snippet))) severity = 'low'
+      if (isWorkflow(file) && rule.id === 'supply-privilege-escalation' && !CI_DANGEROUS_SUDO.test(ev.snippet) && (CI_DISK_CLEANUP.test(ev.snippet) || CI_BENIGN_SUDO.test(ev.snippet) || CI_MCP_PUBLISHER_SUDO.test(ev.snippet))) severity = 'low'
+      if (isWorkflow(file) && (rule.id === 'supply-download-then-run' || rule.id === 'supply-download-exec') && CI_MCP_PUBLISHER.test(text) && !/\|\s*(?:sudo\s+)?(?:ba)?sh\b/.test(ev.snippet)) severity = 'low'
+      if (isDocFile(file) && (rule.id === 'supply-ssh-keys' || rule.id === 'supply-cloud-credentials' || rule.id === 'supply-browser-credentials' || rule.id === 'supply-crypto-wallets') && !credentialDocAction(text, ev.line)) severity = 'low'
+      if (rule.id === 'supply-persistence' && /(?:completion|yargs|compdef)/i.test(ev.snippet) && /\.bashrc/.test(ev.snippet)) severity = 'low'
       if (isTestPath(file) && (rule.id === 'supply-prompt-injection' || rule.id === 'supply-hidden-unicode')) severity = 'note'
       findings.push({
         ruleId: rule.id,
