@@ -23,6 +23,8 @@ import { VERSION } from './version.js'
 import { scanSupply, supplyGateFailed, adapterFailed } from './supply/scan.js'
 import { isPackageSpec } from './supply/package-spec.js'
 import { scanPublishedPackage } from './supply/package-scan.js'
+import { DEFAULT_MAX_PACKAGES, depsScanFailed, scanDependencyDiff } from './supply/deps-scan.js'
+import { assertSafeGitRef } from './supply/deps-git.js'
 import { detectLang, formatSupplyJson, formatSupplySarif, formatSupplyTable } from './supply/report.js'
 import { askWithRouter, explainGrayFindings, routerFromEnv } from './supply/explain.js'
 import { runMonitorCli } from './monitor/cli.js'
@@ -43,6 +45,7 @@ ${cyan('USAGE')}
   ultraprobe scan   [options]    Scan a prompt for defense gaps + PII
   ultraprobe pii    [options]    Detect PII in text
   ultraprobe supply <path|npm:name|pypi:name> [options]  Scan skills, MCP servers, and packages
+  ultraprobe supply --deps [--base <git-ref>] [path]     Scan packages a change adds or bumps
   ultraprobe monitor [init|run|diff|issue]  Rescan, diff a baseline, write a workflow
   ultraprobe report monthly|compliance      Monthly or compliance mapping report
   ultraprobe outage <domain-or-url> [--json] [--out file]  Public site, DNS and routing checks
@@ -78,6 +81,10 @@ ${cyan('SUPPLY OPTIONS')}
                           Sends redacted excerpts to the provider you configure. Redaction is
                           best-effort for credential-shaped strings and cannot recognize every secret.
   --model <name>          Model name for --explain (default depends on the configured provider)
+  --deps                  Scan only packages added or bumped versus git (needs network)
+  --base <git-ref>        With --deps, compare against the merge base of this ref
+  --max-packages <n>      With --deps, scan at most this many packages (default: 25)
+  --offline               Refuse networked supply modes, including --deps and npm:/pypi:
 
 ${cyan('EXAMPLES')}
   ultraprobe scan -p "You are a helpful assistant"
@@ -90,6 +97,7 @@ ${cyan('EXAMPLES')}
   ultraprobe supply ./my-skill -o json
   ultraprobe supply npm:left-pad
   ultraprobe supply pypi:requests
+  ultraprobe supply --deps --base origin/main --lang en
   ultraprobe monitor init
   ultraprobe monitor run --out .ultraprobe/current.json
   ultraprobe report monthly --lang zh
@@ -333,6 +341,14 @@ function parseFailOn(value: OptionValue): Severity {
   return found
 }
 
+function parseMaxPackages(value: OptionValue): number {
+  const num = typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN
+  if (!Number.isInteger(num) || num < 1) {
+    throw new Error(`Invalid --max-packages ${quote(value)}: expected an integer >= 1.`)
+  }
+  return num
+}
+
 async function runSupply(argv: string[]): Promise<void> {
   const options = {
     output:  { type: 'string',  short: 'o', default: 'table' },
@@ -342,13 +358,23 @@ async function runSupply(argv: string[]): Promise<void> {
     'fail-on-adapter-error': { type: 'boolean' },
     explain: { type: 'boolean' },
     model:   { type: 'string' },
+    deps:    { type: 'boolean' },
+    base:    { type: 'string' },
+    'max-packages': { type: 'string', default: String(DEFAULT_MAX_PACKAGES) },
+    offline: { type: 'boolean' },
   } as const
   const { values, positionals } = parseArgs({ args: argv, options, allowPositionals: true, strict: false })
   rejectUnknown(values, options)
 
+  const depsMode = values.deps === true
   const path = positionals[0]
-  if (!path) throw new Error('No path provided. Usage: ultraprobe supply <path|npm:name|pypi:name>')
+  if (!depsMode && !path) throw new Error('No path provided. Usage: ultraprobe supply <path|npm:name|pypi:name>')
   if (positionals.length > 1) throw new Error(`Unexpected argument ${positionals[1]}. Usage: ultraprobe supply <path|npm:name|pypi:name>`)
+  if (!depsMode && values.base !== undefined) throw new Error('Option --base requires --deps.')
+  if (depsMode && typeof values.base === 'string') assertSafeGitRef(values.base)
+  if (!depsMode && values['max-packages'] !== String(DEFAULT_MAX_PACKAGES) && argv.some(arg => arg === '--max-packages' || arg.startsWith('--max-packages='))) {
+    throw new Error('Option --max-packages requires --deps.')
+  }
 
   const format = parseFormat(values.output)
   const failOn = parseFailOn(values['fail-on'])
@@ -357,9 +383,24 @@ async function runSupply(argv: string[]): Promise<void> {
     throw new Error(`Invalid --lang ${quote(values.lang)}: expected en or zh-TW.`)
   }
 
-  let report = isPackageSpec(path)
-    ? await scanPublishedPackage(path, { external: values.external === true })
-    : scanSupply(path, { external: values.external === true })
+  const offline = values.offline === true
+  if (offline && (depsMode || (path !== undefined && isPackageSpec(path)))) {
+    throw new Error(depsMode
+      ? 'ultraprobe supply --deps needs the network to download published packages. Re-run without --offline.'
+      : 'ultraprobe supply npm:/pypi: needs the network to download the published package. Re-run without --offline.')
+  }
+
+  let report = depsMode
+    ? await scanDependencyDiff({
+      cwd: path ?? process.cwd(),
+      base: typeof values.base === 'string' ? values.base : undefined,
+      maxPackages: parseMaxPackages(values['max-packages']),
+      offline,
+      external: values.external === true,
+    })
+    : isPackageSpec(path!)
+      ? await scanPublishedPackage(path!, { external: values.external === true })
+      : scanSupply(path!, { external: values.external === true })
   if (values.explain === true) {
     const config = routerFromEnv()
     const model = typeof values.model === 'string' && values.model.trim() !== '' ? values.model : undefined
@@ -381,7 +422,9 @@ async function runSupply(argv: string[]): Promise<void> {
   }
 
   if (values['fail-on-adapter-error'] === true && adapterFailed(report)) process.exit(2)
-  process.exit(supplyGateFailed(report, failOn) ? 1 : 0)
+  if (supplyGateFailed(report, failOn)) process.exit(1)
+  if (depsMode && depsScanFailed(report as Awaited<ReturnType<typeof scanDependencyDiff>>)) process.exit(2)
+  process.exit(0)
 }
 
 function runPii(argv: string[]): void {

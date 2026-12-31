@@ -42,6 +42,23 @@ export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): strin
     lines.push(dim(`${zh ? '套件' : 'Package'}: ${pkg.ecosystem}:${pkg.name}@${pkg.version}`))
     lines.push(dim(`${zh ? '完整性' : 'Integrity'}: ${pkg.integrity.algorithm} ${integrity}`))
   }
+  if (report.deps) {
+    const deps = report.deps
+    lines.push(dim(`${zh ? '基準' : 'Base'}: ${deps.base}`))
+    lines.push(dim(`${zh ? '比較' : 'Compare'}: ${deps.compare}`))
+    lines.push(dim(
+      `${zh ? '已掃描' : 'Scanned'}: ${deps.scanned.length}  ${zh ? '略過' : 'Skipped'}: ${deps.skipped.length}  ${zh ? '失敗' : 'Failed'}: ${deps.failed.length}`,
+    ))
+    for (const item of deps.scanned) {
+      lines.push(dim(`  ${zh ? '掃描' : 'scanned'} ${item.spec}  ${zh ? '發現' : 'findings'}: ${item.findings}`))
+    }
+    for (const item of deps.skipped) {
+      lines.push(yellow(`  ${zh ? '略過' : 'skipped'} ${item.ecosystem}:${item.name}  ${item.reason}`))
+    }
+    for (const item of deps.failed) {
+      lines.push(red(`  ${zh ? '失敗' : 'failed'} ${item.spec}  ${item.error}`))
+    }
+  }
   lines.push(dim(`${zh ? '項目' : 'Items'}: ${report.summary.items}  ${zh ? '發現' : 'Findings'}: ${report.summary.findings}`))
   lines.push('')
 
@@ -152,11 +169,12 @@ export function formatSupplySarif(report: SupplyReport): string {
           rules,
         },
       },
-      ...(report.explanations || report.package
+      ...(report.explanations || report.package || report.deps
         ? {
           properties: {
             ...(report.explanations ? { explanations: report.explanations } : {}),
             ...(report.package ? { package: report.package } : {}),
+            ...(report.deps ? { deps: report.deps } : {}),
           },
         }
         : {}),
