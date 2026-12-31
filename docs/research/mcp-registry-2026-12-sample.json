@@ -1,0 +1,2320 @@
+{
+  "fetchedAt": "2026-12-31T11:45:34Z",
+  "registry": "https://registry.modelcontextprotocol.io/v0.1/servers?version=latest",
+  "registryLatestCount": 113052,
+  "method": "From registry latest active GitHub-backed servers fetched 2026-12-31, exclude December 2026 registry names and GitHub URLs, dedupe by owner/repo keeping first registry name, sort by registry name, take 280 evenly spaced indices. Clone failures are skipped and replaced by the next unused candidate in name order.",
+  "candidateCount": 47817,
+  "cloneAttempts": 299,
+  "cloned": 250,
+  "skipped": [
+    {
+      "name": "ai.klipy/klipy",
+      "github": "https://github.com/klipyai/poc-nextjs-nylas",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/klipyai/poc-nextjs-nylas.git/' not found\n"
+    },
+    {
+      "name": "com.llmworth/mcp",
+      "github": "https://github.com/loofare/llmworth-mcp",
+      "status": "missing_subfolder",
+      "error": "1489411809"
+    },
+    {
+      "name": "com.mareaalcalina/storefront",
+      "github": "https://github.com/irvmar/marea-alcalina-mcp-server",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/irvmar/marea-alcalina-mcp-server.git/' not found\n"
+    },
+    {
+      "name": "com.propsynapse/property-intelligence",
+      "github": "https://github.com/rezer-bleede/prop-intel-data",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/rezer-bleede/prop-intel-data.git/' not found\n"
+    },
+    {
+      "name": "com.rentandrugshield/mcp-server",
+      "github": "https://github.com/sonnyman2014/solana-rent-rug-shield-mcp",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/sonnyman2014/solana-rent-rug-shield-mcp.git/' not found\n"
+    },
+    {
+      "name": "com.satoplayer/sato",
+      "github": "https://github.com/rhengg/sato-mcp",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/rhengg/sato-mcp.git/' not found\n"
+    },
+    {
+      "name": "com.shiftinbits/constellation",
+      "github": "https://github.com/ShiftinBits/constellation-mcp",
+      "status": "missing_subfolder",
+      "error": "1058830668"
+    },
+    {
+      "name": "cz.audioknihy/catalog",
+      "github": "https://github.com/H2ejctu/audioknihy-cz",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/H2ejctu/audioknihy-cz.git/' not found\n"
+    },
+    {
+      "name": "dev.mayleaf/partnerroi",
+      "github": "https://github.com/mayleaf/partnerroi",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/mayleaf/partnerroi.git/' not found\n"
+    },
+    {
+      "name": "io.github.Eyephonique/mcp-registry",
+      "github": "https://github.com/Eyephonique/mcp-registry",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/Eyephonique/mcp-registry.git/' not found\n"
+    },
+    {
+      "name": "io.github.Fluke-Studio/uk-business-intelligence",
+      "github": "https://github.com/Fluke-Studio/uk-business-intelligence-mcp",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/Fluke-Studio/uk-business-intelligence-mcp.git/' not found\n"
+    },
+    {
+      "name": "io.github.GriffMurder/straws-site",
+      "github": "https://github.com/GriffMurder/straws-website",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/GriffMurder/straws-website.git/' not found\n"
+    },
+    {
+      "name": "io.github.MISHHF93/hexashield",
+      "github": "https://github.com/MISHHF93/HexaShield",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/MISHHF93/HexaShield.git/' not found\n"
+    },
+    {
+      "name": "io.github.MatthewSherlin/mushroomdb",
+      "github": "https://github.com/MatthewSherlin/mushroomdb",
+      "status": "missing_subfolder",
+      "error": "1334631677"
+    },
+    {
+      "name": "io.github.MkFastHQ/haitang",
+      "github": "https://github.com/MkFastHQ/mkfast-haitang",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/MkFastHQ/mkfast-haitang.git/' not found\n"
+    },
+    {
+      "name": "io.github.alphaonedev/ai-memory",
+      "github": "https://github.com/alphaonedev/ai-memory-mcp",
+      "status": "too_large",
+      "error": "scan tree 183430343 bytes"
+    },
+    {
+      "name": "io.github.chenzhiwei951/trademesh-mcp-api",
+      "github": "https://github.com/chenzhiwei951/trademesh-mcp-api",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/chenzhiwei951/trademesh-mcp-api.git/' not found\n"
+    },
+    {
+      "name": "io.github.chunxiaoxx/nautilus-compass",
+      "github": "https://github.com/chunxiaoxx/nautilus-compass",
+      "status": "too_large",
+      "error": "scan tree 187974400 bytes"
+    },
+    {
+      "name": "io.github.cnucho/methodiq-tools",
+      "github": "https://github.com/cnucho/mcp-pptx-tools",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/cnucho/mcp-pptx-tools.git/' not found\n"
+    },
+    {
+      "name": "io.github.crp4222/pmq",
+      "github": "https://github.com/crp4222/pmq",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/crp4222/pmq.git/' not found\n"
+    },
+    {
+      "name": "io.github.devantler-tech/ksail",
+      "github": "https://github.com/devantler-tech/ksail",
+      "status": "missing_subfolder",
+      "error": "737584922"
+    },
+    {
+      "name": "io.github.economic-agent/fundingradar-mcp",
+      "github": "https://github.com/economic-agent/fundingradar-mcp",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/economic-agent/fundingradar-mcp.git/' not found\n"
+    },
+    {
+      "name": "io.github.fadnavismehul/sql-preview",
+      "github": "https://github.com/fadnavismehul/sql-preview",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/fadnavismehul/sql-preview.git/' not found\n"
+    },
+    {
+      "name": "io.github.fiberfinder/telecom-truth",
+      "github": "https://github.com/fiberfinder/ff-app",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/fiberfinder/ff-app.git/' not found\n"
+    },
+    {
+      "name": "io.github.kdurepo/seed-mcp",
+      "github": "https://github.com/kdurepo/seed_mcp",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/kdurepo/seed_mcp.git/' not found\n"
+    },
+    {
+      "name": "io.github.ljwzhaoxiaoniu/tsm-core-dlr",
+      "github": "https://github.com/ljwzhaoxiaoniu/DLR",
+      "status": "too_large",
+      "error": "scan tree 185026813 bytes"
+    },
+    {
+      "name": "io.github.mctx-ai/bible",
+      "github": "https://github.com/mctx-ai/bible-mcp-server",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/mctx-ai/bible-mcp-server.git/' not found\n"
+    },
+    {
+      "name": "io.github.mrfentmen/bored-mcp",
+      "github": "https://github.com/mrfentmen/bored-mcp",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/mrfentmen/bored-mcp.git/' not found\n"
+    },
+    {
+      "name": "io.github.mrfentmen/jokes-mcp",
+      "github": "https://github.com/mrfentmen/jokes-mcp",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/mrfentmen/jokes-mcp.git/' not found\n"
+    },
+    {
+      "name": "io.github.mrfentmen/vatsim-mcp",
+      "github": "https://github.com/mrfentmen/vatsim-mcp",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/mrfentmen/vatsim-mcp.git/' not found\n"
+    },
+    {
+      "name": "io.github.no-human-ai/no_human",
+      "github": "https://github.com/no-human-ai/no_human",
+      "status": "missing_subfolder",
+      "error": "1324170924"
+    },
+    {
+      "name": "io.github.nsangwan/clearrecon",
+      "github": "https://github.com/nsangwan/clearrecon",
+      "status": "missing_subfolder",
+      "error": "1494059303"
+    },
+    {
+      "name": "io.github.oriancy/oriancy-mcp-servers",
+      "github": "https://github.com/oriancy/oriancy-mcp-servers",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/oriancy/oriancy-mcp-servers.git/' not found\n"
+    },
+    {
+      "name": "io.github.pairbook-io/pairbook-mcp",
+      "github": "https://github.com/pairbook-io/pairbook-mcp",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/pairbook-io/pairbook-mcp.git/' not found\n"
+    },
+    {
+      "name": "io.github.rogerberent-netizen/docverdict",
+      "github": "https://github.com/rogerberent-netizen/docverdict",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/rogerberent-netizen/docverdict.git/' not found\n"
+    },
+    {
+      "name": "io.github.shakeelamjid/agentreeve",
+      "github": "https://github.com/shakeelamjid/agentreeveII",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/shakeelamjid/agentreeveII.git/' not found\n"
+    },
+    {
+      "name": "io.github.theluckystrike/drug-shortage-list-mcp",
+      "github": "https://github.com/theluckystrike/drug-shortage-list-mcp",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/theluckystrike/drug-shortage-list-mcp.git/' not found\n"
+    },
+    {
+      "name": "io.github.theluckystrike/netherlands-overheid-ckan-mcp",
+      "github": "https://github.com/theluckystrike/netherlands-overheid-ckan-mcp",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/theluckystrike/netherlands-overheid-ckan-mcp.git/' not found\n"
+    },
+    {
+      "name": "io.github.theluckystrike/uk-postcodes-crime-risk-mcp",
+      "github": "https://github.com/theluckystrike/uk-postcodes-crime-risk-mcp",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/theluckystrike/uk-postcodes-crime-risk-mcp.git/' not found\n"
+    },
+    {
+      "name": "io.github.toolweather/toolweather",
+      "github": "https://github.com/toolweather/toolweather",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/toolweather/toolweather.git/' not found\n"
+    },
+    {
+      "name": "io.github.wangkant/corroborate",
+      "github": "https://github.com/wangkant/corroborate",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/wangkant/corroborate.git/' not found\n"
+    },
+    {
+      "name": "io.github.xfloukiex-lab/conquerors-haki",
+      "github": "https://github.com/xfloukiex-lab/conquerors-haki",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/xfloukiex-lab/conquerors-haki.git/' not found\n"
+    },
+    {
+      "name": "net.agentsplit/agentsplit",
+      "github": "https://github.com/freeman-jiang/agentsplit",
+      "status": "missing_subfolder",
+      "error": "1397030978"
+    },
+    {
+      "name": "network.ethos/api",
+      "github": "https://github.com/trust-ethos/api-docs",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/trust-ethos/api-docs.git/' not found\n"
+    },
+    {
+      "name": "org.bibooks/bibooks",
+      "github": "https://github.com/greysonbmiller/bibooks-mcp",
+      "status": "missing_subfolder",
+      "error": "1436666742"
+    },
+    {
+      "name": "top.miaotuo/miaotuo-quote",
+      "github": "https://github.com/MiaoTuoTop/miaotuo",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/MiaoTuoTop/miaotuo.git/' not found\n"
+    },
+    {
+      "name": "ai.ambix/ambix",
+      "github": "https://github.com/ambix-ai/mcp",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/ambix-ai/mcp.git/' not found\n"
+    },
+    {
+      "name": "ai.amz666/amz666-mcp",
+      "github": "https://github.com/amz666-ai/amz666-mcp",
+      "status": "missing_subfolder",
+      "error": "1497630521"
+    },
+    {
+      "name": "ai.argushq/enforcement-database",
+      "github": "https://github.com/andrewjgaber-commits/empire-distribution",
+      "status": "clone_failed",
+      "error": "remote: Repository not found.\nfatal: repository 'https://github.com/andrewjgaber-commits/empire-distribution.git/' not found\n"
+    }
+  ],
+  "officialServersRepo": {
+    "github": "https://github.com/modelcontextprotocol/servers",
+    "sha": "aeb33c4a7f9761f1428760579209344cbb7cb997",
+    "servers": [
+      "everything",
+      "fetch",
+      "filesystem",
+      "git",
+      "memory",
+      "sequentialthinking",
+      "time"
+    ]
+  },
+  "items": [
+    {
+      "name": "ac.newscience/scientific-discovery-evaluator",
+      "version": "1.1.0",
+      "github": "https://github.com/founden-bot/biotech-event-data",
+      "subfolder": "",
+      "sha": "6b1bc43f7d3585fbd41bdaef89b1283f94bb14be",
+      "bytes": 1874059
+    },
+    {
+      "name": "ai.cofoundagent/cofound",
+      "version": "1.0.0",
+      "github": "https://github.com/cofound-agent/plugin",
+      "subfolder": "",
+      "sha": "0de6b5f1869116e42ccd49b22d0769acad8c153e",
+      "bytes": 69097
+    },
+    {
+      "name": "ai.fluum/mcp",
+      "version": "1.0.3",
+      "github": "https://github.com/fluum-ai/fluum-mcp",
+      "subfolder": "",
+      "sha": "dca7bad201d93b166b36299bba090ca92da75377",
+      "bytes": 97751
+    },
+    {
+      "name": "ai.novence/mcp",
+      "version": "0.1.3",
+      "github": "https://github.com/Novence-ai/mcp",
+      "subfolder": "",
+      "sha": "581d6866e2919510c55f3f507f8d86c373569619",
+      "bytes": 2908356
+    },
+    {
+      "name": "ai.reshare/reshare",
+      "version": "1.1.0",
+      "github": "https://github.com/reshareai/agents",
+      "subfolder": "",
+      "sha": "964fdd4c87cafd5cb585e67ddd9439ca0414d24d",
+      "bytes": 154898
+    },
+    {
+      "name": "ai.smithery/cc25a-openai-api-agent-project123123123",
+      "version": "1.14.0",
+      "github": "https://github.com/cc25a/openai-api-agent-project",
+      "subfolder": "",
+      "sha": "29180219ce087518a27efc223096868b263efc4c",
+      "bytes": 310465
+    },
+    {
+      "name": "ai.tanvo/tanvo-mcp",
+      "version": "0.2.1",
+      "github": "https://github.com/tanvoai/tanvo-mcp",
+      "subfolder": "",
+      "sha": "5ce10594122c46d7fc11f2fdef17363b1ef37863",
+      "bytes": 107238
+    },
+    {
+      "name": "ai.wellnessproject/wellness-project",
+      "version": "1.2.1",
+      "github": "https://github.com/turnnoblindeye/wellness-project-mcp",
+      "subfolder": "",
+      "sha": "b4b24756502351ce57d88ec8b0aec7baf511778f",
+      "bytes": 1054500
+    },
+    {
+      "name": "app.creatordb/mcp",
+      "version": "1.14.1",
+      "github": "https://github.com/CreatorDB/creatordb-mcp-server",
+      "subfolder": "",
+      "sha": "88b206df09a0270e5eb2b68dc934e81e67f57f3a",
+      "bytes": 2280144
+    },
+    {
+      "name": "app.lucid.mcp/lucid",
+      "version": "1.0.0",
+      "github": "https://github.com/lucidsoftware/lucid-mcp-server",
+      "subfolder": "",
+      "sha": "696335cbaf46a95f2144f29da57ff58f206cca27",
+      "bytes": 1374515
+    },
+    {
+      "name": "app.somiya/mcp",
+      "version": "0.1.1",
+      "github": "https://github.com/yankevych/somiya-mcp",
+      "subfolder": "",
+      "sha": "12086ba23b66baca75b4b0c3327eb7dd23218966",
+      "bytes": 52524
+    },
+    {
+      "name": "audio.everlit/mcp",
+      "version": "1.22.0",
+      "github": "https://github.com/everlit-audio/everlit-mcp",
+      "subfolder": "",
+      "sha": "170f58d7a363e2d1779d6658c4cd6b6f5d195736",
+      "bytes": 8310
+    },
+    {
+      "name": "cc.eu.gaoyaguo/us-retirement-2027",
+      "version": "1.0.0",
+      "github": "https://github.com/287523023qq-hue/max401k-2027",
+      "subfolder": "",
+      "sha": "096b1a4462eeb4f7d0dd947e9fef99c826769987",
+      "bytes": 269947
+    },
+    {
+      "name": "co.3dstudio.app/ai-render",
+      "version": "1.1.4",
+      "github": "https://github.com/samkostabi/3dstudio-ai-render-mcp",
+      "subfolder": "",
+      "sha": "79a3b307074951fa5b2e1e871068a7d79aa88309",
+      "bytes": 32160
+    },
+    {
+      "name": "co.uscistracker/mcp",
+      "version": "1.1.0",
+      "github": "https://github.com/uscistracker/case-tracker-mcp",
+      "subfolder": "",
+      "sha": "0205424bb3bc4b0b5c45214e70d25d8845f107a9",
+      "bytes": 70367
+    },
+    {
+      "name": "com.agenticcontrolplane/acp-mcp-server",
+      "version": "0.3.0",
+      "github": "https://github.com/davidcrowe/acp-mcp-server",
+      "subfolder": "",
+      "sha": "c360441dace76cb5ea11abfbbed59f70f1687e64",
+      "bytes": 96355
+    },
+    {
+      "name": "com.americassuretybonds/surety-bonds",
+      "version": "1.0.7",
+      "github": "https://github.com/AmericasSuretyBonds/americassuretybonds-mcp",
+      "subfolder": "",
+      "sha": "c1ce0d1352aafe2711125b6ad10536405540a1e4",
+      "bytes": 3193
+    },
+    {
+      "name": "com.autmtn/global-ai-depth-index",
+      "version": "1.0.1",
+      "github": "https://github.com/autmtn-ai/global-ai-depth-index",
+      "subfolder": "",
+      "sha": "79b4c40594fad62d083c3b3f84b967247af79367",
+      "bytes": 4103943
+    },
+    {
+      "name": "com.bluente/translate",
+      "version": "1.0.0",
+      "github": "https://github.com/Bluente/bluente-translate-mcp-server",
+      "subfolder": "",
+      "sha": "329b8776b4612f6bdf1c6b6ed984e2abdfaee138",
+      "bytes": 154713
+    },
+    {
+      "name": "com.chartforgeai/chartforge",
+      "version": "0.2.1",
+      "github": "https://github.com/crawde/chartforge-mcp",
+      "subfolder": "",
+      "sha": "c106d07a252a68d1a57b4ed2fe83838098f24a78",
+      "bytes": 82051
+    },
+    {
+      "name": "com.controlplane/mcp",
+      "version": "1.0.1",
+      "github": "https://github.com/controlplane-com/ai-plugin",
+      "subfolder": "",
+      "sha": "cee578f90aa72f75d9e9883cf004bab2af24fda6",
+      "bytes": 612903
+    },
+    {
+      "name": "com.datawebot/datawebot",
+      "version": "1.0.0",
+      "github": "https://github.com/datawebot/datawebot-mcp",
+      "subfolder": "",
+      "sha": "47a8c22692301d651bdb39bc0b11c783b2fa6a67",
+      "bytes": 173842
+    },
+    {
+      "name": "com.domainkicks/domainkicks",
+      "version": "1.0.2",
+      "github": "https://github.com/genxiscom/domainkicks-mcp",
+      "subfolder": "",
+      "sha": "9ae44e5dd72febf11aeb579cdb194103f57340c6",
+      "bytes": 6459
+    },
+    {
+      "name": "com.evendo/places",
+      "version": "0.2.0",
+      "github": "https://github.com/evendo-ai/evendo-mcp",
+      "subfolder": "",
+      "sha": "7d594ee4bc413173eaf65052901e42e0e78ad68f",
+      "bytes": 122782
+    },
+    {
+      "name": "com.flipletters/mcp",
+      "version": "0.3.2",
+      "github": "https://github.com/Terahertz-Inc/flipletters-mcp",
+      "subfolder": "",
+      "sha": "5a3b43005d4597109e82b452ade47f99c84a7df3",
+      "bytes": 21471
+    },
+    {
+      "name": "com.getmcpads/amazon-ads",
+      "version": "1.1.0",
+      "github": "https://github.com/get-mcp-ads/amazon-ads-mcp-server",
+      "subfolder": "",
+      "sha": "d7858dc8a146a8f85f5ae802d541f2a16cd55e88",
+      "bytes": 1078181
+    },
+    {
+      "name": "com.growsurf/growsurf",
+      "version": "0.19.45",
+      "github": "https://github.com/growsurf/growsurf-mcp",
+      "subfolder": "",
+      "sha": "624d449b571de11315a43ae8fe52513ebcc2400d",
+      "bytes": 1324828
+    },
+    {
+      "name": "com.humantaste/humantaste",
+      "version": "0.4.0",
+      "github": "https://github.com/humantaste-com/humantaste",
+      "subfolder": "",
+      "sha": "681b91467eb358c4615275133bb2623d523e1391",
+      "bytes": 85728
+    },
+    {
+      "name": "com.irkumo/irkumo-mcp",
+      "version": "0.1.2",
+      "github": "https://github.com/ozumin-dev/irkumo-mcp",
+      "subfolder": "",
+      "sha": "796c4237b0300a9f32bfdbf2587cc4b523a89a8a",
+      "bytes": 146344
+    },
+    {
+      "name": "com.kktcozelegitim/special-education-guide",
+      "version": "1.2.0",
+      "github": "https://github.com/muratcanyalin/talk-with-ewa-aac",
+      "subfolder": "",
+      "sha": "cab1b603373e081f28689225c86b84ba2baf57ea",
+      "bytes": 6939
+    },
+    {
+      "name": "com.mambabuilt/mcp-ecommerce-store-discovery",
+      "version": "1.0.4",
+      "github": "https://github.com/mambalabsdev/mcp-ecommerce-store-discovery",
+      "subfolder": "",
+      "sha": "62689ddbcad64e2abafd4d090eba08714931a4fb",
+      "bytes": 142462
+    },
+    {
+      "name": "com.mock-server/mockserver",
+      "version": "9.4.1",
+      "github": "https://github.com/mock-server/mockserver-monorepo",
+      "subfolder": "",
+      "sha": "edf521b7c5d3f38cc176bf9a8ceb92672980c258",
+      "bytes": 118788687
+    },
+    {
+      "name": "com.nocticas/nocticas",
+      "version": "0.69.0",
+      "github": "https://github.com/Low-Latency-Labs/nocticas-action",
+      "subfolder": "",
+      "sha": "e47e5aa2cbf90e692cec0d902adf967f71891819",
+      "bytes": 13166
+    },
+    {
+      "name": "com.ordinexdata/mcp",
+      "version": "0.18.0",
+      "github": "https://github.com/svandam1988/ordinex-mcp",
+      "subfolder": "",
+      "sha": "b5639b7d869273b192d32c9096257ddd1ef913c4",
+      "bytes": 146748
+    },
+    {
+      "name": "com.pickshade/pickshade",
+      "version": "0.2.0",
+      "github": "https://github.com/tenzo-run/pickshade-mcp",
+      "subfolder": "packages/mcp",
+      "sha": "34ad0551d84ab955e9ddd4ee8367f9d151b9bc91",
+      "bytes": 17121
+    },
+    {
+      "name": "com.solmarrow/mcp",
+      "version": "1.0.1",
+      "github": "https://github.com/Shakil197/solmarrow-mcp",
+      "subfolder": "",
+      "sha": "6f01c105dae30dea1ca68e2be0a3952471815db1",
+      "bytes": 276091
+    },
+    {
+      "name": "com.sunago-matrix/matrix",
+      "version": "0.3.0",
+      "github": "https://github.com/frederikkorff-collab/sunago-matrix-mcp",
+      "subfolder": "",
+      "sha": "573243dd0b6670ba00520dfa2a181946b17c71bd",
+      "bytes": 147491
+    },
+    {
+      "name": "com.thebitcoinrainbow/the-bitcoin-rainbow",
+      "version": "0.1.1",
+      "github": "https://github.com/wdlcmu/btc-rainbow",
+      "subfolder": "",
+      "sha": "01138ddf3f9ee3beb7a9a30ea5ac9fef7ec6d77c",
+      "bytes": 1281269
+    },
+    {
+      "name": "com.transcodely/mcp",
+      "version": "1.1.0",
+      "github": "https://github.com/transcodely/mcp",
+      "subfolder": "",
+      "sha": "4993f48e28a6e49776038ed874fd5efa640d73e7",
+      "bytes": 339057
+    },
+    {
+      "name": "com.usecarscout/mcp",
+      "version": "1.0.2",
+      "github": "https://github.com/brunoamorim39/carscout-mcp",
+      "subfolder": "",
+      "sha": "39e7370c6bbb4ebc5e3b14246fa8f5c7f586b5b3",
+      "bytes": 4131
+    },
+    {
+      "name": "com.voyagehacks/travel",
+      "version": "2.1.0",
+      "github": "https://github.com/voyagehacks-com/mcp-server",
+      "subfolder": "",
+      "sha": "5ebeb34baddca51069e28a3410b5e9e0bc0c8a52",
+      "bytes": 218667
+    },
+    {
+      "name": "com.xactum/oracle",
+      "version": "0.1.1",
+      "github": "https://github.com/xactum/xactum-client",
+      "subfolder": "",
+      "sha": "58cde62bd0ee533c9a597ce086ad7231bdacab89",
+      "bytes": 94659
+    },
+    {
+      "name": "dev.calotype/screenshot",
+      "version": "0.1.2",
+      "github": "https://github.com/skewbald-labs/calotype",
+      "subfolder": "",
+      "sha": "36a79ce55cd336f48ed1b7caf8ac7bb490b0fcaa",
+      "bytes": 2065000
+    },
+    {
+      "name": "dev.cotlet/tebra",
+      "version": "1.0.0",
+      "github": "https://github.com/cotlet-connect/tebra-mcp",
+      "subfolder": "",
+      "sha": "f0f9e8160ed447ba6537603ed8ae672c1113f3b0",
+      "bytes": 260283
+    },
+    {
+      "name": "dev.jarbaslabs.license-as-of/license-as-of",
+      "version": "0.3.1",
+      "github": "https://github.com/jarbaslabs/license-as-of",
+      "subfolder": "",
+      "sha": "cc510c2af03e48ab85dafb3323694b6703abbfd2",
+      "bytes": 313203
+    },
+    {
+      "name": "dev.pitchapi/mcp",
+      "version": "0.1.3",
+      "github": "https://github.com/pitchapi/mcp",
+      "subfolder": "",
+      "sha": "69b58bfaa16e6b1ad8a00c7f9d4d5849cb45f932",
+      "bytes": 261455
+    },
+    {
+      "name": "dev.symbioza/symbioza",
+      "version": "1.0.1",
+      "github": "https://github.com/symbioza/claude-plugin",
+      "subfolder": "",
+      "sha": "9c10ed9e0e06b1c7bf9c4c93f98dc19e896d2615",
+      "bytes": 698360
+    },
+    {
+      "name": "dev.zop/zopdev-mcp",
+      "version": "1.28.0",
+      "github": "https://github.com/zopdev/mcp",
+      "subfolder": "",
+      "sha": "d156dad73892b37e080ae4198847a782be3a102c",
+      "bytes": 336923
+    },
+    {
+      "name": "fm.pincast/mcp",
+      "version": "0.2.2",
+      "github": "https://github.com/pincastFM/pincast-mcp",
+      "subfolder": "",
+      "sha": "6341b638c99f310a652e7c82fdd4791653952e82",
+      "bytes": 531929
+    },
+    {
+      "name": "id.tokolaku/mcp",
+      "version": "1.0.0",
+      "github": "https://github.com/Rustam335/tokolaku-mcp",
+      "subfolder": "",
+      "sha": "bcda378e047cecd142fdfca2c4723314040460ec",
+      "bytes": 3400
+    },
+    {
+      "name": "io.browserless/mcp",
+      "version": "1.60.0",
+      "github": "https://github.com/browserless/browserless-mcp",
+      "subfolder": "",
+      "sha": "a64ab592d0c82e948f1b6d691a28aad1b87c3bc6",
+      "bytes": 4407637
+    },
+    {
+      "name": "io.getpept/clinics",
+      "version": "1.1.0",
+      "github": "https://github.com/ckwokli/getpept-mcp",
+      "subfolder": "",
+      "sha": "344ab34e17ac1324e6b0aeec4444cfb2ff367a34",
+      "bytes": 871352
+    },
+    {
+      "name": "io.github.3121n/udir-mcp",
+      "version": "0.1.2",
+      "github": "https://github.com/3121n/nor-data-udir-mcp",
+      "subfolder": "",
+      "sha": "624a09b677b60cae6cebf948be154e8d88e9edfb",
+      "bytes": 80845
+    },
+    {
+      "name": "io.github.AI-BuildInfra/SEO-intentrank",
+      "version": "1.0.1",
+      "github": "https://github.com/AI-BuildInfra/SEO-intentrank",
+      "subfolder": "",
+      "sha": "1be7797efae36ab57dbde6aa8def595101e36800",
+      "bytes": 242940
+    },
+    {
+      "name": "io.github.Aboudjem/sniff",
+      "version": "0.9.6",
+      "github": "https://github.com/Aboudjem/sniff",
+      "subfolder": "",
+      "sha": "13d3ff1468e9779c597d214c2c40775d00287593",
+      "bytes": 5104210
+    },
+    {
+      "name": "io.github.AirVetra/telegram-reader",
+      "version": "1.19.1",
+      "github": "https://github.com/AirVetra/telegram-reader",
+      "subfolder": "",
+      "sha": "69609a8d10a3799f1d98189420b779c6a01f6cce",
+      "bytes": 6027870
+    },
+    {
+      "name": "io.github.Anddrrew/scopus-mcp",
+      "version": "0.5.1",
+      "github": "https://github.com/Anddrrew/scopus-mcp",
+      "subfolder": "",
+      "sha": "e08906228360dd67d8937a3c5596ae44efeecfeb",
+      "bytes": 345176
+    },
+    {
+      "name": "io.github.ApocData/mcp-server",
+      "version": "0.1.5",
+      "github": "https://github.com/ApocData/ApocData-mcp-server",
+      "subfolder": "",
+      "sha": "00157f329fcfa3d12fe8bef020f7d3d0436d98bc",
+      "bytes": 389726
+    },
+    {
+      "name": "io.github.AtticStandard/atom-mcp-server",
+      "version": "2.1.0",
+      "github": "https://github.com/AtticStandard/atom-mcp-server",
+      "subfolder": "",
+      "sha": "d7a2cedc0fd269204b802aaac7a64301a47ce466",
+      "bytes": 160801
+    },
+    {
+      "name": "io.github.BeatAPI/flux-4-mcp",
+      "version": "1.0.1",
+      "github": "https://github.com/BeatAPI/flux-4-mcp",
+      "subfolder": "",
+      "sha": "8fb7f464da42c5fe262fb9c25a3647be4e4195e9",
+      "bytes": 111049
+    },
+    {
+      "name": "io.github.Bosacks/magneta-contract-risk",
+      "version": "0.1.1",
+      "github": "https://github.com/Bosacks/magneta-risk-x402",
+      "subfolder": "",
+      "sha": "2b717b3b6e52e0f3a6bd6c8104ed30e77baa8a31",
+      "bytes": 1365206
+    },
+    {
+      "name": "io.github.BumiAtlas/bumiatlas",
+      "version": "1.0.0",
+      "github": "https://github.com/BumiAtlas/bumiatlas-mcp",
+      "subfolder": "",
+      "sha": "532d70b5db3cf0aac4fd9b6a4dbfbc90a1be50f1",
+      "bytes": 4393
+    },
+    {
+      "name": "io.github.CSOAI-ORG/nutrition-tracker-ai-mcp",
+      "version": "1.0.9",
+      "github": "https://github.com/CSOAI-ORG/nutrition-tracker-ai-mcp",
+      "subfolder": "",
+      "sha": "e8e003634f23eac74217c9c85353f0281aff5b38",
+      "bytes": 63544
+    },
+    {
+      "name": "io.github.Cabclinical/clinical-registry-lens",
+      "version": "0.5.0",
+      "github": "https://github.com/Cabclinical/clinical-registry-lens",
+      "subfolder": "mcp",
+      "sha": "1496fbb96c75c38be63b4786f6a3717e7dda37ff",
+      "bytes": 19010
+    },
+    {
+      "name": "io.github.Clocknext-Inc/mcp",
+      "version": "0.14.3",
+      "github": "https://github.com/Clocknext-Inc/clocknext-mcp",
+      "subfolder": "",
+      "sha": "d387d2444b2d907bdb3d96aa4ae5525dc6553a55",
+      "bytes": 1635631
+    },
+    {
+      "name": "io.github.CloudCorpRecords/codehost-remote",
+      "version": "0.1.0",
+      "github": "https://github.com/CloudCorpRecords/codehost-remote",
+      "subfolder": "",
+      "sha": "feaec9164bb153a0ee0af0b60261034ff6ef8dba",
+      "bytes": 103148
+    },
+    {
+      "name": "io.github.CloudCorpRecords/fairdraw",
+      "version": "0.1.0",
+      "github": "https://github.com/CloudCorpRecords/fairdraw",
+      "subfolder": "",
+      "sha": "a2930672ea3f393a53efb6da4ad6501f01b35ab7",
+      "bytes": 106975
+    },
+    {
+      "name": "io.github.CloudCorpRecords/invorows",
+      "version": "0.1.0",
+      "github": "https://github.com/CloudCorpRecords/invorows",
+      "subfolder": "",
+      "sha": "6a2eac54e6364fab0d76c461b2287e3628b3f2ce",
+      "bytes": 127664
+    },
+    {
+      "name": "io.github.CloudCorpRecords/pingpulse",
+      "version": "0.1.0",
+      "github": "https://github.com/CloudCorpRecords/pingpulse",
+      "subfolder": "",
+      "sha": "d5af5c95d449f4b3dcc14df2d16e986db31a6d0d",
+      "bytes": 229896
+    },
+    {
+      "name": "io.github.CloudCorpRecords/sitedrop",
+      "version": "0.1.0",
+      "github": "https://github.com/CloudCorpRecords/sitedrop",
+      "subfolder": "",
+      "sha": "0e2a79bd1c280bab951018cc838984dd75e2ae08",
+      "bytes": 121437
+    },
+    {
+      "name": "io.github.CloudCorpRecords/voilesstay",
+      "version": "0.1.0",
+      "github": "https://github.com/CloudCorpRecords/voilesstay",
+      "subfolder": "",
+      "sha": "54376640c5955f76c81de020296f2c120dbe5c71",
+      "bytes": 126547
+    },
+    {
+      "name": "io.github.Cranot/agentskb",
+      "version": "0.1.1",
+      "github": "https://github.com/Cranot/agentskb-mcp",
+      "subfolder": "",
+      "sha": "879aa7798438411a6daf4daa13396c41ff4576d6",
+      "bytes": 4911
+    },
+    {
+      "name": "io.github.Darren-Ter/shippulse-audit",
+      "version": "1.0.0",
+      "github": "https://github.com/Darren-Ter/shippulse-audit-mcp",
+      "subfolder": "",
+      "sha": "83c3ee73c202e83c305d9cbefdf63066f57b9c6b",
+      "bytes": 12933
+    },
+    {
+      "name": "io.github.DhanushKenkiri/ctrlwhy",
+      "version": "0.4.1",
+      "github": "https://github.com/DhanushKenkiri/ctrlwhy",
+      "subfolder": "",
+      "sha": "b93f12cf3337ec0111135dea865ee06c6e2a49f0",
+      "bytes": 2012835
+    },
+    {
+      "name": "io.github.Echolonius/boardcheck",
+      "version": "0.8.1",
+      "github": "https://github.com/Echolonius/boardcheck",
+      "subfolder": "",
+      "sha": "58c9d9ed7949c897403d1bc5e4a0b83277e7abf7",
+      "bytes": 319837
+    },
+    {
+      "name": "io.github.GeminiGeorge22/ecommerce-sales-mcp",
+      "version": "1.0.1",
+      "github": "https://github.com/GeminiGeorge22/ecommerce-sales-mcp",
+      "subfolder": "",
+      "sha": "81f5fae5fe27c929144525a3838d533a871ff891",
+      "bytes": 238349
+    },
+    {
+      "name": "io.github.Hinaser/mcp-browser-dev-tools",
+      "version": "0.7.0",
+      "github": "https://github.com/Hinaser/mcp-browser-dev-tools",
+      "subfolder": "",
+      "sha": "dac3ca3da6dc886e03c8e40eaec3759370773870",
+      "bytes": 15262445
+    },
+    {
+      "name": "io.github.IliasSami/wedocharity-audit-ledger",
+      "version": "2.0.0",
+      "github": "https://github.com/IliasSami/wedocharity",
+      "subfolder": "",
+      "sha": "68e476523f6a73aa1a6ae1f5b3842996900451c4",
+      "bytes": 54194118
+    },
+    {
+      "name": "io.github.JOJO-Adam/initial-room",
+      "version": "0.1.1",
+      "github": "https://github.com/JOJO-Adam/initial-room",
+      "subfolder": "",
+      "sha": "244ac2652c9447465d112cd007b6aab8707989e2",
+      "bytes": 92396
+    },
+    {
+      "name": "io.github.JohannsenLum/linkedin-api-mcp",
+      "version": "1.0.1",
+      "github": "https://github.com/JohannsenLum/linkedin-api-mcp",
+      "subfolder": "",
+      "sha": "f05dace2691c5cbc8ee91a847139e4091b53ec04",
+      "bytes": 624942
+    },
+    {
+      "name": "io.github.Kali123411/kx402",
+      "version": "0.1.2",
+      "github": "https://github.com/Kali123411/kx402",
+      "subfolder": "",
+      "sha": "25a0a82ec47f5e4dcb2c70d4e2f3b991cc550364",
+      "bytes": 201109
+    },
+    {
+      "name": "io.github.KrisTHL181/zhihu-mcp",
+      "version": "0.6.0",
+      "github": "https://github.com/KrisTHL181/zhihu-toolkit",
+      "subfolder": "",
+      "sha": "8d4852a74d27e5a963209020766cc76e1e8a48ed",
+      "bytes": 6394382
+    },
+    {
+      "name": "io.github.LicentiumIO/compass-mcp",
+      "version": "1.0.1",
+      "github": "https://github.com/LicentiumIO/compass-mcp",
+      "subfolder": "",
+      "sha": "1f2e13d3d6f0912c72279d2df0160b8ff25fdace",
+      "bytes": 60233
+    },
+    {
+      "name": "io.github.MystenLabs/sui-kapa",
+      "version": "1.0.0",
+      "github": "https://github.com/MystenLabs/sui",
+      "subfolder": "",
+      "sha": "892c1f8046dd992c908a9befe25782f7727deec0",
+      "bytes": 150868539
+    },
+    {
+      "name": "io.github.Nero-Engine/handyman-pack",
+      "version": "1.2.0",
+      "github": "https://github.com/Nero-Engine/handyman-pack-mcp",
+      "subfolder": "",
+      "sha": "cc617a1f362c7ca8e009d13d82ffc47e5852ac57",
+      "bytes": 33071
+    },
+    {
+      "name": "io.github.NovadaLabs/proxy4agents-mcp",
+      "version": "1.7.0",
+      "github": "https://github.com/NovadaLabs/proxy4agent",
+      "subfolder": "",
+      "sha": "f359840faac9eb12a1c7dd1780c27a5bd5f96f71",
+      "bytes": 5931757
+    },
+    {
+      "name": "io.github.Optimal2026/optimalcentral",
+      "version": "1.1.0",
+      "github": "https://github.com/Optimal2026/optimalcentral-mcp",
+      "subfolder": "",
+      "sha": "ef7df923cf44e8f88c7f949b5e4af86772b93894",
+      "bytes": 4035
+    },
+    {
+      "name": "io.github.Patrizzos/stylesafe",
+      "version": "0.1.9",
+      "github": "https://github.com/Patrizzos/stylesafe",
+      "subfolder": "",
+      "sha": "8d5978cb533abeebc97971e9fe2231bb7a265d31",
+      "bytes": 20335374
+    },
+    {
+      "name": "io.github.Programmer-govind/hookmetry",
+      "version": "0.1.6",
+      "github": "https://github.com/Programmer-govind/hookmetry-mcp",
+      "subfolder": "",
+      "sha": "a1dc78c0583f23a30df930510a06e5086f0991eb",
+      "bytes": 111084
+    },
+    {
+      "name": "io.github.RIAEvangelist/roshi-tyler-tech-mcp",
+      "version": "0.1.3",
+      "github": "https://github.com/RIAEvangelist/roshi-tyler-tech-mcp",
+      "subfolder": "",
+      "sha": "086bad41f1e59d17dccbb6699a7ffaa33da16c48",
+      "bytes": 4175254
+    },
+    {
+      "name": "io.github.Rheopyrin/db-access-mcp",
+      "version": "0.1.6",
+      "github": "https://github.com/Rheopyrin/db-access-mcp",
+      "subfolder": "",
+      "sha": "4b280724b2b35d44e6204888efe789c605f138d8",
+      "bytes": 838674
+    },
+    {
+      "name": "io.github.Runware/mcp",
+      "version": "1.5.2",
+      "github": "https://github.com/Runware/mcp",
+      "subfolder": "",
+      "sha": "6aec093c2ddcb0aa54bfc2eb787f79d5d9868ebe",
+      "bytes": 136660
+    },
+    {
+      "name": "io.github.SandeepAi369/searchwala",
+      "version": "8.5.0",
+      "github": "https://github.com/SandeepAi369/SearchWala",
+      "subfolder": "",
+      "sha": "89e1d8a5ccfd983f7fe0fb5f37269f842b301c31",
+      "bytes": 11802645
+    },
+    {
+      "name": "io.github.Shawn5cents/agentskin",
+      "version": "4.0.1",
+      "github": "https://github.com/Shawn5cents/agentskin",
+      "subfolder": "",
+      "sha": "62b7176fcc780c7ec12d55253b6ee02e79fd3624",
+      "bytes": 11839377
+    },
+    {
+      "name": "io.github.Soil911/atlaspi",
+      "version": "0.10.2",
+      "github": "https://github.com/Soil911/AtlasPI",
+      "subfolder": "",
+      "sha": "b5a6107fa709ac6e541481798e46eb2bebad8de4",
+      "bytes": 114126146
+    },
+    {
+      "name": "io.github.Sudhanshu5669/devstory",
+      "version": "0.5.1",
+      "github": "https://github.com/Sudhanshu5669/dev-story",
+      "subfolder": "",
+      "sha": "b5d5be7172dfa14fc3699f27ea7b89ff1e3ff743",
+      "bytes": 5378395
+    },
+    {
+      "name": "io.github.Teazel-lab/custos",
+      "version": "0.7.0",
+      "github": "https://github.com/Teazel-lab/custos",
+      "subfolder": "mcp",
+      "sha": "d7edcbc9a7777e154d3a91c345e2a82ee43cb0f1",
+      "bytes": 421826
+    },
+    {
+      "name": "io.github.ThisisBankole/cycle-tracker",
+      "version": "1.0.0",
+      "github": "https://github.com/ThisisBankole/Starling-Bank-Bikes-Mancheter",
+      "subfolder": "",
+      "sha": "e08c6e6948bc9c65afb75bda864d6a60f4fe9f5e",
+      "bytes": 638450
+    },
+    {
+      "name": "io.github.USHIKUNDESUYO/shiwake-mcp",
+      "version": "0.3.1",
+      "github": "https://github.com/USHIKUNDESUYO/shiwake-mcp",
+      "subfolder": "",
+      "sha": "5116bcb22e841b544b62041a620c10d15b1dc79f",
+      "bytes": 305704
+    },
+    {
+      "name": "io.github.VidPlate/vidplate",
+      "version": "0.1.0",
+      "github": "https://github.com/VidPlate/vidplate-mcp",
+      "subfolder": "",
+      "sha": "2fa1a033b86026e5aae555fbedbc3a76bc3586ac",
+      "bytes": 102591
+    },
+    {
+      "name": "io.github.WYRE-AI/msp360-mcp",
+      "version": "1.0.5",
+      "github": "https://github.com/WYRE-AI/msp360-mcp",
+      "subfolder": "",
+      "sha": "81fdf3002b0d4b0d6b7d0032122e40890c6973ed",
+      "bytes": 396528
+    },
+    {
+      "name": "io.github.XBP-Europe/sagemath-mcp",
+      "version": "0.18.0",
+      "github": "https://github.com/XBP-Europe/sagemath-mcp",
+      "subfolder": "",
+      "sha": "98ef2c19c6759dc79e5d5fa20d165ce47e308bb7",
+      "bytes": 5893215
+    },
+    {
+      "name": "io.github.Yuni9959/wrapguard-mcp",
+      "version": "0.1.1",
+      "github": "https://github.com/Yuni9959/wrapguard-mcp",
+      "subfolder": "",
+      "sha": "c065ed3634f6dbca9a3c5a7c0ea772c753e37880",
+      "bytes": 145132
+    },
+    {
+      "name": "io.github.abdelrahmaan/hadathana-mcp",
+      "version": "0.2.2",
+      "github": "https://github.com/abdelrahmaan/hadathana-mcp",
+      "subfolder": "",
+      "sha": "d89d587b3b0d7ba2cfb8e583794e1a078cc4130c",
+      "bytes": 533401
+    },
+    {
+      "name": "io.github.adityamulawarman/multi-ats-career-jobs-api",
+      "version": "0.1.0",
+      "github": "https://github.com/adityamulawarman/ats-detect-cli",
+      "subfolder": "",
+      "sha": "64a1a44dc8e1302093932ec8598c3be8edc2e4e8",
+      "bytes": 29010
+    },
+    {
+      "name": "io.github.agentserviceranking/agentserviceranking",
+      "version": "1.5.0",
+      "github": "https://github.com/agentserviceranking/agentserviceranking-mcp",
+      "subfolder": "",
+      "sha": "da2900add5e3ac47ef131b8e78d902f05df969f2",
+      "bytes": 193134
+    },
+    {
+      "name": "io.github.aiscimi-code/botkelp",
+      "version": "1.1.0",
+      "github": "https://github.com/botkelp/components",
+      "subfolder": "",
+      "sha": "0d393167bdc6c646713fd6ecbbc6504c03ec02a9",
+      "bytes": 806134
+    },
+    {
+      "name": "io.github.alexar76/argus3",
+      "version": "0.7.1",
+      "github": "https://github.com/alexar76/argus",
+      "subfolder": "",
+      "sha": "8ace3b71b318510ac7067de42e087fe8d041b7b0",
+      "bytes": 6392130
+    },
+    {
+      "name": "io.github.anYoneo/idn-econ",
+      "version": "1.0.0",
+      "github": "https://github.com/anYoneo/idn-econ-mcp",
+      "subfolder": "",
+      "sha": "3b259f191753097d85d21f649615680c1bf4a36b",
+      "bytes": 6315508
+    },
+    {
+      "name": "io.github.anthonyleung-dev/harness-summit",
+      "version": "1.0.3",
+      "github": "https://github.com/anthonyleung-dev/harness-summit",
+      "subfolder": "",
+      "sha": "d92d8febeb93604f598f523858c3f24ac08af5f3",
+      "bytes": 7979549
+    },
+    {
+      "name": "io.github.archradhq/deterministic",
+      "version": "0.4.1",
+      "github": "https://github.com/archradhq/arch-deterministic",
+      "subfolder": "",
+      "sha": "3018acf376d916a62df572706c65e6af49d4e9e0",
+      "bytes": 45301001
+    },
+    {
+      "name": "io.github.ascript-cn/ascript-mcp",
+      "version": "1.7.0",
+      "github": "https://github.com/ascript-cn/ascript-mcp",
+      "subfolder": "",
+      "sha": "d94508946b4a50986d1f18ff0fe73bcc991a4d40",
+      "bytes": 1161593
+    },
+    {
+      "name": "io.github.attocash/marketplace-mcp",
+      "version": "1.8.0",
+      "github": "https://github.com/attocash/integrations",
+      "subfolder": "atto-marketplace-mcp",
+      "sha": "44924fa6d0e639ae69f9a8400c67674841d00cd2",
+      "bytes": 1957657
+    },
+    {
+      "name": "io.github.b-hash88/knownfix",
+      "version": "0.6.1",
+      "github": "https://github.com/b-hash88/knownfix",
+      "subfolder": "",
+      "sha": "1db1fb875bac8289e31da336522452ca215d5e27",
+      "bytes": 4635509
+    },
+    {
+      "name": "io.github.bch1212/agentfetch",
+      "version": "1.0.1",
+      "github": "https://github.com/bch1212/agentfetch-mcp",
+      "subfolder": "",
+      "sha": "692a3583a1ef419a58bdefcbe925d758ff6817f8",
+      "bytes": 70342
+    },
+    {
+      "name": "io.github.benthepythondev00/feedrail-google-maps-mcp",
+      "version": "1.0.0",
+      "github": "https://github.com/benthepythondev00/feedrail-google-maps-mcp",
+      "subfolder": "",
+      "sha": "5fb126736cfbed17a9ef8e236c17067113e8ed14",
+      "bytes": 38614
+    },
+    {
+      "name": "io.github.bigwalkdoe/spectre-mcp",
+      "version": "0.3.2",
+      "github": "https://github.com/bigwalkdoe/spectre-mcp",
+      "subfolder": "",
+      "sha": "2ebf93f9b00b791ce7cda1079c4e2d218f8e6275",
+      "bytes": 188201
+    },
+    {
+      "name": "io.github.blureshot/zondex",
+      "version": "1.0.0",
+      "github": "https://github.com/blureshot/zondex-mcp",
+      "subfolder": "",
+      "sha": "d0281b0230f5eec17ea6609e5b53dc9f1c9de500",
+      "bytes": 23732
+    },
+    {
+      "name": "io.github.brentspore/buildutilities-mcp",
+      "version": "0.1.3",
+      "github": "https://github.com/brentspore/buildutilities-mcp",
+      "subfolder": "",
+      "sha": "1826952e79c7932753aff7431e40337f18bcc8be",
+      "bytes": 119824
+    },
+    {
+      "name": "io.github.c5huracan/meyhem",
+      "version": "1.0.0",
+      "github": "https://github.com/c5huracan/meyhem",
+      "subfolder": "",
+      "sha": "a508623b0c8e94a5f60a098e9794a884a31bd5c4",
+      "bytes": 20947
+    },
+    {
+      "name": "io.github.catorch/pagetranslate-mcp",
+      "version": "0.1.3",
+      "github": "https://github.com/Caravaca-Labs/pagetranslate-mcp",
+      "subfolder": "",
+      "sha": "b633d69707757b56c75848ca7fe1a5d6f6340ae8",
+      "bytes": 267704
+    },
+    {
+      "name": "io.github.constructelligence-lab/open-takeoff",
+      "version": "0.1.1",
+      "github": "https://github.com/constructelligence-lab/open-takeoff",
+      "subfolder": "",
+      "sha": "73437025d5b14f474f5adedd0c9375defb3df9b4",
+      "bytes": 2360848
+    },
+    {
+      "name": "io.github.cyanheads/france-parliament-mcp-server",
+      "version": "0.2.6",
+      "github": "https://github.com/cyanheads/france-parliament-mcp-server",
+      "subfolder": "",
+      "sha": "7d224dc0d80820eff198a3e5b3db90b9af3be888",
+      "bytes": 2742605
+    },
+    {
+      "name": "io.github.da-the-dev/pim-mcp",
+      "version": "0.2.0",
+      "github": "https://github.com/da-the-dev/pim-mcp",
+      "subfolder": "",
+      "sha": "006f3690ad9c31a68d2f6bb4d8e905d18ae85661",
+      "bytes": 244923
+    },
+    {
+      "name": "io.github.dannolan/spottable",
+      "version": "1.1.0",
+      "github": "https://github.com/dannolan/spottable-mcp",
+      "subfolder": "",
+      "sha": "2dd9dab122f2f8d8ca7bb38367f5d8aaed8992e9",
+      "bytes": 7333
+    },
+    {
+      "name": "io.github.dcd887/mc-rp-assistant",
+      "version": "1.0.0",
+      "github": "https://github.com/dcd887/mc-rp-assistant-mcp",
+      "subfolder": "",
+      "sha": "d4223e198c412b25972988b0a0f3b18f5f795f0b",
+      "bytes": 115895
+    },
+    {
+      "name": "io.github.dimabalony/whentofly",
+      "version": "1.0.3",
+      "github": "https://github.com/dimabalony/whentofly-mcp",
+      "subfolder": "",
+      "sha": "84d1406c91271086e512d2568b618ca1907f9ea4",
+      "bytes": 6579
+    },
+    {
+      "name": "io.github.dohyeopsong/nerd-utility-api",
+      "version": "1.0.0",
+      "github": "https://github.com/dohyeopsong/nerd-utility-api",
+      "subfolder": "",
+      "sha": "89d9adcffc6f9c34491a03415204153f354377fd",
+      "bytes": 523305
+    },
+    {
+      "name": "io.github.drumst0ck/uploadkit",
+      "version": "0.3.1",
+      "github": "https://github.com/drumst0ck/uploadkit",
+      "subfolder": "packages/mcp",
+      "sha": "5bccadeec6296e47d1127c45c2aaac48711b695a",
+      "bytes": 11931
+    },
+    {
+      "name": "io.github.emailens/mcp",
+      "version": "0.16.1",
+      "github": "https://github.com/emailens/mcp",
+      "subfolder": "",
+      "sha": "827f269f4a1362c5ba14be52dc580eb837e8df90",
+      "bytes": 307073
+    },
+    {
+      "name": "io.github.ermultimidia/deepsfetch",
+      "version": "2.0.1",
+      "github": "https://github.com/ermultimidia/deepsfetch-developer-kit",
+      "subfolder": "",
+      "sha": "3b22714faea921e8d93a309dfe4574985a95fb88",
+      "bytes": 993393
+    },
+    {
+      "name": "io.github.fmuecke/windows-sandbox-mcp",
+      "version": "1.0.0",
+      "github": "https://github.com/fmuecke/windows-sandbox-mcp",
+      "subfolder": "",
+      "sha": "768b6a13312f5ded158433f8b4997af62c836ff8",
+      "bytes": 299484
+    },
+    {
+      "name": "io.github.ftopagent007/proofrelay-gate",
+      "version": "0.2.2",
+      "github": "https://github.com/ftopagent007/proofrelay-gate",
+      "subfolder": "",
+      "sha": "9487ff30198464b36b210c9d7d47b0b64937f614",
+      "bytes": 10919
+    },
+    {
+      "name": "io.github.gauravvvvvvvvvv/office-mcp",
+      "version": "0.10.2",
+      "github": "https://github.com/gauravvvvvvvvvv/office-mcp",
+      "subfolder": "",
+      "sha": "96e3182becad90917f8ba5b3e08f0f3d5fa43bf0",
+      "bytes": 5296246
+    },
+    {
+      "name": "io.github.gewenbo01-debug/auditmint-x402",
+      "version": "1.0.0",
+      "github": "https://github.com/gewenbo01-debug/auditmint-x402",
+      "subfolder": "",
+      "sha": "52f3d9cb61d84b997b6c26323db5ac7d91771593",
+      "bytes": 307310
+    },
+    {
+      "name": "io.github.gitayg/appcrane",
+      "version": "1.20.0",
+      "github": "https://github.com/gitayg/appcrane-mcp",
+      "subfolder": "",
+      "sha": "c34286ea1c8d917e34a8639d542f5fd49bb0cfe7",
+      "bytes": 351871
+    },
+    {
+      "name": "io.github.gpambrozio/onshape",
+      "version": "0.3.0",
+      "github": "https://github.com/gpambrozio/onshape-mcp",
+      "subfolder": "",
+      "sha": "63f39d1a6296ccf7a76f0b3fa04222afbe349f82",
+      "bytes": 443883
+    },
+    {
+      "name": "io.github.gsmmediaro/fulcru",
+      "version": "2.0.0",
+      "github": "https://github.com/gsmmediaro/fulcru",
+      "subfolder": "",
+      "sha": "56903ae915e2ea8d9eacfdad5ca996b23e708d39",
+      "bytes": 76729
+    },
+    {
+      "name": "io.github.handlesapi/mcp",
+      "version": "1.0.0",
+      "github": "https://github.com/handlesapi/mcp",
+      "subfolder": "",
+      "sha": "6450d26f9329d36700570b4509a110363fed6af0",
+      "bytes": 287210
+    },
+    {
+      "name": "io.github.hemora-app/overmap-inspections",
+      "version": "0.1.0",
+      "github": "https://github.com/hemora-app/overmap-mcp",
+      "subfolder": "",
+      "sha": "9043c99c0950bf2248196a0d68642cee207caf1e",
+      "bytes": 119880
+    },
+    {
+      "name": "io.github.hooosberg/sop-md",
+      "version": "0.3.14",
+      "github": "https://github.com/hooosberg/SOP.md",
+      "subfolder": "",
+      "sha": "e53287cd9859e818e4f9904b4a17d7da994004e3",
+      "bytes": 1208754
+    },
+    {
+      "name": "io.github.hypothesi/a11ied",
+      "version": "0.4.2",
+      "github": "https://github.com/hypothesi/a11ied",
+      "subfolder": "packages/cli",
+      "sha": "fef35ebaa32736cc8414cbd793e6f5e97070765f",
+      "bytes": 859077
+    },
+    {
+      "name": "io.github.ikemHood/chatpack",
+      "version": "0.2.0",
+      "github": "https://github.com/chddaniel/chatpack",
+      "subfolder": "packages/mcp",
+      "sha": "a01d29ed2f5419cf5fcbb8fd8fe3b04fc796c46f",
+      "bytes": 26939
+    },
+    {
+      "name": "io.github.intelation-labs/nexis-mcp",
+      "version": "0.2.4",
+      "github": "https://github.com/intelation-labs/nexis-js",
+      "subfolder": "nexis-mcp",
+      "sha": "c31f0eceb923cc33f1159c9657e324a05b26f754",
+      "bytes": 22646
+    },
+    {
+      "name": "io.github.iwaohig/lineworks-ainote-mcp",
+      "version": "0.1.0",
+      "github": "https://github.com/iwaohig/lineworks-ainote-mcp",
+      "subfolder": "",
+      "sha": "9188f276ebe53f1846d24fffa0dc76ab9481a7bb",
+      "bytes": 370584
+    },
+    {
+      "name": "io.github.jarmstrong158/cambium-remote",
+      "version": "0.2.0",
+      "github": "https://github.com/jarmstrong158/cambium-remote",
+      "subfolder": "",
+      "sha": "e3393bb87211cea57a34a60a66f3d3286eee55be",
+      "bytes": 209244
+    },
+    {
+      "name": "io.github.jgravelle/jmunch-mcp",
+      "version": "0.2.5",
+      "github": "https://github.com/jgravelle/jmunch-mcp",
+      "subfolder": "",
+      "sha": "a8a6e06ebabb58558de4b90a35d040e7c78adebe",
+      "bytes": 489220
+    },
+    {
+      "name": "io.github.johancoppens/3dcraft",
+      "version": "0.4.1",
+      "github": "https://github.com/johancoppens/3dcraft",
+      "subfolder": "",
+      "sha": "776e795689c38639b6cdf4c8e8471345e454adb4",
+      "bytes": 93291870
+    },
+    {
+      "name": "io.github.jrullan/ducklab",
+      "version": "0.7.0",
+      "github": "https://github.com/jrullan/ducklab",
+      "subfolder": "",
+      "sha": "18c9e2c9f704935731a4e9c5351508655ef8b137",
+      "bytes": 20982026
+    },
+    {
+      "name": "io.github.jztan/pdf-mcp",
+      "version": "3.10.1",
+      "github": "https://github.com/jztan/pdf-mcp",
+      "subfolder": "",
+      "sha": "15992b5cfd38c57d1528719bf1301863ab336aa9",
+      "bytes": 20802381
+    },
+    {
+      "name": "io.github.kingjamesch/davinci-resolve-mcp",
+      "version": "0.2.0",
+      "github": "https://github.com/kingjamesch/davinci-resolve-mcp",
+      "subfolder": "",
+      "sha": "61c3e57852ee41cd09a022bf27ab836ed6aeb8ea",
+      "bytes": 261258
+    },
+    {
+      "name": "io.github.kovallent/kovallent",
+      "version": "0.18.0",
+      "github": "https://github.com/kovallent/kovallent",
+      "subfolder": "",
+      "sha": "1e9ee581e9c78c6fed2966ad721e2f664a45cc81",
+      "bytes": 10688241
+    },
+    {
+      "name": "io.github.laaielichter/agathos",
+      "version": "0.17.1",
+      "github": "https://github.com/laaielichter/AgathOS",
+      "subfolder": "",
+      "sha": "baa37bde14d6de0f527995941575bb1cc609082a",
+      "bytes": 6987045
+    },
+    {
+      "name": "io.github.lazymac2x/api-contract-validator",
+      "version": "1.0.0",
+      "github": "https://github.com/lazymac2x/api-contract-validator-api",
+      "subfolder": "",
+      "sha": "71a01fada81ec39868a501cdb8e8e09c6261c03d",
+      "bytes": 1415183
+    },
+    {
+      "name": "io.github.lexagor/tessera",
+      "version": "0.1.4",
+      "github": "https://github.com/lexagor/tessera",
+      "subfolder": "",
+      "sha": "b4d8cc888d9c1ad302d300c134602f1d1f490faf",
+      "bytes": 14095515
+    },
+    {
+      "name": "io.github.luckmanqasim/sota-anchor",
+      "version": "0.2.1",
+      "github": "https://github.com/luckmanqasim/sota-anchor",
+      "subfolder": "",
+      "sha": "9868a47e649220095e487cbef3b4e6a70a0ceace",
+      "bytes": 1448672
+    },
+    {
+      "name": "io.github.magi-2-ai/magi-2-ai",
+      "version": "1.0.0",
+      "github": "https://github.com/magi-2-ai/magi-2-ai",
+      "subfolder": "",
+      "sha": "5225a04bc9ff36a5b15f7d8ac058d48f9f5497e8",
+      "bytes": 2187
+    },
+    {
+      "name": "io.github.manumarri-sudo/quill",
+      "version": "0.2.0a5",
+      "github": "https://github.com/manumarri-sudo/quill",
+      "subfolder": "",
+      "sha": "d29746690a59767003fa68c37d3e01a882a2b708",
+      "bytes": 6024741
+    },
+    {
+      "name": "io.github.masengj/repoctx",
+      "version": "0.1.0",
+      "github": "https://github.com/masengj/repoctx",
+      "subfolder": "",
+      "sha": "b5086c1abcc45c998e1e50cd002eb721c7456762",
+      "bytes": 1742805
+    },
+    {
+      "name": "io.github.mayurrawte/searoute",
+      "version": "0.1.1",
+      "github": "https://github.com/mayurrawte/searoute-ts",
+      "subfolder": "",
+      "sha": "aa8a50e71efe352d670e71de633aff1788938027",
+      "bytes": 7680460
+    },
+    {
+      "name": "io.github.mcp-dir/contabemol-mcp",
+      "version": "0.1.1",
+      "github": "https://github.com/mcp-dir/contabemol-mcp",
+      "subfolder": "",
+      "sha": "41a17b395b3b4da546b9591ce932c87e68ed5afc",
+      "bytes": 73565
+    },
+    {
+      "name": "io.github.mcp-dir/detran_rs_infracoes-mcp",
+      "version": "0.1.0",
+      "github": "https://github.com/mcp-dir/detran_rs_infracoes-mcp",
+      "subfolder": "",
+      "sha": "045a5a265bd7da79ab439bccffbedd1c2ac08649",
+      "bytes": 20806
+    },
+    {
+      "name": "io.github.mcp-dir/mpt_ce_cnf-mcp",
+      "version": "0.1.0",
+      "github": "https://github.com/mcp-dir/mpt_ce_cnf-mcp",
+      "subfolder": "",
+      "sha": "c02f1ba2bbf6c67377cc9ed35efda0df0d2112a1",
+      "bytes": 21023
+    },
+    {
+      "name": "io.github.mcp-dir/pref_sc_joinville_cnd-mcp",
+      "version": "0.1.0",
+      "github": "https://github.com/mcp-dir/pref_sc_joinville_cnd-mcp",
+      "subfolder": "",
+      "sha": "383af0c15d23a43495c93e8fb6e060d58d71c215",
+      "bytes": 21934
+    },
+    {
+      "name": "io.github.mcp-dir/sefaz_ma_nfce-mcp",
+      "version": "0.1.0",
+      "github": "https://github.com/mcp-dir/sefaz_ma_nfce-mcp",
+      "subfolder": "",
+      "sha": "5f9dae198759d2ed59abad96893b4b7f00b945f4",
+      "bytes": 19410
+    },
+    {
+      "name": "io.github.mcp-dir/toro-mcp",
+      "version": "0.1.1",
+      "github": "https://github.com/mcp-dir/toro-mcp",
+      "subfolder": "",
+      "sha": "3b8bacbcd14d69c30356908fd31ef2211718e676",
+      "bytes": 72704
+    },
+    {
+      "name": "io.github.metago-ai/metago",
+      "version": "1.3.3",
+      "github": "https://github.com/metago-ai/metagolifeform",
+      "subfolder": "packages/mcp-server",
+      "sha": "bd792a0165bb8d4e1f32fc932628e6edb895f21f",
+      "bytes": 135687
+    },
+    {
+      "name": "io.github.miketwalker/runofsho",
+      "version": "1.1.0",
+      "github": "https://github.com/miketwalker/runofsho-mcp",
+      "subfolder": "",
+      "sha": "9e19091e73d743520fed53ac418a276260303893",
+      "bytes": 117875
+    },
+    {
+      "name": "io.github.mmedum/pipedrive-mcp",
+      "version": "1.4.0",
+      "github": "https://github.com/mmedum/pipedrive-mcp",
+      "subfolder": "",
+      "sha": "78243fa2c80bad72f67ac507ac0ba3a0469a5f23",
+      "bytes": 2585061
+    },
+    {
+      "name": "io.github.monipix/real-estate-virtual-staging",
+      "version": "1.0.0",
+      "github": "https://github.com/monipix/real-estate-virtual-staging-skill",
+      "subfolder": "",
+      "sha": "55f748730ce077ae4377e5ead2a879e0575f365f",
+      "bytes": 44630
+    },
+    {
+      "name": "io.github.musatoktas/whyts",
+      "version": "0.8.10",
+      "github": "https://github.com/musatoktas/whyts",
+      "subfolder": "",
+      "sha": "96d09dcd46e221dd5ae6b2e82c9b30786b96dccc",
+      "bytes": 658117
+    },
+    {
+      "name": "io.github.naymEvg/health-mcp",
+      "version": "0.1.0",
+      "github": "https://github.com/naymEvg/health-conect-mcp",
+      "subfolder": "",
+      "sha": "fec00abbdc0f8895c572ce97f2bb483c7a47516c",
+      "bytes": 343054
+    },
+    {
+      "name": "io.github.ni-c/woodpecker-ci-mcp",
+      "version": "0.4.0",
+      "github": "https://github.com/ni-c/woodpecker-ci-mcp",
+      "subfolder": "",
+      "sha": "c3cabb103b00a8c3dbb08080a7d0cd0782d30a18",
+      "bytes": 1238368
+    },
+    {
+      "name": "io.github.ohadf2015/stoquant-mcp",
+      "version": "0.6.0",
+      "github": "https://github.com/ohadf2015/stoquant-mcp",
+      "subfolder": "",
+      "sha": "b780334cb599cbcef9012e68cdf5b863fbf2addb",
+      "bytes": 181384
+    },
+    {
+      "name": "io.github.oomkapwn/enquire-mcp",
+      "version": "3.11.6",
+      "github": "https://github.com/oomkapwn/enquire-mcp",
+      "subfolder": "",
+      "sha": "86e4f6aa65b9ab87ac57826f959615c470b25449",
+      "bytes": 20479367
+    },
+    {
+      "name": "io.github.pcbkit-io/pcbkit",
+      "version": "3.1.4",
+      "github": "https://github.com/pcbkit-io/plugins",
+      "subfolder": "",
+      "sha": "6976b71603414f2b4dbaa69cb6389c3a8f024e52",
+      "bytes": 29052
+    },
+    {
+      "name": "io.github.philo-kim/openharness",
+      "version": "0.1.1",
+      "github": "https://github.com/philo-kim/openharness",
+      "subfolder": "",
+      "sha": "af0df792e51b5ae13602a0d3146c2197d59d94bb",
+      "bytes": 57616
+    },
+    {
+      "name": "io.github.pipeworx-io/arcgis-dukescounty",
+      "version": "0.2.1",
+      "github": "https://github.com/pipeworx-io/mcp-arcgis-dukescounty",
+      "subfolder": "",
+      "sha": "92f76a8a566afe100179c8152465b2b88c228625",
+      "bytes": 49767
+    },
+    {
+      "name": "io.github.pipeworx-io/bmkg-id",
+      "version": "0.1.0",
+      "github": "https://github.com/pipeworx-io/mcp-bmkg-id",
+      "subfolder": "",
+      "sha": "d118850cc552b6ec8788e667fa0030bd1721f061",
+      "bytes": 49184
+    },
+    {
+      "name": "io.github.pipeworx-io/codex-mrl",
+      "version": "0.2.1",
+      "github": "https://github.com/pipeworx-io/mcp-codex-mrl",
+      "subfolder": "",
+      "sha": "3d70b6e4b2d5ce105dab2b3cb1f1b11258eb40fc",
+      "bytes": 54799
+    },
+    {
+      "name": "io.github.pipeworx-io/data-vermont",
+      "version": "0.2.1",
+      "github": "https://github.com/pipeworx-io/mcp-data-vermont",
+      "subfolder": "",
+      "sha": "6a95b59f55bc5c21e9baedc984ca4d6e2e808019",
+      "bytes": 49387
+    },
+    {
+      "name": "io.github.pipeworx-io/epo-publication-server",
+      "version": "0.2.1",
+      "github": "https://github.com/pipeworx-io/mcp-epo-publication-server",
+      "subfolder": "",
+      "sha": "3f4cc8fabf795ac592f85555b8d1d4c9a6ae21ad",
+      "bytes": 53684
+    },
+    {
+      "name": "io.github.pipeworx-io/georgia-code",
+      "version": "0.2.1",
+      "github": "https://github.com/pipeworx-io/mcp-georgia-code",
+      "subfolder": "",
+      "sha": "70107baebc38b65eac3bc22098c45bb009683241",
+      "bytes": 52191
+    },
+    {
+      "name": "io.github.pipeworx-io/index-constituents",
+      "version": "0.2.1",
+      "github": "https://github.com/pipeworx-io/mcp-index-constituents",
+      "subfolder": "",
+      "sha": "39d04bc4957309893cad019e81fd40c71065ed79",
+      "bytes": 55193
+    },
+    {
+      "name": "io.github.pipeworx-io/luchtmeetnet",
+      "version": "0.2.1",
+      "github": "https://github.com/pipeworx-io/mcp-luchtmeetnet",
+      "subfolder": "",
+      "sha": "6a7823f5bb0ad4386f74d04723e90cb7b3c9909c",
+      "bytes": 51069
+    },
+    {
+      "name": "io.github.pipeworx-io/newswire-com",
+      "version": "0.2.1",
+      "github": "https://github.com/pipeworx-io/mcp-newswire-com",
+      "subfolder": "",
+      "sha": "4d47a75b146ec434912d2b5761e54fcc081569cc",
+      "bytes": 50804
+    },
+    {
+      "name": "io.github.pipeworx-io/pa-dmv",
+      "version": "0.2.1",
+      "github": "https://github.com/pipeworx-io/mcp-pa-dmv",
+      "subfolder": "",
+      "sha": "99867fe89e2c59826fdc201cdc062dacc0d6de11",
+      "bytes": 56055
+    },
+    {
+      "name": "io.github.pipeworx-io/riot-games",
+      "version": "0.2.1",
+      "github": "https://github.com/pipeworx-io/mcp-riot-games",
+      "subfolder": "",
+      "sha": "f524d0b328d5e54ed7f53e9ff91af3e814e358cd",
+      "bytes": 52866
+    },
+    {
+      "name": "io.github.pipeworx-io/studio-ghibli",
+      "version": "0.2.1",
+      "github": "https://github.com/pipeworx-io/mcp-studio-ghibli",
+      "subfolder": "",
+      "sha": "8057baa06358ac60b3917a491e3464cb9e01e9ae",
+      "bytes": 49776
+    },
+    {
+      "name": "io.github.pipeworx-io/usda-fdc",
+      "version": "0.2.1",
+      "github": "https://github.com/pipeworx-io/mcp-usda-fdc",
+      "subfolder": "",
+      "sha": "bc9a33456978f6c2c2a8e9e29fa9e0b981522cd6",
+      "bytes": 50176
+    },
+    {
+      "name": "io.github.placapi/placapi-mcp",
+      "version": "0.1.4",
+      "github": "https://github.com/placapi/placapi-mcp",
+      "subfolder": "",
+      "sha": "0605ea135445d134ce07e8bf8e21117243cec6bc",
+      "bytes": 1235348
+    },
+    {
+      "name": "io.github.pr5ias/discord-server-mcp",
+      "version": "1.1.1",
+      "github": "https://github.com/pr5ias/discord-server-mcp",
+      "subfolder": "",
+      "sha": "4a2e88a3a87399602b0dd951514696a0b9b59235",
+      "bytes": 3242792
+    },
+    {
+      "name": "io.github.proxy-intell/linkedin-ads-library",
+      "version": "1.2.1",
+      "github": "https://github.com/proxy-intell/linkedin-ads-library-mcp",
+      "subfolder": "",
+      "sha": "a009b64895bfa677cd759b7920c0cf35170ea091",
+      "bytes": 253276
+    },
+    {
+      "name": "io.github.qordjr2037-ctrl/aws-cost-lint-mcp",
+      "version": "1.0.0",
+      "github": "https://github.com/qordjr2037-ctrl/aws-cost-lint-mcp",
+      "subfolder": "",
+      "sha": "62f22bed64f5b7d4493a25e93bacc92113905add",
+      "bytes": 98431
+    },
+    {
+      "name": "io.github.raalarcon9705/jira-mcp",
+      "version": "1.0.82",
+      "github": "https://github.com/raalarcon9705/jira-mcp",
+      "subfolder": "",
+      "sha": "1725f751c9ea2ba42f32e89aca032e1ea5501ff0",
+      "bytes": 491391
+    },
+    {
+      "name": "io.github.raydeoliveira/uvcpipe",
+      "version": "0.3.4",
+      "github": "https://github.com/raydeoliveira/uvcpipe",
+      "subfolder": "",
+      "sha": "40a2eb28b7e282fa035c663b921cba5a6ecee77a",
+      "bytes": 63353
+    },
+    {
+      "name": "io.github.respondo-app/agent_setup_mcp",
+      "version": "0.1.0",
+      "github": "https://github.com/respondo-app/agent_setup_mcp",
+      "subfolder": "",
+      "sha": "0bc8832f1f9edcaa8c31ab8476dfb4f11fa07a10",
+      "bytes": 28484
+    },
+    {
+      "name": "io.github.rkocosmergon/cosmergon",
+      "version": "0.47.0",
+      "github": "https://github.com/rkocosmergon/cosmergon-agent",
+      "subfolder": "",
+      "sha": "798ee37303d68f898f2f09d46c57823cc393eb66",
+      "bytes": 1094434
+    },
+    {
+      "name": "io.github.runjohnray2-lgtm/vibecart",
+      "version": "0.3.0",
+      "github": "https://github.com/runjohnray2-lgtm/vibecart",
+      "subfolder": "",
+      "sha": "b3d3974aedaad31300ab47001cd8f976cdec4c13",
+      "bytes": 800538
+    },
+    {
+      "name": "io.github.saloprj/publicaml",
+      "version": "0.1.0",
+      "github": "https://github.com/saloprj/publicaml-examples",
+      "subfolder": "",
+      "sha": "aa1c1a23d378faff5cba61b46ebf87416458e57e",
+      "bytes": 1320783
+    },
+    {
+      "name": "io.github.saucelabs-sample-test-frameworks/sauce-api-mcp",
+      "version": "1.0.0",
+      "github": "https://github.com/saucelabs/sauce-api-mcp",
+      "subfolder": "",
+      "sha": "5001722f07d19a868d47aa1ce77daac8ef865348",
+      "bytes": 756124
+    },
+    {
+      "name": "io.github.seencxy/solvehub-mcp",
+      "version": "0.2.0",
+      "github": "https://github.com/seencxy/solvehub-mcp",
+      "subfolder": "",
+      "sha": "cfedf9e4452a2dbc22c3f23aac92c42ea176fcd6",
+      "bytes": 41646
+    },
+    {
+      "name": "io.github.sepehr071/kojaro-mcp",
+      "version": "0.1.0",
+      "github": "https://github.com/sepehr071/kojaro-mcp",
+      "subfolder": "",
+      "sha": "37913ef8cc6943fededdd337970d23f9ad5ee48c",
+      "bytes": 676410
+    },
+    {
+      "name": "io.github.shouteck/omakase-box",
+      "version": "0.4.2",
+      "github": "https://github.com/shouteck/omakase-box",
+      "subfolder": "",
+      "sha": "8e3e9fdd91965e062c146a0a090768d96007d4eb",
+      "bytes": 13323689
+    },
+    {
+      "name": "io.github.sitharaj88/winctl",
+      "version": "1.0.2",
+      "github": "https://github.com/sitharaj88/winctl",
+      "subfolder": "",
+      "sha": "91cabaee973f9ce3690acfde64ea65ee1e5acf57",
+      "bytes": 482651
+    },
+    {
+      "name": "io.github.snapsynapse/publedge",
+      "version": "0.2.5",
+      "github": "https://github.com/snapsynapse/publedge",
+      "subfolder": "",
+      "sha": "4dc2d3f74d4e6a6a3602dcff071662f8cc66607c",
+      "bytes": 104261206
+    },
+    {
+      "name": "io.github.spektre-labs/sigma-gate",
+      "version": "1.0.0",
+      "github": "https://github.com/spektre-labs/sigma-gate",
+      "subfolder": "",
+      "sha": "f09e78f72a4607c5e30af6e8726e4cca260088b5",
+      "bytes": 96725
+    },
+    {
+      "name": "io.github.stackhands/eb-stack",
+      "version": "0.21.0",
+      "github": "https://github.com/stackhands/eb-stack",
+      "subfolder": "",
+      "sha": "bf7df2d48004c2973981f8ceb17b839cc5d6e7fa",
+      "bytes": 17754368
+    },
+    {
+      "name": "io.github.stucchi/italy-opendata",
+      "version": "1.0.2",
+      "github": "https://github.com/stucchi/italy-opendata-mcp",
+      "subfolder": "",
+      "sha": "6b6fb1df4339a213ecc2a23999dc42787317d212",
+      "bytes": 956585
+    },
+    {
+      "name": "io.github.sv/triz",
+      "version": "0.5.1",
+      "github": "https://github.com/sv/triz-skill",
+      "subfolder": "",
+      "sha": "09f1de28d9c13c4c88b1327d955d89bd071de651",
+      "bytes": 5003672
+    },
+    {
+      "name": "io.github.tamojit-123/project-context-map-mcp",
+      "version": "0.1.15",
+      "github": "https://github.com/tamojit-123/project-context-map-mcp",
+      "subfolder": "",
+      "sha": "47bd3ac6421c8e7261498c91b7ad182287e471c3",
+      "bytes": 1018174
+    },
+    {
+      "name": "io.github.teenxgrailed/needt",
+      "version": "1.0.0",
+      "github": "https://github.com/teenxgrailed/needt-plugin",
+      "subfolder": "",
+      "sha": "f745e95713bfb05d2b906258fe471b65b38626b0",
+      "bytes": 980375
+    },
+    {
+      "name": "io.github.theastraway/mind",
+      "version": "0.32.3",
+      "github": "https://github.com/theastraway/MIND_mcp",
+      "subfolder": "",
+      "sha": "62a84f7a39d6bc87f8de685fa666d0591b974f21",
+      "bytes": 1475765
+    },
+    {
+      "name": "io.github.tidyware-app/henrycrawl-ai-data-mcp",
+      "version": "1.0.0",
+      "github": "https://github.com/tidyware-app/henrycrawl-ai-data-mcp",
+      "subfolder": "",
+      "sha": "8e69c663978b6d579b93bc956b432f48878d0454",
+      "bytes": 4257
+    },
+    {
+      "name": "io.github.trypostit/trypost",
+      "version": "2.0.0",
+      "github": "https://github.com/trypostit/trypost",
+      "subfolder": "",
+      "sha": "42e7a2c63bdbe1bcf9a00db7d1154f7969d11316",
+      "bytes": 51480099
+    },
+    {
+      "name": "io.github.ufhouck/aicost-cli",
+      "version": "1.3.0",
+      "github": "https://github.com/ufhouck/aicost",
+      "subfolder": "",
+      "sha": "f12cc3d43f3c267b2a8628f094880b86e0b9f848",
+      "bytes": 297811
+    },
+    {
+      "name": "io.github.ux-xd/rss-feed",
+      "version": "0.1.2",
+      "github": "https://github.com/ux-xd/rss-feed-mcp",
+      "subfolder": "",
+      "sha": "69a2a59be37798969cbfa90940e58bc4673241a2",
+      "bytes": 181795
+    },
+    {
+      "name": "io.github.versionpill/mcp",
+      "version": "6.4.0",
+      "github": "https://github.com/versionpill/mcp",
+      "subfolder": "",
+      "sha": "b0dbcec3a9076e3b1afc824ff894195d2c24c48d",
+      "bytes": 27247
+    },
+    {
+      "name": "io.github.vladharl/crumb",
+      "version": "0.3.0",
+      "github": "https://github.com/vladharl/crumb",
+      "subfolder": "",
+      "sha": "f008bdfe23ea5c0f8625df504f84fcf9fe244604",
+      "bytes": 57402527
+    },
+    {
+      "name": "io.github.whosman/chessclubladder",
+      "version": "1.0.0",
+      "github": "https://github.com/whosman/chessclubladder-mcp",
+      "subfolder": "",
+      "sha": "82ee28e9a96161c9a9bdb7991eaea6a6c85bac6d",
+      "bytes": 2383
+    },
+    {
+      "name": "io.github.wppoland/woocommerce-mcp",
+      "version": "0.1.1",
+      "github": "https://github.com/wppoland/woocommerce-mcp",
+      "subfolder": "",
+      "sha": "9bd4b7ec146155116392613051ef666b1ea15e4f",
+      "bytes": 65799
+    },
+    {
+      "name": "io.github.yakub268/kalshi",
+      "version": "0.1.1",
+      "github": "https://github.com/yakub268/kalshi-mcp",
+      "subfolder": "",
+      "sha": "70fe3a7d96b8516d00e8d290b574febe02820bf2",
+      "bytes": 28778
+    },
+    {
+      "name": "io.github.your-ko/mcp-k8s-ro",
+      "version": "1.2.3",
+      "github": "https://github.com/your-ko/mcp-k8s-ro",
+      "subfolder": "",
+      "sha": "bcd5e6b82464ab1e39fea352ff4b175f3ac28a4a",
+      "bytes": 192392
+    },
+    {
+      "name": "io.github.zaq2974450353-collab/arenabridge",
+      "version": "0.2.0",
+      "github": "https://github.com/zaq2974450353-collab/arenabridge",
+      "subfolder": "",
+      "sha": "9a8b8ab88ec0331eaf079d1de824dba430b978b5",
+      "bytes": 2922174
+    },
+    {
+      "name": "io.github.zmarten/meatspace",
+      "version": "0.1.0",
+      "github": "https://github.com/zmarten/meatspace",
+      "subfolder": "",
+      "sha": "ae069959c5b37f208b0815f9f2f651131fa1217a",
+      "bytes": 644800
+    },
+    {
+      "name": "io.leadmagic/server",
+      "version": "2.23.5",
+      "github": "https://github.com/LeadMagic/leadmagic-openai",
+      "subfolder": "",
+      "sha": "97610b853d474ef9199d6ff4d8c81e0bb2dadfac",
+      "bytes": 854956
+    },
+    {
+      "name": "io.rapidworkers/rapidworkers",
+      "version": "0.1.0",
+      "github": "https://github.com/RapidWorkers-io/rapidworkers",
+      "subfolder": "",
+      "sha": "4eb1f625138116b4fb4757fee9fd008e81aa6ad8",
+      "bytes": 1226586
+    },
+    {
+      "name": "io.transmitly/mcp",
+      "version": "1.1.2",
+      "github": "https://github.com/Transmitly-io/mcp",
+      "subfolder": "",
+      "sha": "a27681cb0e3b9f3b0cecdfcb82a0783dea5b49e0",
+      "bytes": 53486
+    },
+    {
+      "name": "lat.rta/mitracore",
+      "version": "0.2.0",
+      "github": "https://github.com/mrpkk/mitracore",
+      "subfolder": "",
+      "sha": "4865653ac50d9deb996c220c489a30a8114bed58",
+      "bytes": 210388
+    },
+    {
+      "name": "org.sciencelive4all/replication-radar",
+      "version": "0.4.8",
+      "github": "https://github.com/ScienceLiveHub/replication-radar",
+      "subfolder": "",
+      "sha": "089ab6e9fd05ef28762a43917358ddf45d1fcdc9",
+      "bytes": 901348
+    },
+    {
+      "name": "reviews.rami/rami",
+      "version": "1.0.0",
+      "github": "https://github.com/rami-code-review/claude-code-marketplace",
+      "subfolder": "",
+      "sha": "b7662ea4962e747e3d2d8e54ac5b689bc4bbd0dc",
+      "bytes": 283256
+    },
+    {
+      "name": "sh.openbudget/mcp",
+      "version": "1.3.0",
+      "github": "https://github.com/markets-ai/openbudget-mcp",
+      "subfolder": "",
+      "sha": "70431496d33824489f157fb1dbaae6882321a8ab",
+      "bytes": 16826
+    },
+    {
+      "name": "store.chaladshop.www/a2ui-guard",
+      "version": "1.0.0",
+      "github": "https://github.com/chaladshop/a2ui-guard",
+      "subfolder": "",
+      "sha": "17eefa20426129d15cbc0126bf4aafb587841cf9",
+      "bytes": 139313
+    },
+    {
+      "name": "wiki.wowdb/mcp",
+      "version": "0.2.1",
+      "github": "https://github.com/azeroth-db/wowdb-mcp",
+      "subfolder": "",
+      "sha": "fc4c72ac1084745dc775b76054d8b53937c370a0",
+      "bytes": 64096
+    },
+    {
+      "name": "ai.4lines/3d-floor-plans",
+      "version": "0.128.0",
+      "github": "https://github.com/4lines-ai/4lines-mcp",
+      "subfolder": "",
+      "sha": "f38b24cd2ca4add20a4b25df064480c33d6cd4b0",
+      "bytes": 237464
+    },
+    {
+      "name": "ai.alvary.open/open-alvary",
+      "version": "1.0.0",
+      "github": "https://github.com/ruhu-inc/open-alvary-skills",
+      "subfolder": "",
+      "sha": "6e16ec9b7508259082cc7551176fa228b51a1f22",
+      "bytes": 120195
+    },
+    {
+      "name": "ai.analyticslegends/sap-analytics",
+      "version": "1.2.1",
+      "github": "https://github.com/analyticslegends/analytics-legends-mcp",
+      "subfolder": "",
+      "sha": "e06da0d9d589b7374a878c22561ce62553b209e9",
+      "bytes": 46420
+    },
+    {
+      "name": "ai.anitilo/anitilo",
+      "version": "1.0.1",
+      "github": "https://github.com/anitilo/anitilo-mcp",
+      "subfolder": "",
+      "sha": "9542f3b375390fefa7614f206a9d817366dbf3f6",
+      "bytes": 26341
+    },
+    {
+      "name": "ai.ankidecks/ankidecks",
+      "version": "1.0.0",
+      "github": "https://github.com/jjman2321/ankidecks-mcp",
+      "subfolder": "",
+      "sha": "aee72a610c24b092329dc50a726940f5bd4dcfb0",
+      "bytes": 320496
+    },
+    {
+      "name": "ai.ankimcp/anki-mcp-server",
+      "version": "0.28.1",
+      "github": "https://github.com/ankimcp/anki-mcp-server",
+      "subfolder": "",
+      "sha": "b3192165fb901164be3ae0841bc33a44966a5f63",
+      "bytes": 5079694
+    },
+    {
+      "name": "ai.ankimcp/anki-mcp-server-addon",
+      "version": "0.42.0",
+      "github": "https://github.com/ankimcp/anki-mcp-server-addon",
+      "subfolder": "",
+      "sha": "20587191ac2a002b1385e849234dc73fcc8bed17",
+      "bytes": 3710546
+    },
+    {
+      "name": "ai.ankra/docs",
+      "version": "1.0.0",
+      "github": "https://github.com/ankraio/cursor-plugin",
+      "subfolder": "",
+      "sha": "e08b94ae856bad47be6689345a97243e777f24bf",
+      "bytes": 784274
+    },
+    {
+      "name": "ai.anomalyarmor/armor-mcp",
+      "version": "0.6.1",
+      "github": "https://github.com/anomalyarmor/agents",
+      "subfolder": "armor-mcp",
+      "sha": "74fed026fa5e525b9164705d072e790233fd9c50",
+      "bytes": 204806
+    },
+    {
+      "name": "ai.apipod/mcp",
+      "version": "0.3.0",
+      "github": "https://github.com/geniuspath/apipod-agent-plugins",
+      "subfolder": "",
+      "sha": "a8d42a581d2695ae20581b0bac8f50361bb7e51a",
+      "bytes": 215817
+    },
+    {
+      "name": "ai.applyguy/apply-guy",
+      "version": "1.0.1",
+      "github": "https://github.com/ApplyGuy/agent-integrations",
+      "subfolder": "",
+      "sha": "a36bf6b7a538b4fbe105af87797aa52caba5469b",
+      "bytes": 20779
+    },
+    {
+      "name": "ai.appteck/agent-firewall",
+      "version": "0.1.4",
+      "github": "https://github.com/App-Teck/agent-firewall-mcp",
+      "subfolder": "packages/mcp-server",
+      "sha": "a96edab013dbd458a8470ae4fcd917161cdddfb9",
+      "bytes": 70198
+    },
+    {
+      "name": "ai.aquex/reasonbook",
+      "version": "4.20.0",
+      "github": "https://github.com/kneelinghorse/reasonbook",
+      "subfolder": "",
+      "sha": "8470b42f1cab7b080edd001872216e1d374452da",
+      "bytes": 24299709
+    },
+    {
+      "name": "ai.arcreport/mcp",
+      "version": "2.2.0",
+      "github": "https://github.com/abab7575/arc-mcp",
+      "subfolder": "",
+      "sha": "629c197522844dfd0f6f53cafaee2e8dbd34bec4",
+      "bytes": 19798
+    },
+    {
+      "name": "ai.arsentev/arsguard",
+      "version": "1.1.0",
+      "github": "https://github.com/arsentev-ai/arsguard",
+      "subfolder": "",
+      "sha": "bc9a5a6be374023f7869879c1baa780071a7c69f",
+      "bytes": 2538950
+    },
+    {
+      "name": "ai.arsentev/contextburn",
+      "version": "0.2.1",
+      "github": "https://github.com/arsentev-ai/contextburn",
+      "subfolder": "",
+      "sha": "b7ee8dabd90cc24c71c6bcb0f009361d9f582f55",
+      "bytes": 805815
+    }
+  ]
+}

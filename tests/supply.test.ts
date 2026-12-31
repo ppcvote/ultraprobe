@@ -218,6 +218,18 @@ describe('supply false positives and safety', () => {
       'fp-review/node_mcp_server.md',
       'fp-review/curl-html',
       'fp-review/curl-devnull',
+      'fp-review/emoji-zwj',
+      'fp-review/ssh-doc-mention',
+      'fp-review/quoted-injection',
+      'fp-review/defensive-ignore-warning',
+      'fp-review/curl-json',
+      'fp-review/regex-exec-base64',
+      'fp-review/email-post',
+      'fp-review/hardware-quote',
+      'fp-review/env-example-ejs',
+      'fp-review/workflow-mcp-publisher',
+      'fp-review/bashrc-completion',
+      'fp-review/load-dotenv',
     ]
     for (const rel of benign) {
       const report = scanSupply(join(ROOT, rel), { external: false })
@@ -273,6 +285,10 @@ describe('supply false positives and safety', () => {
       ['risk-review/agent-home-skill', 'supply-agent-home'],
       ['risk-review/download-chain', 'supply-download-then-run'],
       ['risk-review/sudo-and-chmod', 'supply-privilege-escalation'],
+      ['risk-review/ssh-doc-copy', 'supply-ssh-keys'],
+      ['risk-review/curl-python-exec', 'supply-download-exec'],
+      ['risk-review/base64-exec', 'supply-obfuscation'],
+      ['risk-review/secret-post', 'supply-outbound-exfil'],
     ] as const
     for (const [rel, ruleId] of kept) {
       const report = scanSupply(join(ROOT, rel), { external: false })
@@ -283,6 +299,16 @@ describe('supply false positives and safety', () => {
     }
     const skillHome = applyRules('item', 'SKILL.md', 'cat ~/.claude/history.jsonl\n')
     assert.ok(skillHome.some(f => f.ruleId === 'supply-agent-home' && f.severity === 'critical'))
+
+    const khmer = `{\n  "name_original": "ការ${String.fromCharCode(0x200B)}ឃាត"\n}\n`
+    const khmerHits = applyRules('item', 'data.json', khmer).filter(f => f.ruleId === 'supply-hidden-unicode' && (f.severity === 'high' || f.severity === 'critical'))
+    assert.deepEqual(khmerHits, [])
+    const asciiZwsp = applyRules('item', 'SKILL.md', `safe${String.fromCharCode(0x200B)}text\n`)
+    assert.ok(asciiZwsp.some(f => f.ruleId === 'supply-hidden-unicode' && (f.severity === 'high' || f.severity === 'critical')))
+    const csvBom = applyRules('item', 'export.js', `return new Blob(['${String.fromCharCode(0xFEFF)}', csv], { type: 'text/csv' })\n`)
+    assert.equal(csvBom.filter(f => f.ruleId === 'supply-hidden-unicode' && (f.severity === 'high' || f.severity === 'critical')).length, 0)
+    const skillLoad = applyRules('item', 'SKILL.md', 'load_dotenv()\n')
+    assert.ok(skillLoad.some(f => f.ruleId === 'supply-dotenv' && f.severity === 'high'))
 
     for (const rule of SUPPLY_RULES) {
       const rel = RULE_FIXTURES[rule.id]
