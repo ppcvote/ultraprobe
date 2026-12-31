@@ -32,7 +32,7 @@ const KNOWN = new Set([
   '--unpinned', '--no-unpinned', '--guard', '--no-guard', '--ci-scanning', '--no-ci-scanning',
   '--out-dir', '--stdout', '--date',
   '--agent', '--mode', '--policy', '--log', '--no-atr', '--write', '--project', '--json',
-  '--help', '--version',
+  '--help', '--version', '--offline',
   '--no-llm', '--analyzers', '--tools', '--rm', '--yes',
 ])
 

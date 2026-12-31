@@ -21,6 +21,8 @@ import { bold, dim, cyan, yellow } from './output/ansi.js'
 import type { ScanReport, OutputFormat, UrlScanResult, AvsResult, Grade, PiiMatch, Severity } from './types.js'
 import { VERSION } from './version.js'
 import { scanSupply, supplyGateFailed, adapterFailed } from './supply/scan.js'
+import { isPackageSpec } from './supply/package-spec.js'
+import { scanPublishedPackage } from './supply/package-scan.js'
 import { detectLang, formatSupplyJson, formatSupplySarif, formatSupplyTable } from './supply/report.js'
 import { askWithRouter, explainGrayFindings, routerFromEnv } from './supply/explain.js'
 import { runMonitorCli } from './monitor/cli.js'
@@ -39,14 +41,14 @@ ${bold('ultraprobe')} ${dim(`v${VERSION}`)} — Lighthouse for AI agents
 ${cyan('USAGE')}
   ultraprobe scan   [options]    Scan a prompt for defense gaps + PII
   ultraprobe pii    [options]    Detect PII in text
-  ultraprobe supply <path> [options]  Scan skills, MCP servers, and packages
+  ultraprobe supply <path|npm:name|pypi:name> [options]  Scan skills, MCP servers, and packages
   ultraprobe monitor [init|run|diff|issue]  Rescan, diff a baseline, write a workflow
   ultraprobe report monthly|compliance      Monthly or compliance mapping report
   ultraprobe outage <domain-or-url> [--json] [--out file]  Public site, DNS and routing checks
   ultraprobe score  <results.json...>  Risk score from scan/supply JSON
   ultraprobe badge  <results.json...>  SVG badge + attestation JSON
   ultraprobe guard  <command>    Runtime defense for coding agents
-  ultraprobe mcp    [--root path]  MCP server for coding agents (stdio)
+  ultraprobe mcp    [--root path] [--offline]  MCP server for coding agents (stdio)
   ultraprobe version             Print version
   ultraprobe help                Show this help
 
@@ -84,6 +86,8 @@ ${cyan('EXAMPLES')}
   ultraprobe pii "Call me at 0912-345-678"
   ultraprobe pii -f user-input.txt
   ultraprobe supply ./my-skill -o json
+  ultraprobe supply npm:left-pad
+  ultraprobe supply pypi:requests
   ultraprobe monitor init
   ultraprobe monitor run --out .ultraprobe/current.json
   ultraprobe report monthly --lang zh
@@ -341,8 +345,8 @@ async function runSupply(argv: string[]): Promise<void> {
   rejectUnknown(values, options)
 
   const path = positionals[0]
-  if (!path) throw new Error('No path provided. Usage: ultraprobe supply <path>')
-  if (positionals.length > 1) throw new Error(`Unexpected argument ${positionals[1]}. Usage: ultraprobe supply <path>`)
+  if (!path) throw new Error('No path provided. Usage: ultraprobe supply <path|npm:name|pypi:name>')
+  if (positionals.length > 1) throw new Error(`Unexpected argument ${positionals[1]}. Usage: ultraprobe supply <path|npm:name|pypi:name>`)
 
   const format = parseFormat(values.output)
   const failOn = parseFailOn(values['fail-on'])
@@ -351,7 +355,9 @@ async function runSupply(argv: string[]): Promise<void> {
     throw new Error(`Invalid --lang ${quote(values.lang)}: expected en or zh-TW.`)
   }
 
-  let report = scanSupply(path, { external: values.external === true })
+  let report = isPackageSpec(path)
+    ? await scanPublishedPackage(path, { external: values.external === true })
+    : scanSupply(path, { external: values.external === true })
   if (values.explain === true) {
     const config = routerFromEnv()
     const model = typeof values.model === 'string' && values.model.trim() !== '' ? values.model : undefined

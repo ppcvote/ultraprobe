@@ -1,7 +1,8 @@
 /**
  * ultraprobe mcp — read-only scan tools.
- * Prompt defense, offline supply scan, and risk score. No --explain, no
- * external adapters, no network, no execution of scanned content.
+ * Prompt defense, offline supply scan, published-package scan, and risk score.
+ * No --explain, no external adapters, no execution of scanned content.
+ * scan_package is the only tool that uses the network.
  *
  * MIT License — Copyright (c) 2026 Ultra Lab
  */
@@ -12,6 +13,8 @@ import { computeScore } from '../score/formula.js'
 import { ingestJson } from '../score/ingest.js'
 import { sha256Hex } from '../score/hash.js'
 import { scanSupply } from '../supply/scan.js'
+import { scanPublishedPackage } from '../supply/package-scan.js'
+import type { RegistryHttp } from '../supply/registry.js'
 import { HARD_FILE_BYTES, MAX_FILE_BYTES } from '../supply/discover.js'
 import type { DefenseResult } from '../types.js'
 import type { ScoreReport } from '../score/types.js'
@@ -26,6 +29,8 @@ export const MAX_SCORE_JSON_BYTES = HARD_FILE_BYTES
 export interface McpToolContext {
   rootReal: string
   cwd: string
+  offline?: boolean
+  registryHttp?: RegistryHttp
 }
 
 export interface McpToolSuccess {
@@ -59,6 +64,14 @@ function supplySummary(report: SupplyReport): string {
   return `Supply scan: ${report.summary.items} item(s), ${report.summary.findings} finding(s), highest ${highest}, dangerous ${report.summary.dangerous}.`
 }
 
+function packageSummary(report: SupplyReport): string {
+  const pkg = report.package
+  const integrity = pkg?.integrity.ok ? 'ok' : 'failed'
+  const highest = report.summary.highest ?? 'none'
+  const label = pkg ? `${pkg.ecosystem}:${pkg.name}@${pkg.version}` : 'package'
+  return `Package scan ${label}: integrity ${integrity}, ${report.summary.findings} finding(s), highest ${highest}, dangerous ${report.summary.dangerous}.`
+}
+
 function scoreSummary(report: ScoreReport): string {
   return `Risk score ${report.score}/100 (${report.grade}).`
 }
@@ -73,6 +86,22 @@ export function scanPromptTool(args: unknown): McpToolSuccess {
   }
   const result = scanDefense(rec.text)
   return { summary: promptSummary(result), structured: result as unknown as Record<string, unknown> }
+}
+
+export async function scanPackageTool(args: unknown, ctx: McpToolContext): Promise<McpToolSuccess> {
+  if (ctx.offline) {
+    throw new McpToolError('scan_package is disabled because the server was started with --offline.')
+  }
+  const rec = asRecord(args)
+  if (!rec || typeof rec.spec !== 'string') {
+    throw new McpToolError('scan_package needs a string argument "spec" (npm:<name>[@version] or pypi:<name>[==version]).')
+  }
+  try {
+    const report = await scanPublishedPackage(rec.spec, { http: ctx.registryHttp, external: false })
+    return { summary: packageSummary(report), structured: report as unknown as Record<string, unknown> }
+  } catch (err) {
+    throw new McpToolError(err instanceof Error ? err.message : String(err))
+  }
 }
 
 export function scanSupplyTool(args: unknown, ctx: McpToolContext): McpToolSuccess {

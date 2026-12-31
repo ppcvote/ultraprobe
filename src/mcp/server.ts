@@ -9,7 +9,8 @@
 import { VERSION } from '../version.js'
 import { HARD_FILE_BYTES } from '../supply/discover.js'
 import { resolveAllowedRoot } from './paths.js'
-import { isToolError, scanPromptTool, scanSupplyTool, scoreTool, type McpToolContext } from './tools.js'
+import { isToolError, scanPackageTool, scanPromptTool, scanSupplyTool, scoreTool, type McpToolContext } from './tools.js'
+import type { RegistryHttp } from '../supply/registry.js'
 
 export const MCP_PROTOCOL_VERSION = '2025-06-18'
 const SUPPORTED_VERSIONS = new Set(['2025-06-18', '2025-03-26', '2024-11-05'])
@@ -25,12 +26,14 @@ interface JsonRpc {
 export interface McpServerOptions {
   root?: string
   cwd?: string
+  offline?: boolean
+  registryHttp?: RegistryHttp
   stdin?: NodeJS.ReadableStream
   stdout?: NodeJS.WritableStream
   stderr?: NodeJS.WritableStream
 }
 
-const TOOLS = [
+const OFFLINE_TOOLS = [
   {
     name: 'scan_prompt',
     title: 'Scan a prompt',
@@ -76,6 +79,25 @@ const TOOLS = [
   },
 ] as const
 
+const SCAN_PACKAGE_TOOL = {
+  name: 'scan_package',
+  title: 'Scan a published npm or PyPI package',
+  description: 'Download a published package from the official npm or PyPI registry, verify the registry integrity hash, extract it safely, and run the offline supply scan. This is the only UltraProbe MCP tool that uses the network. It never installs or executes the package. Disabled by --offline.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      spec: { type: 'string', description: 'npm:<name>[@version] or pypi:<name>[==version]' },
+    },
+    required: ['spec'],
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+} as const
+
+function toolsFor(offline: boolean) {
+  return offline ? [...OFFLINE_TOOLS] : [...OFFLINE_TOOLS, SCAN_PACKAGE_TOOL]
+}
+
 function writeMessage(stdout: NodeJS.WritableStream, message: unknown): void {
   stdout.write(`${JSON.stringify(message)}\n`)
 }
@@ -120,13 +142,16 @@ export async function runMcpServer(options: McpServerOptions = {}): Promise<numb
   const stderr = options.stderr ?? process.stderr
   const cwd = options.cwd ?? process.cwd()
   const rootReal = resolveAllowedRoot(options.root ?? cwd)
-  const ctx: McpToolContext = { rootReal, cwd }
+  const offline = options.offline === true
+  const ctx: McpToolContext = { rootReal, cwd, offline, registryHttp: options.registryHttp }
+  const tools = toolsFor(offline)
 
   let sawInitialize = false
   let buf = ''
   let closed = false
+  let queue = Promise.resolve()
 
-  const handleLine = (line: string): void => {
+  const handleLine = async (line: string): Promise<void> => {
     const trimmed = line.trim()
     if (!trimmed) return
     if (Buffer.byteLength(trimmed, 'utf8') > MAX_LINE_BYTES) {
@@ -176,7 +201,9 @@ export async function runMcpServer(options: McpServerOptions = {}): Promise<numb
         protocolVersion: negotiateVersion(params.protocolVersion),
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'ultraprobe', title: 'UltraProbe', version: VERSION },
-        instructions: 'Read-only UltraProbe scans. scan_prompt audits text. scan_supply reads a local path inside the allowed root. score turns scan or supply JSON into a 0-100 risk score. A clean report is not proof that an item is safe.',
+        instructions: offline
+          ? 'Read-only UltraProbe scans. scan_prompt audits text. scan_supply reads a local path inside the allowed root. score turns scan or supply JSON into a 0-100 risk score. This server is offline: scan_package is disabled. A clean report is not proof that an item is safe.'
+          : 'Read-only UltraProbe scans. scan_prompt audits text. scan_supply reads a local path inside the allowed root. score turns scan or supply JSON into a 0-100 risk score. scan_package is the only networked tool: it downloads a published npm or PyPI package from the official registry. A clean report is not proof that an item is safe.',
       }))
       return
     }
@@ -187,7 +214,7 @@ export async function runMcpServer(options: McpServerOptions = {}): Promise<numb
     }
 
     if (method === 'tools/list') {
-      writeMessage(stdout, rpcResult(msg.id, { tools: TOOLS }))
+      writeMessage(stdout, rpcResult(msg.id, { tools }))
       return
     }
 
@@ -203,7 +230,13 @@ export async function runMcpServer(options: McpServerOptions = {}): Promise<numb
         if (name === 'scan_prompt') outcome = scanPromptTool(params.arguments ?? {})
         else if (name === 'scan_supply') outcome = scanSupplyTool(params.arguments ?? {}, ctx)
         else if (name === 'score') outcome = scoreTool(params.arguments ?? {}, ctx)
-        else {
+        else if (name === 'scan_package') {
+          if (offline) {
+            writeMessage(stdout, rpcError(msg.id, -32602, 'Unknown tool: scan_package'))
+            return
+          }
+          outcome = await scanPackageTool(params.arguments ?? {}, ctx)
+        } else {
           writeMessage(stdout, rpcError(msg.id, -32602, `Unknown tool: ${name}`))
           return
         }
@@ -240,15 +273,15 @@ export async function runMcpServer(options: McpServerOptions = {}): Promise<numb
       while ((idx = buf.indexOf('\n')) !== -1) {
         const line = buf.slice(0, idx)
         buf = buf.slice(idx + 1)
-        try {
-          handleLine(line)
-        } catch (err) {
+        queue = queue.then(() => handleLine(line)).catch(err => {
           const message = err instanceof Error ? err.message : String(err)
           stderr.write(`ultraprobe mcp: ${message}\n`)
-        }
+        })
       }
     })
-    stdin.on('end', () => finish(0))
+    stdin.on('end', () => {
+      void queue.finally(() => finish(0))
+    })
     stdin.on('error', err => {
       stderr.write(`ultraprobe mcp: ${err.message}\n`)
       finish(2)

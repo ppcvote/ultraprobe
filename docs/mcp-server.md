@@ -20,7 +20,8 @@ UltraProbe is prepared for the official MCP Registry as `io.github.ppcvote/ultra
 - Supply scans reuse the existing file-size limits (1 MB scanned, 8 MB hard cap) and refuse a tree with more than 2,000 files.
 - Prompt text is capped at 1 MB.
 - `scan_supply` is offline: it never passes `--external`, never runs SkillSpector / mcp-scanner / ATR, and never calls `--explain`.
-- No network.
+- `scan_package` is the **only** networked tool. It talks only to `registry.npmjs.org`, `pypi.org`, and `files.pythonhosted.org`. Start the server with `--offline` to disable it.
+- Every other tool stays offline.
 
 A clean report is not proof that a prompt, skill, or MCP server is safe.
 
@@ -31,6 +32,7 @@ A clean report is not proof that a prompt, skill, or MCP server is safe.
 | `scan_prompt` | `{ "text": "..." }` | The 28-vector prompt defense result (`score`, `grade`, `checks`, `undefended`, `coverage`) |
 | `scan_supply` | `{ "path": "..." }` | The same JSON as `ultraprobe supply <path> -o json`, offline |
 | `score` | `{ "results": ... }` and/or `{ "path": "..." }` / `{ "paths": ["..."] }` | The same JSON as `ultraprobe score -o json` |
+| `scan_package` | `{ "spec": "npm:left-pad" }` or `{ "spec": "pypi:requests==2.31.0" }` | The same JSON as `ultraprobe supply <spec> -o json`. Networked. Omitted when the server is started with `--offline`. |
 
 Each successful `tools/call` returns a short text summary, the JSON as a second text block, and `structuredContent`. Failures use JSON-RPC errors (unknown method, unknown tool, invalid params) or a tool result with `isError: true` (path refused, oversized input, unreadable file).
 
@@ -39,6 +41,7 @@ Each successful `tools/call` returns a short text summary, the JSON as a second 
 ```bash
 ultraprobe mcp
 ultraprobe mcp --root /path/to/project
+ultraprobe mcp --offline
 ```
 
 The process writes only JSON-RPC messages to stdout. Point the client working directory at the project you want to scan, or pass `--root`.
@@ -103,8 +106,9 @@ args = ["-y", "ultraprobe@latest", "mcp"]
 
 這是掃描伺服器，不是 `ultraprobe guard mcp`（後者是擋在另一個 MCP 伺服器前面的執行期代理）。
 
-- 工具：`scan_prompt`（28 項提示詞防禦）、`scan_supply`（本機路徑的供應鏈掃描 JSON）、`score`（0–100 風險分數）。
-- 唯讀、不連網、不執行被掃內容、不跑外部掃描器、不使用 `--explain`。
+- 工具：`scan_prompt`（28 項提示詞防禦）、`scan_supply`（本機路徑的供應鏈掃描 JSON）、`score`（0–100 風險分數）、`scan_package`（向官方 npm / PyPI registry 下載已發佈套件再掃描）。
+- 唯讀、不執行被掃內容、不跑外部掃描器、不使用 `--explain`。
+- `scan_package` 是唯一會連網的工具。加上 `--offline` 會關閉它。
 - 路徑必須落在允許的根目錄內（預設為目前工作目錄，可用 `--root` 覆寫）。`../`、根目錄外的絕對路徑、指到根目錄外的符號連結都會被拒絕。
 - `npx -y ultraprobe@latest mcp` 需要 **2.5.0**。在那之前請先建置本儲存庫。
 - 官方 MCP Registry 名稱預定為 `io.github.ppcvote/ultraprobe`，**尚未上架**。要等含 `mcpName` 的 npm 版本上線，且擁有者手動跑 registry workflow 之後，才能從 Registry 安裝。

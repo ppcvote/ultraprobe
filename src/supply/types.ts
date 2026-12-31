@@ -84,10 +84,27 @@ export interface ItemVerdict {
   agreed: boolean
 }
 
+export interface PackageIntegrity {
+  algorithm: 'sha512' | 'sha256'
+  expected: string
+  actual: string
+  ok: boolean
+}
+
+export interface PackageScanInfo {
+  ecosystem: 'npm' | 'pypi'
+  name: string
+  version: string
+  filename: string
+  integrity: PackageIntegrity
+}
+
 export interface SupplyReport {
   version: string
   timestamp: string
   input: { path: string }
+  /** Present when the scan downloaded a published npm or PyPI package. */
+  package?: PackageScanInfo
   items: SupplyItem[]
   findings: SupplyFinding[]
   sources: SourceStatus[]

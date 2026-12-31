@@ -161,7 +161,7 @@ describe('ultraprobe mcp protocol', () => {
 
         const listed = await mcp.request('tools/list')
         const names = listed.result.tools.map((t: { name: string }) => t.name)
-        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score'])
+        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_package'])
         for (const tool of listed.result.tools) {
           assert.equal(tool.inputSchema.type, 'object')
           assert.equal(tool.annotations.readOnlyHint, true)
@@ -298,6 +298,25 @@ describe('ultraprobe mcp limits and risky fixtures', () => {
         assert.equal(reply.result.isError, true)
         assert.match(reply.result.content[0].text, /more than/)
       })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('--offline hides scan_package and refuses a call to it', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-offline-'))
+    try {
+      await withServer(dir, async mcp => {
+        await mcp.handshake()
+        const listed = await mcp.request('tools/list')
+        const names = listed.result.tools.map((t: { name: string }) => t.name)
+        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score'])
+        const reply = await mcp.request('tools/call', {
+          name: 'scan_package',
+          arguments: { spec: 'npm:left-pad' },
+        })
+        assert.equal(reply.error?.code, -32602)
+      }, ['--offline'])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

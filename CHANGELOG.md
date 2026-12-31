@@ -7,6 +7,8 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - MCP Registry metadata for `ultraprobe mcp`: `server.json` (`io.github.ppcvote/ultraprobe`), `mcpName` in `package.json`, schema checks in CI, and a manual `.github/workflows/mcp-registry.yml` publish that stays off until the owner runs it. Listing is pending. See `docs/mcp-server.md` and `docs/RELEASE.md`.
+- **`ultraprobe supply npm:<name>[@version]`** and **`ultraprobe supply pypi:<name>[==version]`** download a published package from the official registry, verify the registry integrity hash, extract it with a safe tar/zip reader, and run the offline supply rules. Lifecycle scripts and `setup.py` are reported. The scan never installs or executes the package. See `docs/supply-output.md`.
+- MCP tool **`scan_package`** is the only networked tool on `ultraprobe mcp`. `--offline` disables it.
 
 ## [2.5.0] - 2026-12-31
 

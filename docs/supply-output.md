@@ -1,6 +1,6 @@
 # Supply scan JSON and SARIF
 
-`ultraprobe supply <path> -o json` writes one JSON object. `-o sarif` writes SARIF 2.1.0. The default scan is offline. Optional `--explain` may add commentary after the scan is final. It never changes a verdict, a severity, or the finding count.
+`ultraprobe supply <path> -o json` writes one JSON object. `-o sarif` writes SARIF 2.1.0. A path scan is offline. `ultraprobe supply npm:<name>[@version]` and `ultraprobe supply pypi:<name>[==version]` download that published package from the official registry, verify the registry integrity hash, extract it into a temporary directory, and run the same rules. They never install or execute the package. Optional `--explain` may add commentary after the scan is final. It never changes a verdict, a severity, or the finding count.
 
 ## JSON
 
@@ -8,7 +8,8 @@
 |-------|---------|
 | `version` | UltraProbe version that produced the report |
 | `timestamp` | ISO-8601 time of the scan |
-| `input.path` | Path given on the command line |
+| `input.path` | Path or package spec given on the command line |
+| `package` | Present for `npm:` / `pypi:` scans: ecosystem, name, resolved version, filename, and integrity (`algorithm`, `expected`, `actual`, `ok`) |
 | `items` | Discovered skills, MCP files, packages, or directories |
 | `findings` | Normalized findings from UltraProbe and any `--external` scanner |
 | `sources` | Whether each scanner ran, was skipped, or errored |
@@ -55,6 +56,18 @@ When an explanation is present, the result carries:
 - `properties.explanation` — English text when bilingual commentary is available, otherwise the stored explanation
 - `properties.explanationZhTW` — Traditional Chinese text, when it differs
 
-The run may also carry `properties.explanations`, the same object as JSON `explanations`, including a skip note.
+The run may also carry `properties.explanations`, the same object as JSON `explanations`, including a skip note. A package scan also carries `properties.package` with the resolved name, version, and integrity result.
+
+## Package scan
+
+`ultraprobe supply npm:left-pad` resolves `latest` from `https://registry.npmjs.org/left-pad`, downloads the tarball from `registry.npmjs.org`, and checks `dist.integrity` (sha512). `ultraprobe supply pypi:requests` reads `https://pypi.org/pypi/requests/json`, prefers a `.tar.gz` sdist, then a `.zip` sdist, then a wheel, downloads from `files.pythonhosted.org`, and checks the sha256 digest.
+
+Only `registry.npmjs.org`, `pypi.org`, and `files.pythonhosted.org` are allowed, over HTTPS. The archive extractor rejects absolute paths, `..`, symlinks, hard links, devices, and oversized trees. Lifecycle scripts in `package.json` (`preinstall`, `install`, `postinstall`, `prepare`) are reported as `supply-package-lifecycle` (medium). A `setup.py` file is reported as `supply-package-setup-py` (low). Existing rules still flag a hook that runs `curl | bash` as high.
+
+The temporary extract directory is removed after the scan.
+
+## 繁體中文
+
+`ultraprobe supply npm:<名稱>` 與 `pypi:<名稱>` 會向官方 registry 下載已發佈套件，核對完整性雜湊，安全解壓後用同一套離線規則掃描。不會安裝或執行套件。JSON 的 `package` 欄位記錄名稱、解析後的版本與完整性結果。
 
 A skipped or attached explanation does not change SARIF `level`. A dangerous finding stays `error`.
