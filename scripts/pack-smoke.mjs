@@ -35,6 +35,7 @@ const REQUIRED_DOCS = [
   'docs/rules-scan.md',
   'docs/scoring.md',
   'docs/github-action.md',
+  'docs/init.md',
   'docs/supply-deps.md',
   'docs/supply-output.md',
   'docs/verified-badge.md',

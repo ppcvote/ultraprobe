@@ -64,6 +64,7 @@ CLEAN        skill      SKILL.md
 - 寫給老闆看的月報：[docs/monthly-owner.md](./docs/monthly-owner.md)
 - 公開網站的斷線診斷：[docs/outage.zh-TW.md](./docs/outage.zh-TW.md)
 - 這個儲存庫如何發佈：[docs/RELEASE.md](./docs/RELEASE.md)
+- 一鍵設定專案：[docs/init.md](./docs/init.md)
 
 `ultraprobe help` 與 `ultraprobe guard help` 列出實際旗標。`ultraprobe outage --help` 會印出用法。`ultraprobe supply --help` 不是有效旗標，結束碼是 2。
 
@@ -95,6 +96,7 @@ CLEAN        skill      SKILL.md
 - GitHub Action 會寫 Markdown job summary（`summary-lang` 為 `en` 或 `zh-TW`），並可選擇貼一則固定 PR 留言（`pr-comment`；需要 `pull-requests: write`；fork PR 與 HTTP 403 會略過；拒絕 `pull_request_target`；只在留言時傳入 token；deps 掃描只跑一次）：[docs/github-action.md](./docs/github-action.md)。
 - 稽核用戶端已設定的 MCP 伺服器，而且不會啟動那些伺服器：[docs/mcp-config-audit.md](./docs/mcp-config-audit.md)。
 - 用 `ultraprobe supply --rules`、MCP `scan_rules` 或寫入時的 hook 掃描代理指令檔：[docs/rules-scan.md](./docs/rules-scan.md)。
+- 一鍵設定專案：[docs/init.md](./docs/init.md)
 
 ## 安裝
 
@@ -160,6 +162,7 @@ ultraprobe scan --url https://example.com
 | `guard install` | 印出或寫入 hook 設定 | `--agent`、`--mode`、`--write`、`--project` |
 | `guard mcp` | MCP stdio 代理 | `--mode`、`--policy`、`--log`、`--no-atr` |
 | `guard log` | 稽核摘要 | `--log`、`--json` |
+| `init` | 偵測儲存庫並提出 GitHub workflow | `--write`、`--force`、`--hooks`、`--lang`、`--output` / `-o` |
 
 `score` 與 `badge` 也接受暴露程度旗標：`--shell` / `--no-shell`、`--network` / `--no-network`、`--credentials` / `--no-credentials`、`--unpinned` / `--no-unpinned`、`--guard` / `--no-guard`、`--ci-scanning` / `--no-ci-scanning`。
 

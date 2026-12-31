@@ -37,13 +37,14 @@ const KNOWN = new Set([
   '--no-llm', '--analyzers', '--tools', '--rm', '--yes', '--user',
   '--mcp-config', '--max-servers',
   '--rules',
+  '--hooks',
 ])
 
 describe('docs match the CLI', () => {
   it('help lists the 2.6.0 commands', () => {
     const help = run(['help'])
     assert.equal(help.status, 0)
-    for (const command of ['scan', 'pii', 'supply', 'monitor', 'report', 'outage', 'score', 'badge', 'guard', 'mcp', 'hooks']) {
+    for (const command of ['scan', 'pii', 'supply', 'monitor', 'report', 'outage', 'score', 'badge', 'guard', 'mcp', 'hooks', 'init']) {
       assert.match(help.stdout, new RegExp(`ultraprobe ${command}\\b`))
     }
     const guard = run(['guard', 'help'])

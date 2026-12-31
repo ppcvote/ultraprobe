@@ -64,6 +64,7 @@ That command exits `0`. A clean report is still not proof that the skill is safe
 - Monthly report for a business owner: [docs/monthly-owner.md](./docs/monthly-owner.md)
 - Outage check for a public site: [docs/outage.md](./docs/outage.md)
 - How this repository is released: [docs/RELEASE.md](./docs/RELEASE.md)
+- One-command project setup: [docs/init.md](./docs/init.md)
 
 More commands are in [CLI Usage](#cli-usage). `ultraprobe help` lists the flags. `ultraprobe outage --help` prints outage usage. `ultraprobe supply --help` is not a valid flag and exits `2`.
 
@@ -112,6 +113,7 @@ Since 2.4.0 this release adds `ultraprobe mcp` so coding agents can scan a promp
 - GitHub Action writes a Markdown job summary (`summary-lang` `en` or `zh-TW`) and an optional sticky PR comment (`pr-comment`; needs `pull-requests: write`; skipped on fork PRs and HTTP 403; refuses `pull_request_target`; token only when commenting; deps scan runs once): [docs/github-action.md](./docs/github-action.md).
 - Audit MCP servers already listed in client configs, without starting them: [docs/mcp-config-audit.md](./docs/mcp-config-audit.md).
 - Scan agent instruction files with `ultraprobe supply --rules`, MCP `scan_rules`, or hooks on write: [docs/rules-scan.md](./docs/rules-scan.md).
+- One-command project setup: [docs/init.md](./docs/init.md)
 
 ---
 
@@ -173,6 +175,7 @@ ultraprobe score  <results.json...>  Risk score 0-100 from scan/supply JSON
 ultraprobe badge  <results.json...>  SVG badge and attestation JSON
 ultraprobe guard  <command>    Runtime defense for coding agents
 ultraprobe mcp    [--root path] [--offline]  MCP server so agents can scan a prompt or folder
+ultraprobe init   [path]       Detect the repo and propose a GitHub workflow
 ultraprobe version             Print version
 ultraprobe help                Show help
 ```
