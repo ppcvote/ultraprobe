@@ -6,7 +6,7 @@ This is a scanner. It is not [`ultraprobe guard mcp`](../README.md#runtime-guard
 
 The server speaks JSON-RPC 2.0 over stdin/stdout and MCP protocol **2025-06-18** (it also accepts `2025-03-26` and `2024-11-05`). It implements `initialize`, `notifications/initialized`, `tools/list`, `tools/call`, and `ping` with Node.js built-ins only.
 
-**npm:** `npx -y ultraprobe@latest mcp` needs **2.5.0**. Until 2.5.0 is published, build this repository and point the client at `node bin/ultraprobe.mjs mcp`.
+**npm:** `npx -y ultraprobe@latest mcp` needs **2.6.0**. Until the owner pushes the `v2.6.0` tag, npm serves 2.4.0; build this repository and point the client at `node bin/ultraprobe.mjs mcp`.
 
 ## Install from the MCP Registry (pending)
 
@@ -116,7 +116,7 @@ args = ["-y", "ultraprobe@latest", "mcp"]
 - `audit_mcp_config` 只有在伺服器沒有加 `--offline`、且呼叫端把 `download_packages` 設為 `true` 時，才會下載套件。
 - `scan_package` 會連網。加上 `--offline` 會關閉它，也會讓 `audit_mcp_config` 不下載套件。
 - 路徑必須落在允許的根目錄內（預設為目前工作目錄，可用 `--root` 覆寫）。`../`、根目錄外的絕對路徑、指到根目錄外的符號連結都會被拒絕。
-- `npx -y ultraprobe@latest mcp` 需要 **2.5.0**。在那之前請先建置本儲存庫。
+- `npx -y ultraprobe@latest mcp` 需要 **2.6.0**。擁有者推上 `v2.6.0` tag 之前，npm 仍是 2.4.0，請先建置本儲存庫。
 - 官方 MCP Registry 名稱預定為 `io.github.ppcvote/ultraprobe`，**尚未上架**。要等含 `mcpName` 的 npm 版本上線，且擁有者手動跑 registry workflow 之後，才能從 Registry 安裝。
 
 Claude Code：

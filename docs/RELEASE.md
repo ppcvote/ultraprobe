@@ -37,15 +37,15 @@ Trusted publishing needs npm CLI 11.5.1 or later and Node 22.14.0 or later. The 
 ```bash
 git checkout main
 git pull origin main
-git -c tag.gpgSign=false tag vX.Y.Z
-git push origin vX.Y.Z
+git -c tag.gpgSign=false tag v2.6.0
+git push origin v2.6.0
 ```
 
-Use the real version in place of `X.Y.Z`. `git -c tag.gpgSign=false` skips GPG signing when this machine is configured to sign tags. An unsigned tag is enough.
+`git -c tag.gpgSign=false` skips GPG signing when this machine is configured to sign tags. An unsigned tag is enough.
 
 4. GitHub Actions runs **Release** for that tag. The workflow checks out the tag, fails if the tag does not match `package.json`, runs `npm ci`, build, typecheck, and the full test suite, refuses the publish if that version is already on npm, then runs `npm publish --provenance --access public`. After a successful publish it creates the GitHub Release for the tag with generated notes, unless that release already exists.
 
-Pull requests and branch pushes do not publish. To publish an existing tag by hand, open **Actions → Release → Run workflow** and enter the tag, for example `vX.Y.Z`.
+Pull requests and branch pushes do not publish. To publish an existing tag by hand, open **Actions → Release → Run workflow** and enter the tag, for example `v2.6.0`.
 
 Confirm the publish:
 
@@ -65,7 +65,7 @@ Owner steps, after this metadata is on `main`:
 2. Publish that npm version with the existing **Release** workflow (`v*` tag). Confirm:
 
 ```bash
-npm view ultraprobe@X.Y.Z version mcpName
+npm view ultraprobe@2.6.0 version mcpName
 ```
 
 The `mcpName` field must print `io.github.ppcvote/ultraprobe`. If npm already serves the current version without `mcpName`, bump to a new version first; the registry cannot verify an older tarball.
@@ -101,10 +101,10 @@ GitHub OIDC needs no `MCP_GITHUB_TOKEN`. The workflow grants `id-token: write` o
 之後每次發佈：先開 PR 改版本並合併，再推 tag。若本機 git 會簽 tag，用：
 
 ```bash
-git -c tag.gpgSign=false tag vX.Y.Z
-git push origin vX.Y.Z
+git -c tag.gpgSign=false tag v2.6.0
+git push origin v2.6.0
 ```
 
-不必在自己的電腦輸入驗證器 OTP，也不必在本機跑 `npm publish`。推上 `vX.Y.Z` 之後，GitHub Actions 會發佈到 npm，並建立 GitHub Release。
+不必在自己的電腦輸入驗證器 OTP，也不必在本機跑 `npm publish`。推上 `v2.6.0` 之後，GitHub Actions 會發佈到 npm，並建立 GitHub Release。
 
 MCP Registry 不會自動上架。先確認 npm 上的該版本已有 `mcpName`（`io.github.ppcvote/ultraprobe`），再由擁有者到 **Actions → MCP Registry → Run workflow** 手動執行。tag、PR、branch push 都不會觸發這個 workflow。

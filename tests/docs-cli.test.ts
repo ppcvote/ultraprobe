@@ -40,7 +40,7 @@ const KNOWN = new Set([
 ])
 
 describe('docs match the CLI', () => {
-  it('help lists the 2.5.0 commands', () => {
+  it('help lists the 2.6.0 commands', () => {
     const help = run(['help'])
     assert.equal(help.status, 0)
     for (const command of ['scan', 'pii', 'supply', 'monitor', 'report', 'outage', 'score', 'badge', 'guard', 'mcp', 'hooks']) {

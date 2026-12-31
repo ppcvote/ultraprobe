@@ -1,6 +1,6 @@
 {
   "name": "ultraprobe",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "mcpName": "io.github.ppcvote/ultraprobe",
   "description": "Lighthouse for AI agents. Security scanner with 28 prompt defense vectors (13 LLM-era + 15 agent-era, OWASP LLM Top 10 2026 + ASI01-ASI09), PII protection, AI visibility scoring.",
   "type": "module",

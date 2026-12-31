@@ -96,13 +96,13 @@ A prompt scan (`-p`, `-f`, or `--stdin` without `--url`) stays offline and makes
 
 Zero dependencies. Works with Node.js 22.0+.
 
-## What's new in 2.5.0
+## What's new in 2.6.0
 
-This checkout is **2.5.0**. npm currently serves 2.4.0. After the owner pushes tag `v2.5.0`, GitHub Actions publishes 2.5.0. Prompt defense stays at **28** vectors and the supply scan stays at **20** built-in rules.
+This checkout is **2.6.0**. npm currently serves 2.4.0 until the owner pushes the `v2.6.0` tag. 2.5.0 was never published to npm, so 2.6.0 is the first release after 2.4.0 and includes both. After that tag, GitHub Actions publishes 2.6.0. Prompt defense stays at **28** vectors and the supply scan stays at **20** built-in rules.
 
 Since 2.4.0 this release adds `ultraprobe mcp` so coding agents can scan a prompt or folder, `ultraprobe outage` for a public site you manage, an owner monthly report (`report monthly --audience owner`), a README quickstart, npm trusted publishing from a `v*` tag, and Windows CI. Supply scan keeps changelog, research, CSV, and quoted documentation hits below high, and still flags hidden Unicode, prompt injection, and a skill or README that instructs `curl | bash` or a `~/.ssh` read. MCP setup is in [docs/mcp-server.md](./docs/mcp-server.md). Owner release steps are in [docs/RELEASE.md](./docs/RELEASE.md).
 
-On this checkout, after those 2.5.0 notes:
+2.6.0 also adds:
 
 - Scan a published package before install: `ultraprobe supply npm:<name>` or `pypi:<name>`. Coding agents can call MCP `scan_package`; `ultraprobe mcp --offline` turns that tool off. See [docs/mcp-server.md](./docs/mcp-server.md).
 - Let Claude Code, Codex, or Cursor run UltraProbe before trusting a package, skill, or MCP config: [docs/agent-hooks.md](./docs/agent-hooks.md).
@@ -128,7 +128,7 @@ npm run build
 node bin/ultraprobe.mjs version
 ```
 
-`node bin/ultraprobe.mjs version` prints `ultraprobe v2.5.0` for this checkout.
+`node bin/ultraprobe.mjs version` prints `ultraprobe v2.6.0` for this checkout.
 
 ## More commands
 
@@ -622,11 +622,11 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Scan system prompt
-        run: npx --yes ultraprobe@2.5.0 scan -f prompts/system.txt -t 60
+        run: npx --yes ultraprobe@2.6.0 scan -f prompts/system.txt -t 60
 
       - name: Write SARIF report
         if: always()
-        run: npx --yes ultraprobe@2.5.0 scan -f prompts/system.txt -t 0 -o sarif > results.sarif
+        run: npx --yes ultraprobe@2.6.0 scan -f prompts/system.txt -t 0 -o sarif > results.sarif
 
       - name: Keep the report
         if: always()
@@ -636,7 +636,7 @@ jobs:
           path: results.sarif
 ```
 
-The first scan decides pass or fail. Set `-t` to the score your prompt has today, so that any drop fails the check. The second scan only writes the report: `-t 0` keeps a low score from failing that step. The example pins `ultraprobe@2.5.0`. That pin works after 2.5.0 is published; until then npm serves 2.4.0, so run the CLI from this checkout.
+The first scan decides pass or fail. Set `-t` to the score your prompt has today, so that any drop fails the check. The second scan only writes the report: `-t 0` keeps a low score from failing that step. The example pins `ultraprobe@2.6.0`. That pin works after the owner pushes the `v2.6.0` tag; until then npm serves 2.4.0, so run the CLI from this checkout.
 
 To see the results in GitHub code scanning, replace the last step with the upload action and add the permissions it needs. Code scanning has to be available for the repository: it is for public repositories on GitHub.com, and for organization-owned private ones with GitHub Code Security enabled.
 
@@ -801,7 +801,7 @@ Ultra Lab scanned 432 public agent skills and MCP servers and reviewed the flagg
 
 ## What next
 
-Coding agents can call UltraProbe as an MCP server (`scan_prompt`, `scan_supply`, `score`): see [docs/mcp-server.md](./docs/mcp-server.md). `npx -y ultraprobe@latest mcp` works after 2.5.0 is published.
+Coding agents can call UltraProbe as an MCP server (`scan_prompt`, `scan_supply`, `scan_rules`, `audit_mcp_config`, `score`): see [docs/mcp-server.md](./docs/mcp-server.md). `npx -y ultraprobe@latest mcp` works after the owner pushes the `v2.6.0` tag. Until then npm serves 2.4.0.
 
 ## Contributing
 
