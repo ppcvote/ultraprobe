@@ -5,7 +5,7 @@
  */
 
 import { lstatSync, readdirSync, realpathSync } from 'node:fs'
-import { basename, join, relative, resolve, sep } from 'node:path'
+import { basename, isAbsolute, join, relative, sep } from 'node:path'
 import { isExcluded } from './exclude.js'
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'coverage', '.ultraprobe'])
@@ -21,6 +21,11 @@ export interface DiscoveredFiles {
   manifests: string[]
 }
 
+/** Report paths always use `/`, matching supply scan output on every OS. */
+export function posixRelative(root: string, full: string): string {
+  return relative(root, full).split(sep).join('/') || basename(full)
+}
+
 function insideRoot(rootReal: string, target: string): boolean {
   let real: string
   try {
@@ -29,7 +34,8 @@ function insideRoot(rootReal: string, target: string): boolean {
     return false
   }
   const rel = relative(rootReal, real)
-  return rel === '' || (!rel.startsWith(`..${sep}`) && rel !== '..' && !resolve(rootReal, rel).startsWith(`..${sep}`))
+  // On Windows, a path on another drive is returned as an absolute path, not `..\`.
+  return rel === '' || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${sep}`))
 }
 
 function walk(root: string, rootReal: string, dir: string, acc: DiscoveredFiles, exclude: string[]): void {
@@ -48,7 +54,7 @@ function walk(root: string, rootReal: string, dir: string, acc: DiscoveredFiles,
       continue
     }
     if (stat.isSymbolicLink()) continue
-    const rel = relative(root, full) || entry.name
+    const rel = posixRelative(root, full)
     if (isExcluded(rel, exclude)) continue
     if (stat.isDirectory()) {
       if (SKIP_DIRS.has(entry.name)) continue
@@ -59,8 +65,8 @@ function walk(root: string, rootReal: string, dir: string, acc: DiscoveredFiles,
     if (!stat.isFile()) continue
     if (!insideRoot(rootReal, full)) continue
     const name = basename(full)
-    if (name === 'SKILL.md' || /(?:^|\/)skills\//.test(rel.replace(/\\/g, '/'))) acc.skills.push(rel)
-    if (MCP_NAMES.test(name) || rel.replace(/\\/g, '/').endsWith('.cursor/mcp.json')) acc.mcp.push(rel)
+    if (name === 'SKILL.md' || /(?:^|\/)skills\//.test(rel)) acc.skills.push(rel)
+    if (MCP_NAMES.test(name) || rel.endsWith('.cursor/mcp.json')) acc.mcp.push(rel)
     if (MANIFEST_NAMES.test(name)) acc.manifests.push(rel)
     if (
       PROMPT_NAMES.test(name)

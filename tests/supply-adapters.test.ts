@@ -15,7 +15,7 @@ import { aggregateVerdicts } from '../src/supply/aggregate.js'
 import { runAtr } from '../src/supply/adapters/atr.js'
 import { runMcpScanner, toolsSnapshot } from '../src/supply/adapters/mcp-scanner.js'
 import { runSkillSpector } from '../src/supply/adapters/skillspector.js'
-import type { CommandRunner } from '../src/supply/adapters/run.js'
+import { which, type CommandRunner } from '../src/supply/adapters/run.js'
 import { scanSupply, supplyGateFailed } from '../src/supply/scan.js'
 import { formatSupplyTable } from '../src/supply/report.js'
 
@@ -32,6 +32,19 @@ function fakePath(commands: string[]): { dir: string; cleanup: () => void } {
 }
 
 describe('external scanner adapters', () => {
+  it('finds a Windows .cmd shim when the command name has no extension', () => {
+    if (process.platform !== 'win32') return
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-bin-'))
+    try {
+      writeFileSync(join(dir, 'skillspector.cmd'), '@echo off\r\nexit /b 0\r\n')
+      const found = which('skillspector', dir)
+      assert.ok(found)
+      assert.match(found.replace(/\\/g, '/'), /skillspector\.cmd$/i)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('skips SkillSpector with a clear note when the binary is missing', () => {
     const outcome = runSkillSpector(join(ROOT, 'benign-skill'), [
       { id: 'skill:.', kind: 'skill', path: '.', files: ['SKILL.md'] },

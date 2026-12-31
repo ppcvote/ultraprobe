@@ -6,7 +6,7 @@
 
 import { spawnSync } from 'node:child_process'
 import { accessSync, constants } from 'node:fs'
-import { delimiter, join } from 'node:path'
+import { delimiter, extname, join } from 'node:path'
 
 export interface CommandResult {
   code: number | null
@@ -17,26 +17,42 @@ export interface CommandResult {
 
 export type CommandRunner = (command: string, args: string[], env?: NodeJS.ProcessEnv) => CommandResult
 
+function commandCandidates(command: string): string[] {
+  if (process.platform !== 'win32' || extname(command)) return [command]
+  const extras = (process.env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD')
+    .split(';')
+    .map(ext => ext.trim())
+    .filter(Boolean)
+    .map(ext => command + ext)
+  // Bare name first: tests drop extensionless shims on PATH.
+  return [command, ...extras]
+}
+
 export function which(command: string, pathEnv = process.env.PATH ?? ''): string | null {
   for (const dir of pathEnv.split(delimiter)) {
     if (!dir) continue
-    const candidate = join(dir, command)
-    try {
-      accessSync(candidate, constants.X_OK)
-      return candidate
-    } catch {
-      // try the next PATH entry
+    for (const name of commandCandidates(command)) {
+      const candidate = join(dir, name)
+      try {
+        accessSync(candidate, constants.X_OK)
+        return candidate
+      } catch {
+        // try the next PATHEXT entry, then the next PATH directory
+      }
     }
   }
   return null
 }
 
 export const spawnRunner: CommandRunner = (command, args, env) => {
+  // Node cannot CreateProcess a .cmd/.bat shim unless it goes through cmd.exe.
+  const winShim = process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(command)
   const result = spawnSync(command, args, {
     encoding: 'utf8',
     timeout: 60_000,
     env: env ?? process.env,
     maxBuffer: 8 * 1024 * 1024,
+    shell: winShim,
   })
   return {
     code: result.status,
