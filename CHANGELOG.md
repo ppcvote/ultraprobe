@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - Real-world 2.6.0 eval fixes: `--deps` skips npm lockfile workspace folders and pnpm/yarn lockfiles, reads PEP 621 markers with nested quotes, ignores pnpm `catalog:` specs, and resolves `npm:` alias specs to the target package. `hooks run` keeps install detection across comments, wrappers, `npm --prefix` flags, pip extras, and PowerShell `&`. `--rules` keeps hidden Unicode and prompt injection at full severity, and treats a bare agent-home path mention in an instruction file as low unless nearby wording shows a read. `--mcp-config` resolves Windows `cmd /c npx` entries. A BOM inside a source-code string or regex stays below high; the same character in markdown, referenced files, or MCP tool descriptions stays high.
+- Later real-world eval fixes: `--deps` parses Yarn Berry `__metadata` 10 and pnpm peer-suffixed versions such as `9.29.0(jiti@2.7.0)`. `--mcp-config` reads Claude Code plugin `.mcp.json` files that list servers as top-level keys, including remote entries. MCP `scan_deps` resolves `.` against `--root` when the process cwd is elsewhere. A BOM that is only the first character of a quoted `.txt` or `.csv` field stays below high. CI `sudo apt-get build-dep` is treated as benign workflow sudo.
 
 ### Added
 
@@ -24,6 +25,8 @@ All notable changes to this project will be documented in this file.
 - MCP tools **`scan_rules`** and **`audit_mcp_config`** expose the `--rules` and `--mcp-config` scans on `ultraprobe mcp`. `scan_rules` stays offline and root-confined. `audit_mcp_config` accepts a path inside the server root or a documented client config location, stays offline by default, downloads packages only when the server is not `--offline` and the caller sets `download_packages`, and never returns secret values. `ultraprobe hooks` also runs the rules scan when Claude Code, Codex, or Cursor writes or edits an agent instruction file, and denies or warns on high or critical findings with the same fail-open behavior as the existing hooks. See `docs/mcp-server.md`, `docs/agent-hooks.md`, and `docs/rules-scan.md`.
 - **`ultraprobe supply --deps`** reads exact registry pins from `pnpm-lock.yaml` (v6 and v9), `yarn.lock` (classic and Berry), `uv.lock`, and `poetry.lock`. See `docs/supply-deps.md`.
 - The GitHub Action writes a Markdown job summary (`summary-lang` `en` or `zh-TW`) and, when `pr-comment` is true, one sticky PR comment. Commenting needs `pull-requests: write`, is skipped on fork PRs and HTTP 403, refuses `pull_request_target`, and receives the token only when commenting. `scan-deps` runs once. See `docs/github-action.md`.
+- MCP tool **`scan_deps`** exposes `ultraprobe supply --deps` on `ultraprobe mcp`. The path and git repository root must stay inside the server root. A `base` that starts with `-` is refused. `--offline` hides the tool. See `docs/mcp-server.md` and `docs/supply-deps.md`.
+- The GitHub Action inputs `scan-rules` and `scan-mcp-config` default to `false`. `scan-mcp-config` audits only repo-local `.mcp.json`, `.cursor/mcp.json`, and `.vscode/mcp.json`. A directory passed to `--mcp-config` audits only those project files. See `docs/github-action.md` and `docs/mcp-config-audit.md`.
 
 ## [2.5.0] - 2026-12-31
 

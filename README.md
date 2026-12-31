@@ -110,6 +110,9 @@ Since 2.4.0 this release adds `ultraprobe mcp` so coding agents can scan a promp
 - Scan only packages a change adds or bumps: [docs/supply-deps.md](./docs/supply-deps.md).
 - `--deps` reads exact pins from `pnpm-lock.yaml` (v6/v9), `yarn.lock` (classic and Berry), `uv.lock`, and `poetry.lock`: [docs/supply-deps.md](./docs/supply-deps.md).
 - GitHub Action writes a Markdown job summary (`summary-lang` `en` or `zh-TW`) and an optional sticky PR comment (`pr-comment`; needs `pull-requests: write`; skipped on fork PRs and HTTP 403; refuses `pull_request_target`; token only when commenting; deps scan runs once): [docs/github-action.md](./docs/github-action.md).
+- MCP tool `scan_deps` runs the same `--deps` scan. Path and git root stay inside the server root, a `base` that starts with `-` is refused, and `--offline` hides the tool: [docs/mcp-server.md](./docs/mcp-server.md).
+- GitHub Action inputs `scan-rules` and `scan-mcp-config` default to false. MCP audit reads only repo-local `.mcp.json`, `.cursor/mcp.json`, and `.vscode/mcp.json`. A directory passed to `--mcp-config` audits only those project files: [docs/github-action.md](./docs/github-action.md).
+- Later eval fixes: Yarn Berry metadata 10, pnpm peer-suffixed versions, plugin `.mcp.json` remote entries, `scan_deps --root` from another cwd, and two false-positive fixes: [docs/supply-deps.md](./docs/supply-deps.md).
 - Audit MCP servers already listed in client configs, without starting them: [docs/mcp-config-audit.md](./docs/mcp-config-audit.md).
 - Scan agent instruction files with `ultraprobe supply --rules`, MCP `scan_rules`, or hooks on write: [docs/rules-scan.md](./docs/rules-scan.md).
 
