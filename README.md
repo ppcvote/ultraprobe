@@ -119,6 +119,8 @@ Since 2.4.0 this release adds `ultraprobe mcp` so coding agents can scan a promp
 - Audit MCP servers already listed in client configs, without starting them: [docs/mcp-config-audit.md](./docs/mcp-config-audit.md).
 - Scan agent instruction files with `ultraprobe supply --rules`, MCP `scan_rules`, or hooks on write: [docs/rules-scan.md](./docs/rules-scan.md).
 - Scan GitHub Actions `uses:` pins with `ultraprobe supply --workflows` and MCP `scan_workflows`: [docs/workflows-scan.md](./docs/workflows-scan.md).
+- GitHub Action input `scan-workflows` defaults to false. On `pull_request` it reports only changed `uses:` lines. `ultraprobe init` enables it when workflow files exist: [docs/workflows-scan.md](./docs/workflows-scan.md).
+- Workflow pin scan eval fixes: ignore `$/` local actions, recognize quoted or indented `pull_request_target`, and resolve YAML anchors on `uses:`: [docs/workflows-scan.md](./docs/workflows-scan.md).
 - `ultraprobe init [path]` detects the repo and proposes `.github/workflows/ultraprobe.yml`. Dry-run by default; `--write` saves files; no overwrite without `--force` (backup first): [docs/init.md](./docs/init.md).
 - Record existing findings with `--baseline` and `--update-baseline` on `supply` (including `--deps`, `--rules`, `--mcp-config`) and `scan`. Default `.ultraprobe-baseline.json` loads when present. Fingerprints ignore line numbers; critical entries need a `reason`. Action `baseline` on `pull_request` reads the base commit, never the PR head: [docs/baseline.md](./docs/baseline.md).
 

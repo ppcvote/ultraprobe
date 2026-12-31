@@ -98,4 +98,4 @@ ultraprobe supply ./my-skill --fail-on high --lang zh-TW
 
 嚴重（critical）發現必須在該筆加上非空的 `reason` 才能列入基準；否則會警告，而且閘門仍失敗。基準檔只寫指紋、規則 id、路徑與鍵名，不寫密鑰值或個資原文。
 
-GitHub Action 的 `baseline` 輸入預設為空；有填時會傳給掃描。在 `pull_request` 上，Action 只讀目標 commit 的基準檔，不讀 PR 開頭那一份，避免 PR 自己把新發現寫進基準。若這個 PR 改了基準檔，job summary 會註明已改用目標分支版本，並列出新增了幾筆。`push` 等沒有 PR base SHA 的事件仍讀工作區檔案。MCP 工具只能讀基準檔，不能寫入。
+GitHub Action 的 `baseline` 輸入預設為空；有填時會傳給掃描。在 `pull_request` 上，Action 只讀 base commit 的基準檔，不讀 PR 分支上的版本，避免 PR 自己把新發現寫進基準。若這個 PR 改了基準檔，job summary 會註明已改用目標分支版本，並列出新增了幾筆。`push` 等沒有 PR base SHA 的事件仍讀工作區檔案。MCP 工具只能讀基準檔，不能寫入。
