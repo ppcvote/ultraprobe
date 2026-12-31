@@ -56,6 +56,9 @@ CLEAN        skill      SKILL.md
 - 把已存的 scan 或 supply JSON 計分：[docs/scoring.md](./docs/scoring.md)
 - 供應鏈 JSON 與 SARIF 欄位：[docs/supply-output.md](./docs/supply-output.md)
 - 只掃描變更新增或改版的套件：[docs/supply-deps.md](./docs/supply-deps.md)
+- 稽核用戶端設定裡的 MCP 伺服器：[docs/mcp-config-audit.md](./docs/mcp-config-audit.md)
+- 讓代理在信任之前先跑掃描的 hook：[docs/agent-hooks.md](./docs/agent-hooks.md)
+- 給寫程式代理用的 MCP 伺服器：[docs/mcp-server.md](./docs/mcp-server.md)
 - 徽章檔與 Verified 規格：[docs/verified-badge.md](./docs/verified-badge.md)
 - 寫給老闆看的月報：[docs/monthly-owner.md](./docs/monthly-owner.md)
 - 公開網站的斷線診斷：[docs/outage.zh-TW.md](./docs/outage.zh-TW.md)
@@ -81,6 +84,13 @@ CLEAN        skill      SKILL.md
 這份原始碼是 **2.5.0**。npm 目前仍是 2.4.0。擁有者推上 `v2.5.0` tag 之後，GitHub Actions 會把 2.5.0 發佈到 npm。提示詞稽核仍是 28 項防禦，供應鏈掃描仍是 20 條內建規則。
 
 2.4.0 之後新增：`ultraprobe mcp`（讓寫程式代理掃描提示詞或資料夾）、`ultraprobe outage`（檢查你管理的公開網站）、寫給老闆看的月報（`report monthly --audience owner`）、README 快速開始、用 `v*` tag 做 npm 信任發佈，以及 Windows CI。供應鏈掃描會把變更紀錄、研究筆記、CSV 與引用範例裡的命中維持在 high 以下；隱藏 Unicode、提示注入，以及技能或 README 指示 `curl | bash` 或讀取 `~/.ssh`，仍維持 high。MCP 設定見 [docs/mcp-server.md](./docs/mcp-server.md)。發行步驟見 [docs/RELEASE.md](./docs/RELEASE.md)。
+
+這份原始碼在 2.5.0 說明之後，還有這些指令：
+
+- 安裝前先掃已發佈套件：`ultraprobe supply npm:<名稱>` 或 `pypi:<名稱>`。寫程式代理可呼叫 MCP 工具 `scan_package`；`ultraprobe mcp --offline` 會關閉這個工具。見 [docs/mcp-server.md](./docs/mcp-server.md)。
+- 讓 Claude Code、Codex 或 Cursor 在信任套件、技能或 MCP 設定之前先跑 UltraProbe：[docs/agent-hooks.md](./docs/agent-hooks.md)。
+- 只掃描這次變更新增或改版的套件：[docs/supply-deps.md](./docs/supply-deps.md)。
+- 稽核用戶端已設定的 MCP 伺服器，而且不會啟動那些伺服器：[docs/mcp-config-audit.md](./docs/mcp-config-audit.md)。
 
 ## 安裝
 
