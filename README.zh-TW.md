@@ -101,6 +101,7 @@ CLEAN        skill      SKILL.md
 - 稽核用戶端已設定的 MCP 伺服器，而且不會啟動那些伺服器：[docs/mcp-config-audit.md](./docs/mcp-config-audit.md)。
 - 用 `ultraprobe supply --rules`、MCP `scan_rules` 或寫入時的 hook 掃描代理指令檔：[docs/rules-scan.md](./docs/rules-scan.md)。
 - `ultraprobe init [path]` 會偵測儲存庫並提出 `.github/workflows/ultraprobe.yml`。預設只試跑；加上 `--write` 才寫入；沒有 `--force` 不會覆寫（會先備份）：[docs/init.md](./docs/init.md)。
+- 用 `--baseline` 與 `--update-baseline` 把既有發現寫進基準檔，套用在 `supply`（含 `--deps`、`--rules`、`--mcp-config`）與 `scan`。沒指定時若有 `.ultraprobe-baseline.json` 就讀它。指紋不含行號；critical 項目必須有 `reason`。Action 的 `baseline` 在 `pull_request` 只讀 base commit 上的版本，不讀 PR 分支上的版本：[docs/baseline.md](./docs/baseline.md)。
 
 ## 安裝
 
