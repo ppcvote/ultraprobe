@@ -1,0 +1,146 @@
+# Publish ultraprobe to npm with Trusted Publishing (OIDC, no long-lived npm token).
+# Runs only when a v* tag is pushed, or when a maintainer starts this workflow
+# for an existing v* tag. Pull requests and branch pushes never publish.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing git tag to publish (for example v2.5.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish to npm
+    if: github.repository == 'ppcvote/ultraprobe' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      tag: ${{ steps.guard.outputs.tag }}
+      version: ${{ steps.guard.outputs.version }}
+    steps:
+      - name: Resolve the release tag
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            tag="${INPUT_TAG}"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "tag" ]; then
+            tag="${REF_NAME}"
+          else
+            echo "Release workflow refused event ${EVENT_NAME} (${REF_TYPE} ${REF_NAME})." >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "Tag must look like vX.Y.Z, got: ${tag}" >&2
+            exit 1
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.resolve.outputs.tag }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Use an npm CLI that supports trusted publishing
+        run: |
+          set -euo pipefail
+          # npm trusted publishing needs npm CLI 11.5.1+ and Node 22.14.0+.
+          npm install -g npm@12.2.3
+          node -e '
+            const [maj, min] = process.versions.node.split(".").map(Number)
+            if (maj < 22 || (maj === 22 && min < 14)) {
+              console.error("Trusted publishing needs Node 22.14.0 or newer, got", process.versions.node)
+              process.exit(1)
+            }
+          '
+          npm_version=$(npm -v)
+          node -e '
+            const v = process.argv[1]
+            const [maj, min, pat] = v.split(".").map(Number)
+            const ok = maj > 11 || (maj === 11 && (min > 5 || (min === 5 && pat >= 1)))
+            if (!ok) {
+              console.error("Trusted publishing needs npm 11.5.1 or newer, got", v)
+              process.exit(1)
+            }
+          ' "$npm_version"
+          echo "node $(node -v), npm ${npm_version}"
+
+      - name: Confirm the tag matches package.json
+        id: guard
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          node scripts/release-guard.mjs --tag "$TAG" --check-git
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=$(node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).version")" >> "$GITHUB_OUTPUT"
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Typecheck
+        run: npx tsc --noEmit --pretty false
+
+      - name: Test
+        run: npm test
+
+      - name: Refuse a version that is already on npm
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: node scripts/release-guard.mjs --tag "$TAG" --check-registry
+
+      - name: Publish with provenance
+        run: npm publish --provenance --access public
+
+  github-release:
+    name: GitHub Release
+    needs: publish
+    if: github.repository == 'ppcvote/ultraprobe'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.publish.outputs.tag }}
+
+      - name: Create the GitHub Release if it does not exist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.publish.outputs.tag }}
+          VERSION: ${{ needs.publish.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "GitHub Release ${TAG} already exists."
+            exit 0
+          fi
+          gh release create "$TAG" --verify-tag --generate-notes --title "ultraprobe ${VERSION}"

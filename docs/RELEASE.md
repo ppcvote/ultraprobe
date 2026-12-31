@@ -1,90 +1,82 @@
-# Release 2.4.0
+# Release
 
-These steps are for the repository owner. This document does not publish the package, create a git tag, or create a GitHub release.
+These steps are for the repository owner. Pushing a `v*` tag starts `.github/workflows/release.yml`, which publishes `ultraprobe` to npm with Trusted Publishing and then creates the GitHub Release. Agents and pull requests must not publish.
 
-Do not run `npm publish` from an agent or from CI unless the owner starts that publish.
+The package is public. The npm maintainer account is `ppcvote`. The GitHub repository is `ppcvote/ultraprobe`.
 
-## Before publishing
+## One-time setup on npmjs.com
 
-1. Confirm `main` is the commit you intend to release, and that GitHub Actions on that commit is green.
-2. Confirm these all say `2.4.0`:
-   - `package.json` `version`
-   - `package-lock.json` `version`
-   - `src/version.ts` `VERSION` (written from `package.json` by `npm run build`)
-   - `npx ultraprobe version` after the build, which prints `ultraprobe v2.4.0`
-   - the newest dated heading in `CHANGELOG.md`
-3. From a clean checkout:
+Do this once, signed in as `ppcvote`, before the first trusted publish:
+
+1. Open [https://www.npmjs.com/package/ultraprobe](https://www.npmjs.com/package/ultraprobe).
+2. Open **Settings**.
+3. Find **Trusted Publisher** (Trusted publishing).
+4. Choose **GitHub Actions**.
+5. Enter exactly:
+   - **Organization or user:** `ppcvote`
+   - **Repository:** `ultraprobe`
+   - **Workflow filename:** `release.yml`
+   - **Environment name:** leave blank
+6. Under allowed actions, enable **Allow `npm publish`**. Configurations created after 3 September 2026 otherwise allow only `npm stage publish`, and this workflow runs `npm publish`.
+7. Save the trusted publisher.
+
+npm does not verify those fields when you save them. A mismatch fails later at publish time with an authentication error. Fields are case-sensitive. Enter only the workflow filename, not `.github/workflows/release.yml`.
+
+A newly created trusted publisher must complete its first successful publish within 2 days. If it expires, delete it, create it again, and publish within 2 days.
+
+This workflow uses GitHub OIDC. Do not add an `NPM_TOKEN` secret. After the first successful trusted publish, npm recommends **Settings → Publishing access → Require two-factor authentication and disallow tokens**. Trusted publishing keeps working after that change.
+
+Trusted publishing needs npm CLI 11.5.1 or later and Node 22.14.0 or later. The release workflow installs npm 12.2.3 on Node 24. Provenance is generated for this public package from the public repository. The workflow still passes `--provenance --access public`.
+
+## Release steps
+
+1. In a pull request, bump the version in `package.json` and `package-lock.json`, and add a dated `CHANGELOG.md` heading for that version. Merge the pull request after CI is green.
+2. Check out the merge commit on `main`.
+3. Create an unsigned tag whose name is `v` plus the `package.json` version, then push the tag:
 
 ```bash
-npm ci
-npm run build
-npx tsc --noEmit --pretty false
-npm test
-npm pack --dry-run
+git checkout main
+git pull origin main
+git -c tag.gpgSign=false tag vX.Y.Z
+git push origin vX.Y.Z
 ```
 
-4. Read the pack listing. The tarball must contain `dist/`, `bin/`, `docs/` (including `docs/scoring.md`, `docs/verified-badge.md`, and this file), `templates/`, `LICENSE`, and `README.md`. It must not contain `.env`, credentials, `node_modules`, or test fixtures. Check the packed size printed by `npm pack --dry-run`.
+Use the real version in place of `X.Y.Z`. `git -c tag.gpgSign=false` skips GPG signing when this machine is configured to sign tags. An unsigned tag is enough.
 
-## npm publish
+4. GitHub Actions runs **Release** for that tag. The workflow checks out the tag, fails if the tag does not match `package.json`, runs `npm ci`, build, typecheck, and the full test suite, refuses the publish if that version is already on npm, then runs `npm publish --provenance --access public`. After a successful publish it creates the GitHub Release for the tag with generated notes, unless that release already exists.
 
-Existing CI (`.github/workflows/ci.yml`) only tests, runs the scan action, and builds the Docker image. It sets `permissions: contents: read` and has no publish job and no `id-token: write`. It cannot publish to npm, and it cannot attach npm provenance.
+Pull requests and branch pushes do not publish. To publish an existing tag by hand, open **Actions → Release → Run workflow** and enter the tag, for example `vX.Y.Z`.
 
-Publish from the owner's machine, on the release commit, after the checks above:
-
-```bash
-npm publish --access public
-```
-
-`package.json` `prepublishOnly` runs `npm run build && npm test` again before the upload.
-
-Provenance is available only if a later publish workflow grants `id-token: write` and runs on GitHub-hosted runners. The current CI does not. Do not add `--provenance` to the local command above; a local publish cannot mint that attestation.
-
-After publish, confirm:
+Confirm the publish:
 
 ```bash
 npm view ultraprobe version
 ```
 
-That command should print `2.4.0`.
+## What this workflow will not do
 
-## Git tag
+- It will not publish from a pull request or from a branch push.
+- It will not publish a tag whose name is not `v` plus `package.json` `version`.
+- It will not publish a version that `registry.npmjs.org` already serves.
+- It will not use a long-lived npm token or a one-time password from an authenticator app.
 
-After npm shows 2.4.0, tag the same commit that was published:
+## 維護者：一次設定與之後的發佈
 
-```bash
-git tag -a v2.4.0 -m "ultraprobe 2.4.0"
-git push origin v2.4.0
-```
+在 npmjs.com 以 `ppcvote` 登入，打開套件 `ultraprobe` 的 **Settings → Trusted Publisher → GitHub Actions**，填：
 
-## GitHub release
+- Organization or user：`ppcvote`
+- Repository：`ultraprobe`
+- Workflow filename：`release.yml`
+- Environment name：空白
+- 允許的動作：勾選 **Allow `npm publish`**
 
-Create the release from tag `v2.4.0`. Paste the notes below.
+存好之後 2 天內要完成第一次成功發佈，否則這組設定會過期。不要新增 `NPM_TOKEN`。
 
-Title: `ultraprobe 2.4.0`
-
-```markdown
-## ultraprobe 2.4.0
-
-Everything merged since 2.3.0. Prompt defense stays at 28 vectors. Supply scan ships 20 deterministic rules.
-
-### Added
-
-- GitHub Actions CI and a reusable scan action, with Actions pinned to commit SHAs. Node 22, 24, and 26.
-- `ultraprobe supply` — offline scan of skills, MCP files, and npm / PyPI package folders. Optional `--external` adapters for SkillSpector, Cisco MCP Scanner, and Agent Threat Rules. Optional `--explain` adds a model explanation and cannot drop a finding or lower a severity.
-- ATR engine for supply scans, plus gap rules for base64-to-shell, download-then-run, fake setup lures, and MCP device control.
-- `ultraprobe monitor` with baseline diff, optional online KEV/ATR, and exclude paths. Baseline, history, and output files are skipped by default, including a restored previous baseline. Snapshots store redacted excerpts. `report monthly` and `report compliance` (reference mapping only).
-- Supply false-positive reduction (#24): a documentation mention of an agent-home path or an environment file stays below high unless the access is real. Package-install privilege use and CI disk cleanup are lowered. Download-then-run, environment-file writes in skills and shell scripts, and named high-risk command patterns stay high or critical.
-- `ultraprobe score` and `ultraprobe badge`. Scoring method: docs/scoring.md. Verified badge is a spec only: docs/verified-badge.md.
-- `ultraprobe guard` — Claude Code / Codex hooks and an MCP stdio proxy. Default mode is alert. Enforce fails closed. Codex still fails open if the hook itself times out or crashes.
-- Local Docker image with pinned supply scanners. This release does not publish that image.
-- 14 draft Chinese Agent Threat Rules in `contrib/atr/`. They are not in the npm tarball and are not submitted upstream from this repository.
-
-### Install
+之後每次發佈：先開 PR 改版本並合併，再推 tag。若本機 git 會簽 tag，用：
 
 ```bash
-npm install ultraprobe@2.4.0
-npx ultraprobe version
+git -c tag.gpgSign=false tag vX.Y.Z
+git push origin vX.Y.Z
 ```
 
-`ultraprobe version` prints `ultraprobe v2.4.0`.
-```
+不必在自己的電腦輸入驗證器 OTP，也不必在本機跑 `npm publish`。推上 `vX.Y.Z` 之後，GitHub Actions 會發佈到 npm，並建立 GitHub Release。

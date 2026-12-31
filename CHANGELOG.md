@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - Supply JSON and SARIF field notes in `docs/supply-output.md`.
+- GitHub Actions release workflow (`.github/workflows/release.yml`) publishes to npm with Trusted Publishing and provenance when a `v*` tag is pushed. The owner no longer needs to type an authenticator OTP on a local machine.
 
 ## [2.4.0] - 2026-12-31
 
