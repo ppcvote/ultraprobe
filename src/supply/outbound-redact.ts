@@ -100,7 +100,29 @@ function isPathLike(token: string): boolean {
 }
 
 function isHostname(token: string): boolean {
-  return /^(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}$/.test(token)
+  if (token.length > 253 || /(?:^|\.)eyJ/i.test(token)) return false
+  const labels = token.split('.')
+  if (labels.length < 2) return false
+  if (!labels.every(label =>
+    label.length >= 1
+    && label.length <= 63
+    && /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(label),
+  )) return false
+  return /^[A-Za-z]{2,24}$/.test(labels[labels.length - 1] ?? '')
+}
+
+function isJwt(token: string): boolean {
+  return /^eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$/.test(token)
+}
+
+function isSecretLike(value: string): boolean {
+  if (!value) return false
+  if (isJwt(value)) return true
+  if (PREFIXES.some(pattern => {
+    pattern.lastIndex = 0
+    return pattern.test(value)
+  })) return true
+  return isOpaqueToken(value)
 }
 
 function isPlainWord(token: string): boolean {
@@ -108,10 +130,38 @@ function isPlainWord(token: string): boolean {
 }
 
 function isOpaqueToken(token: string): boolean {
+  if (isJwt(token)) return true
   if (token.length < OPAQUE_MIN) return false
   if (!/^[A-Za-z0-9+/=_.-]+$/.test(token)) return false
   if (isPlainWord(token) || isPathLike(token) || isHostname(token)) return false
   return classCount(token) >= 2 || shannonEntropy(token) >= 3.5 || /^\d{20,}$/.test(token)
+}
+
+function maskJwts(text: string): string {
+  return text.replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '[redacted]')
+}
+
+function redactUrl(raw: string): string {
+  try {
+    const url = new URL(raw)
+    if (url.password) url.password = '[redacted]'
+    url.pathname = url.pathname.split('/').map(segment => {
+      if (!segment) return segment
+      let decoded = segment
+      try { decoded = decodeURIComponent(segment) } catch { /* keep raw segment */ }
+      return isSecretLike(decoded) ? '[redacted]' : segment
+    }).join('/')
+    const pairs = [...url.searchParams.entries()]
+    url.search = ''
+    for (const [key, value] of pairs) {
+      const hide = /^(?:token|key|secret|password|passwd|auth|sig|signature|access_token|api_key)$/i.test(key)
+        || isSecretLike(value)
+      url.searchParams.append(key, hide ? '[redacted]' : value)
+    }
+    return url.toString().replace(/%5Bredacted%5D/gi, '[redacted]')
+  } catch {
+    return raw
+  }
 }
 
 function maskHeaders(text: string): string {
@@ -150,28 +200,29 @@ function maskOpaque(text: string): string {
   return text.replace(/[A-Za-z0-9+/=_.-]{20,}/g, token => isOpaqueToken(token) ? '[redacted]' : token)
 }
 
-function protectUrls(text: string): { text: string; hosts: string[] } {
-  const hosts: string[] = []
-  const next = text.replace(/https?:\/\/([^/\s?#]+)/gi, (_full, host: string) => {
-    hosts.push(host)
-    return `https://HOST${hosts.length - 1}INVALID`
+function protectUrls(text: string): { text: string; urls: string[] } {
+  const urls: string[] = []
+  const next = text.replace(/https?:\/\/[^\s]+/gi, raw => {
+    urls.push(redactUrl(raw))
+    return `@@U${urls.length - 1}@@`
   })
-  return { text: next, hosts }
+  return { text: next, urls }
 }
 
-function restoreUrls(text: string, hosts: string[]): string {
-  return text.replace(/https:\/\/HOST(\d+)INVALID/g, (_full, index: string) => `https://${hosts[Number(index)]}`)
+function restoreUrls(text: string, urls: string[]): string {
+  return text.replace(/@@U(\d+)@@/g, (_full, index: string) => urls[Number(index)] ?? '')
 }
 
 function redactSecretsFirst(text: string): string {
-  const urls = protectUrls(text)
-  let out = maskPrivateKeys(urls.text)
+  const held = protectUrls(text)
+  let out = maskPrivateKeys(held.text)
+  out = maskJwts(out)
   out = maskPrefixes(out)
   out = redactSupplySecrets(out)
   out = maskAssignments(out)
   out = maskOpaque(out)
   out = maskHeaders(out)
-  return restoreUrls(out, urls.hosts)
+  return restoreUrls(out, held.urls)
 }
 
 /** Redact every outbound field. Secrets are removed before PII substitution. */

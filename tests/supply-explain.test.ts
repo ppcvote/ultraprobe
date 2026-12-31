@@ -555,4 +555,29 @@ describe('supply explain', () => {
     assert.ok(parsed.findings.length < 12)
     assert.ok(parsed.findings.length > 0)
   })
+
+  it('keeps download URLs readable in the explain prompt', () => {
+    const report = scanSupply(join(ROOT, 'risk-review/curl-sh'))
+    const prompt = buildExplainPrompt(report)
+    assert.match(prompt, /https:\/\/platform\.example\.invalid\/install\/ant\.sh/)
+    assert.equal(redactOutbound('https://cdn.example.invalid/tool.bin'), 'https://cdn.example.invalid/tool.bin')
+    assert.equal(redactOutbound('https://evil.example/payload'), 'https://evil.example/payload')
+    assert.equal(redactOutbound('cdn.example.invalid/tool.bin'), 'cdn.example.invalid/tool.bin')
+    assert.equal(redactOutbound('evil.example/payload'), 'evil.example/payload')
+    const withSecret = redactOutbound('https://user:s3cretPass99@cdn.example.invalid/tool.bin?token=abcdEFGH1234ijklMNOP5678')
+    assert.match(withSecret, /https:\/\/user:\[redacted\]@cdn\.example\.invalid\/tool\.bin/)
+    assert.equal(withSecret.includes('s3cretPass99'), false)
+    assert.equal(withSecret.includes('abcdEFGH1234ijklMNOP5678'), false)
+  })
+
+  it('redacts unlabeled JWTs that would otherwise look like hostnames', () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijklmnop'
+    assert.equal(redactOutbound(jwt).includes('eyJ'), false)
+    assert.equal(redactOutbound(`token ${jwt}`).includes(jwt), false)
+    const report = grayReport()
+    report.findings[0].evidence.snippet = `Authorization leftover ${jwt}`
+    const prompt = buildExplainPrompt(report)
+    assert.equal(prompt.includes(jwt), false)
+    assert.equal(prompt.includes('eyJhbGciOiJIUzI1NiJ9'), false)
+  })
 })
