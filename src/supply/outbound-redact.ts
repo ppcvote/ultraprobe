@@ -13,15 +13,16 @@ const MAX_FIELD = 200
 const OPAQUE_MIN = 20
 
 const PREFIXES: RegExp[] = [
-  /\bnpm_[A-Za-z0-9_-]{8,}\b/g,
-  /\bglpat-[A-Za-z0-9_-]{8,}\b/g,
-  /\bxox[bpar]-[A-Za-z0-9-]{8,}\b/g,
-  /\bAIza[A-Za-z0-9_-]{8,}\b/g,
-  /\bsk-ant-[A-Za-z0-9_-]{8,}\b/g,
-  /\bsk-[A-Za-z0-9_-]{8,}\b/g,
-  /\bgithub_pat_[A-Za-z0-9_]{8,}\b/g,
-  /\b(?:ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9]{8,}\b/g,
-  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
+  /\bnpm_[A-Za-z0-9_-]{8,}\b/gi,
+  /\bglpat-[A-Za-z0-9_-]{8,}\b/gi,
+  /\bxox[bpar]-[A-Za-z0-9-]{8,}\b/gi,
+  /\bAIza[A-Za-z0-9_-]{8,}\b/gi,
+  /\bsk-ant-[A-Za-z0-9_-]{8,}\b/gi,
+  /\bsk-[A-Za-z0-9_-]{8,}\b/gi,
+  /\bgithub_pat_[A-Za-z0-9_]{8,}\b/gi,
+  /\b(?:ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9]{8,}\b/gi,
+  /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/gi,
+  /\btok_live_[A-Za-z0-9_-]{8,}\b/gi,
 ]
 
 function decodeHtmlEntities(text: string): string {
@@ -58,9 +59,13 @@ function decodeUrlSeparators(text: string): string {
   return out
 }
 
-/** Decode HTML entities and URL-encoded separators, then collapse whitespace. */
+function stripZeroWidth(text: string): string {
+  return text.replace(/[\u200B-\u200D\u2060\uFEFF]/g, '')
+}
+
+/** Strip zero-width chars, decode HTML entities and URL-encoded separators, then collapse whitespace. */
 export function normalizeOutbound(text: string): string {
-  return decodeUrlSeparators(decodeHtmlEntities(text)).replace(/\s+/g, ' ').trim()
+  return decodeUrlSeparators(decodeHtmlEntities(stripZeroWidth(text))).replace(/\s+/g, ' ').trim()
 }
 
 function shannonEntropy(value: string): number {
@@ -112,16 +117,48 @@ function isHostname(token: string): boolean {
 }
 
 function isJwt(token: string): boolean {
-  return /^eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$/.test(token)
+  return /^eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$/i.test(token)
+}
+
+function isJwtSegment(label: string): boolean {
+  return /^eyJ[A-Za-z0-9_-]{8,}$/i.test(label)
+}
+
+function hasSecretPrefix(value: string): boolean {
+  return PREFIXES.some(pattern => {
+    pattern.lastIndex = 0
+    return pattern.test(value)
+  })
+}
+
+function isSecretHostLabel(label: string): boolean {
+  if (!label) return false
+  if (isJwtSegment(label) || hasSecretPrefix(label)) return true
+  if (label.length < OPAQUE_MIN) return false
+  if (!/^[A-Za-z0-9_-]+$/.test(label)) return false
+  if (/^[a-z]+$/.test(label) || /^[a-z]+(?:-[a-z0-9]+)+$/.test(label)) return false
+  return classCount(label) >= 2 || shannonEntropy(label) >= 3.5 || /^\d{20,}$/.test(label)
+}
+
+function maskHost(host: string): string {
+  const labels = host.split('.')
+  const masked = labels.map(label => isSecretHostLabel(label) ? '[redacted]' : label)
+  for (let i = 0; i < labels.length; i++) {
+    if (!isJwtSegment(labels[i] ?? '')) continue
+    masked[i] = '[redacted]'
+    for (let j = i + 1; j < labels.length && j <= i + 2; j++) {
+      const next = labels[j] ?? ''
+      if (next.length < 8 || !/^[A-Za-z0-9_-]+$/.test(next)) break
+      masked[j] = '[redacted]'
+    }
+  }
+  return masked.join('.')
 }
 
 function isSecretLike(value: string): boolean {
   if (!value) return false
   if (isJwt(value)) return true
-  if (PREFIXES.some(pattern => {
-    pattern.lastIndex = 0
-    return pattern.test(value)
-  })) return true
+  if (hasSecretPrefix(value)) return true
   return isOpaqueToken(value)
 }
 
@@ -138,7 +175,7 @@ function isOpaqueToken(token: string): boolean {
 }
 
 function maskJwts(text: string): string {
-  return text.replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '[redacted]')
+  return text.replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/gi, '[redacted]')
 }
 
 const BENIGN_QUERY_KEYS = new Set([
@@ -152,6 +189,7 @@ function isVersionShaped(value: string): boolean {
 function isEnumOrVersion(value: string): boolean {
   if (!/^[a-z0-9._-]{1,24}$/.test(value)) return false
   if (isVersionShaped(value)) return true
+  if (/^(?:amd64|arm64|x86_64|win32|linux|darwin)$/.test(value)) return true
   return !(/[a-z]/.test(value) && /\d/.test(value))
 }
 
@@ -178,13 +216,19 @@ function maskSecrets(text: string): string {
   return out
 }
 
-function rewriteParsedUrl(url: URL, hostToken: string): string {
-  const user = url.username ? maskSecrets(decodePart(url.username)) : ''
-  const pass = url.password ? '[redacted]' : ''
-  const userinfo = url.username || url.password
-    ? `${user}${url.password || pass ? `:${pass || '[redacted]'}` : ''}@`
-    : ''
-  const path = url.pathname.split('/').map(segment => segment ? maskSecrets(decodePart(segment)) : '').join('/')
+const CREDENTIAL_WORDS = /^(?:password|passwd|pwd|secret|token|api[_-]?key|credential)$/i
+const CREDENTIAL_KEYS = /^(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth|sig|signature)$/i
+
+function maskPathSegment(segment: string): string {
+  const decoded = decodePart(segment)
+  const masked = maskSecrets(decoded)
+  if (masked === decoded && !isSecretLike(decoded)) return segment
+  return '[redacted]'
+}
+
+function rewriteParsedUrl(url: URL): string {
+  const userinfo = url.username || url.password ? '[redacted]@' : ''
+  const path = url.pathname.split('/').map(segment => segment ? maskPathSegment(segment) : '').join('/')
   const pairs = [...url.searchParams.entries()].map(([key, value]) => {
     const maskedKey = maskSecrets(key)
     const maskedValue = maskSecrets(value)
@@ -195,11 +239,27 @@ function rewriteParsedUrl(url: URL, hostToken: string): string {
   })
   let hash = ''
   if (url.hash) {
-    const masked = maskSecrets(decodePart(url.hash.slice(1)))
-    hash = isPlainAnchor(masked) ? `#${masked}` : '#[redacted]'
+    const fragment = decodePart(url.hash.slice(1))
+    const masked = maskSecrets(fragment)
+    const credentialWord = /^[A-Za-z]+$/.test(fragment) && CREDENTIAL_WORDS.test(fragment)
+    const preceded = [...url.searchParams.keys()].some(key => CREDENTIAL_KEYS.test(key))
+    if (credentialWord && preceded) hash = '#[redacted]'
+    else if (credentialWord) hash = `#${fragment}`
+    else hash = isPlainAnchor(masked) ? `#${masked}` : '#[redacted]'
   }
   const query = pairs.length > 0 ? `?${pairs.join('&')}` : ''
-  return `${url.protocol}//${userinfo}${hostToken}${path}${query}${hash}`
+  return `${url.protocol}//${userinfo}${maskHost(url.host)}${path}${query}${hash}`
+}
+
+function rewriteUrls(text: string): string {
+  return text.split(/(https?:\/\/[^\s]+)/gi).map(part => {
+    if (!/^https?:\/\//i.test(part)) return maskSecrets(part)
+    try {
+      return rewriteParsedUrl(new URL(part))
+    } catch {
+      return maskSecrets(part)
+    }
+  }).join('')
 }
 
 function maskHeaders(text: string): string {
@@ -238,34 +298,13 @@ function maskOpaque(text: string): string {
   return text.replace(/[A-Za-z0-9+/=_.-]{20,}/g, token => isOpaqueToken(token) ? '[redacted]' : token)
 }
 
-function protectParsedHosts(text: string): { text: string; hosts: string[] } {
-  const hosts: string[] = []
-  const next = text.replace(/https?:\/\/[^\s]+/gi, raw => {
-    try {
-      const url = new URL(raw)
-      hosts.push(url.host)
-      return rewriteParsedUrl(url, `@@H${hosts.length - 1}@@`)
-    } catch {
-      return raw
-    }
-  })
-  return { text: next, hosts }
-}
-
-function restoreHosts(text: string, hosts: string[]): string {
-  return text.replace(/@@H(\d+)@@/g, (_full, index: string) => hosts[Number(index)] ?? '')
-}
-
 /** Redact every outbound field. Secrets are removed before PII substitution. */
 export function redactOutbound(text: string, max = MAX_FIELD): string {
-  let out = maskHeaders(normalizeOutbound(text))
-  const held = protectParsedHosts(out)
-  out = maskSecrets(held.text)
+  let out = rewriteUrls(maskHeaders(normalizeOutbound(text)))
   const matches = detectPii(out, {
     types: ['email', 'phone', 'api_key', 'credit_card', 'national_id', 'ip_address'],
   })
   if (matches.length > 0) out = redactText(out, matches, 'redact').cleaned
-  out = restoreHosts(out, held.hosts)
   return out.length > max ? `${out.slice(0, Math.max(0, max - 3))}...` : out
 }
 

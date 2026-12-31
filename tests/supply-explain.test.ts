@@ -565,7 +565,7 @@ describe('supply explain', () => {
     assert.equal(redactOutbound('cdn.example.invalid/tool.bin'), 'cdn.example.invalid/tool.bin')
     assert.equal(redactOutbound('evil.example/payload'), 'evil.example/payload')
     const withSecret = redactOutbound('https://user:s3cretPass99@cdn.example.invalid/tool.bin?token=abcdEFGH1234ijklMNOP5678')
-    assert.match(withSecret, /https:\/\/user:\[redacted\]@cdn\.example\.invalid\/tool\.bin/)
+    assert.match(withSecret, /https:\/\/\[redacted\]@cdn\.example\.invalid\/tool\.bin/)
     assert.equal(withSecret.includes('s3cretPass99'), false)
     assert.equal(withSecret.includes('abcdEFGH1234ijklMNOP5678'), false)
   })
@@ -591,12 +591,12 @@ describe('supply explain', () => {
     assert.equal(redactOutbound('https://cdn.example.invalid/tool.bin?foo=hunter2').includes('hunter2'), false)
     assert.equal(
       redactOutbound('https://cdn.example.invalid/tool.bin?os=linux&arch=amd64'),
-      'https://cdn.example.invalid/tool.bin?os=linux&arch=[redacted]',
+      'https://cdn.example.invalid/tool.bin?os=linux&arch=amd64',
     )
     const userinfo = redactOutbound(`https://${live}@cdn.example.invalid/x`)
     assert.match(userinfo, /https:\/\/(?:\[redacted\]|%5Bredacted%5D)@cdn\.example\.invalid\/x/)
     assert.equal(userinfo.includes(live), false)
-    assert.equal(redactOutbound('https://user@cdn.example.invalid/x'), 'https://user@cdn.example.invalid/x')
+    assert.equal(redactOutbound('https://user@cdn.example.invalid/x'), 'https://[redacted]@cdn.example.invalid/x')
 
     for (const raw of [
       `https://cdn.example.invalid/tool.bin#${jwt}`,
@@ -656,7 +656,19 @@ describe('supply explain', () => {
       { name: 'query key ghp', raw: 'https://cdn.example.invalid/tool.bin?ghp_abcdefghijklmnopqrstuvwxyz1234=1' },
       { name: 'parse failure jwt', raw: `https://[invalid/${jwt}` },
       { name: 'userinfo token', raw: `https://${live}@cdn.example.invalid/x`, keep: 'cdn.example.invalid' },
-      { name: 'plain userinfo', raw: 'https://user@cdn.example.invalid/x', keep: 'https://user@cdn.example.invalid/x' },
+      { name: 'plain userinfo', raw: 'https://user@cdn.example.invalid/x', keep: 'https://[redacted]@cdn.example.invalid/x' },
+      { name: 'host tok_live', raw: `https://${live}.cdn.example.invalid/x`, keep: 'cdn.example.invalid' },
+      { name: 'host npm', raw: 'https://npm_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6.cdn.example.invalid/x', keep: 'cdn.example.invalid' },
+      { name: 'host aws', raw: 'https://AKIAIOSFODNN7EXAMPLE.cdn.example.invalid/x', keep: 'cdn.example.invalid' },
+      { name: 'host jwt', raw: `https://${jwt}.cdn.example.invalid/x`, keep: 'cdn.example.invalid' },
+      { name: 'host ghp', raw: 'https://ghp_abcdefghijklmnopqrstuvwxyz1234.cdn.example.invalid/x', keep: 'cdn.example.invalid' },
+      { name: 'host aiza', raw: 'https://AIzaSyA-abcdefghijklmnopqrstuvwxyz12.cdn.example.invalid/x', keep: 'cdn.example.invalid' },
+      { name: 'host upper live', raw: `https://${live.toUpperCase()}.cdn.example.invalid/x`, keep: 'cdn.example.invalid' },
+      { name: 'placeholder literal', raw: 'literal @@H0@@ stays', keep: '@@H0@@' },
+      { name: 'arch enum', raw: 'https://cdn.example.invalid/tool.bin?os=linux&arch=amd64', keep: 'arch=amd64' },
+      { name: 'zero width', raw: 'npm_\u200ba1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6' },
+      { name: 'credential fragment kept', raw: 'https://cdn.example.invalid/tool.bin#password', keep: '#password' },
+      { name: 'credential fragment masked', raw: 'https://cdn.example.invalid/tool.bin?token=abcdEFGH1234ijklMNOP#password' },
     ]
     for (const row of rows) {
       const report = grayReport()
