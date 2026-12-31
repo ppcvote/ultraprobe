@@ -6,7 +6,7 @@
 
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runAgentHook } from '../src/hooks/run.js'
@@ -230,5 +230,183 @@ describe('hooks run decisions', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+const PR_TARGET_PINNED = [
+  'name: CI',
+  'on:',
+  '  pull_request_target:',
+  '    types: [opened]',
+  'jobs:',
+  '  build:',
+  '    runs-on: ubuntu-latest',
+  '    steps:',
+  '      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
+  '',
+].join('\n')
+
+const PR_TARGET_TAG = PR_TARGET_PINNED.replace(
+  'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
+  'actions/checkout@v4',
+)
+
+describe('hooks workflow writes', () => {
+  it('denies a tag added in a pull_request_target workflow', async () => {
+    const result = await runAgentHook(JSON.stringify({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Write',
+      tool_input: {
+        file_path: '/tmp/proj/.github/workflows/ci.yml',
+        content: PR_TARGET_TAG,
+      },
+    }), { agent: 'claude-code' })
+    const body = JSON.parse(result.stdout)
+    assert.equal(body.hookSpecificOutput.permissionDecision, 'deny')
+    assert.match(body.hookSpecificOutput.permissionDecisionReason, /supply-workflow-unpinned/)
+  })
+
+  it('allows a SHA-pinned addition', async () => {
+    const result = await runAgentHook(JSON.stringify({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Write',
+      tool_input: {
+        file_path: '/tmp/proj/.github/workflows/ci.yml',
+        content: PR_TARGET_PINNED,
+      },
+    }), { agent: 'claude-code' })
+    assert.equal(result.stdout, '')
+  })
+
+  it('allows an unrelated edit when the workflow already has an unpinned action', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-hook-wf-'))
+    try {
+      const file = join(dir, '.github', 'workflows', 'ci.yml')
+      mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
+      writeFileSync(file, PR_TARGET_TAG)
+      const result = await runAgentHook(JSON.stringify({
+        hook_event_name: 'PreToolUse',
+        tool_name: 'Edit',
+        tool_input: {
+          file_path: file,
+          old_string: 'runs-on: ubuntu-latest',
+          new_string: 'runs-on: ubuntu-24.04',
+        },
+      }), { agent: 'claude-code' })
+      assert.equal(result.stdout, '')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('fails open on malformed YAML', async () => {
+    const result = await runAgentHook(JSON.stringify({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Write',
+      tool_input: {
+        file_path: '/tmp/proj/.github/workflows/ci.yml',
+        content: 'name: "unterminated\non: pull_request_target\njobs:\n  build:\n    steps:\n      - uses: actions/checkout@v4\n',
+      },
+    }), { agent: 'claude-code' })
+    const body = JSON.parse(result.stdout)
+    assert.equal(body.hookSpecificOutput.permissionDecision, undefined)
+    assert.match(body.systemMessage, /allowed/)
+    assert.match(body.systemMessage, /malformed/)
+  })
+
+  it('recognizes Windows workflow paths', async () => {
+    const result = await runAgentHook(JSON.stringify({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Write',
+      tool_input: {
+        file_path: 'C:\\proj\\.github\\workflows\\ci.yml',
+        content: PR_TARGET_TAG,
+      },
+    }), { agent: 'claude-code' })
+    const body = JSON.parse(result.stdout)
+    assert.equal(body.hookSpecificOutput.permissionDecision, 'deny')
+  })
+
+  it('denies a Codex apply_patch that adds a mutable tag on pull_request_target', async () => {
+    const added = PR_TARGET_TAG.split('\n').map(line => `+${line}`).join('\n')
+    const result = await runAgentHook(JSON.stringify({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'apply_patch',
+      turn_id: 'turn-wf',
+      tool_input: {
+        command: `*** Begin Patch\n*** Add File: .github/workflows/ci.yml\n${added}\n*** End Patch\n`,
+      },
+    }), { agent: 'codex' })
+    const body = JSON.parse(result.stdout)
+    assert.equal(body.hookSpecificOutput.permissionDecision, 'deny')
+  })
+
+  it('denies a Cursor preToolUse Write of a composite action with a branch pin', async () => {
+    const result = await runAgentHook(JSON.stringify({
+      hook_event_name: 'preToolUse',
+      tool_name: 'Write',
+      tool_input: {
+        path: '/tmp/proj/hello/action.yml',
+        contents: 'name: Hello\nruns:\n  using: composite\n  steps:\n    - uses: actions/checkout@main\n',
+      },
+    }), { agent: 'cursor' })
+    assert.equal(JSON.parse(result.stdout).permission, 'deny')
+  })
+
+  it('warns on a medium unpinned tag and still allows the write', async () => {
+    const result = await runAgentHook(JSON.stringify({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Write',
+      tool_input: {
+        file_path: '/tmp/proj/.github/workflows/ci.yml',
+        content: 'name: CI\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n',
+      },
+    }), { agent: 'claude-code' })
+    const body = JSON.parse(result.stdout)
+    assert.equal(body.hookSpecificOutput.permissionDecision, undefined)
+    assert.match(body.systemMessage, /warning/)
+    assert.match(body.systemMessage, /supply-workflow-unpinned/)
+  })
+
+  it('denies a MultiEdit that adds a mutable tag on pull_request_target', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-hook-wf-multi-'))
+    try {
+      mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
+      const file = join(dir, '.github', 'workflows', 'ci.yml')
+      writeFileSync(file, PR_TARGET_PINNED)
+      const result = await runAgentHook(JSON.stringify({
+        hook_event_name: 'PreToolUse',
+        tool_name: 'MultiEdit',
+        tool_input: {
+          file_path: file,
+          edits: [{
+            old_string: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
+            new_string: 'actions/checkout@v4',
+          }],
+        },
+      }), { agent: 'claude-code' })
+      const body = JSON.parse(result.stdout)
+      assert.equal(body.hookSpecificOutput.permissionDecision, 'deny')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('fails open when the workflow scan errors', async () => {
+    const result = await runAgentHook(JSON.stringify({
+      hook_event_name: 'PreToolUse',
+      tool_name: 'Write',
+      tool_input: {
+        file_path: '/tmp/proj/.github/workflows/ci.yml',
+        content: PR_TARGET_PINNED,
+      },
+    }), {
+      agent: 'claude-code',
+      scanWorkflows: () => { throw new Error('workflow scanner down') },
+    })
+    const body = JSON.parse(result.stdout)
+    assert.equal(body.hookSpecificOutput.permissionDecision, undefined)
+    assert.match(body.systemMessage, /allowed/)
+    assert.match(body.systemMessage, /workflow scanner down/)
   })
 })

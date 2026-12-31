@@ -24,6 +24,8 @@ Local actions (`uses: ./...` and the repository-root form `uses: $/...`) are ign
 
 Coding agents can run the same scan through MCP `scan_workflows` (`docs/mcp-server.md`). The path must stay inside the allowed root. The tool is read-only and stays available when the server is started with `--offline`.
 
+`ultraprobe hooks` also runs this scan when Claude Code, Codex, or Cursor writes or edits a workflow or composite `action.yml`. The hook scans the proposed new content, compares `uses:` refs with the file already on disk when it exists, denies only high or critical findings, reports medium and low findings as warnings where the client supports it, and fails open on errors, timeouts, or malformed YAML. See [agent-hooks.md](./agent-hooks.md).
+
 ## GitHub Action
 
 The composite action accepts `scan-workflows`. The default is `false`. When it is `true`, the action runs `ultraprobe supply --workflows` on the workspace once to JSON, then renders the table and SARIF from that JSON. On `pull_request`, it passes `--base` with the same compare ref as `scan-deps`, so only `uses:` lines added or changed versus the PR base are reported. Other events scan every discovered `uses:` line. The scan stays offline. The job summary lists the workflow-file count and a capped table of high or critical findings. The same Markdown is reused for the optional sticky PR comment. The gate is `--fail-on high`. On `pull_request`, `baseline` is read from the base commit. Scanner processes run with `GITHUB_TOKEN` and `GH_TOKEN` unset. See [github-action.md](./github-action.md).
@@ -71,5 +73,6 @@ ultraprobe supply --workflows --base origin/main --lang zh-TW
 - `main` / `master` 這類分支釘選為 high。沒有 digest 的 `docker://` 為 medium。SHA 釘選但缺少後方版本註解為 low。
 - `--base` 的 git 比對規則與 `--deps` 相同：拒絕以 `-` 開頭的 ref、使用 `--end-of-options`、淺層 clone 無法 merge-base 時改比對已取得的 base commit。只回報新增或變更的 `uses:` 行。
 - 寫程式代理可呼叫 MCP 工具 `scan_workflows`。路徑必須落在伺服器根目錄內；此工具離線且唯讀，`--offline` 時仍可使用。
+- `ultraprobe hooks` 也會在 Claude Code、Codex、Cursor 寫入或編輯工作流程或 composite `action.yml` 時跑同一套掃描。它檢查即將寫入的內容；若磁碟上已有該檔，只計算新增或變更的 `uses:`。只在 high / critical 時阻擋，medium / low 改以警告回報。掃描出錯、逾時或 YAML 格式錯誤時失敗開放。台灣使用方式見 [agent-hooks.md](./agent-hooks.md)。
 - 輸出可用表格、JSON、SARIF，以及 `--lang en` / `zh-TW`、`--fail-on`、`--baseline`。結束碼與其他 supply 指令相同。
 - GitHub Action 的 `scan-workflows` 預設關閉。設成 `true` 時，會對工作區跑一次 `ultraprobe supply --workflows` JSON，再從該 JSON 產出表格與 SARIF，並寫進 job summary。在 `pull_request` 上會用與 `scan-deps` 相同的比較基準傳入 `--base`，只回報新增或變更的 `uses:` 行。閘門是 `--fail-on high`。掃描程序不會拿到 `GITHUB_TOKEN` 或 `GH_TOKEN`。台灣使用時可把 Action 的 `summary-lang` 設成 `zh-TW`。
