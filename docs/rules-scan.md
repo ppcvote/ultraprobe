@@ -29,6 +29,8 @@ Discovery uses documented names. Nested copies are included. `node_modules`, `.g
 
 Pointing `--rules` at one file scans that file.
 
+Coding agents can run the same scan through MCP `scan_rules` (`docs/mcp-server.md`) and through `ultraprobe hooks` when Claude Code, Codex, or Cursor writes or edits one of these files (`docs/agent-hooks.md`).
+
 ## What it checks
 
 These files are treated as agent-loaded. Hidden Unicode, prompt injection, download-and-execute, credential reads and exfiltration, and instruction-override stay at full severity. Documentation-context downgrades from the ordinary supply scan do not apply.
@@ -54,6 +56,7 @@ Quoted examples in backticks or fenced blocks are not treated as live imports.
 `ultraprobe supply --rules [path]` 會找出儲存庫裡的代理指令檔，在寫程式代理聽從之前先掃描。預設路徑是目前目錄。全程離線，不會抓取 `@` 匯入。
 
 - 會找 `AGENTS.md`、`CLAUDE.md`、`CLAUDE.local.md`、Cursor / Copilot / Gemini / Windsurf / Cline 的官方檔名。
+- 寫程式代理也可呼叫 MCP 工具 `scan_rules`，或安裝 `ultraprobe hooks`，在寫入或修改這些檔案時跑同一套掃描。
 - 這些檔案視為代理會載入的內容：隱藏 Unicode、提示注入、下載後執行、憑證外送都維持完整嚴重度。
 - 另外檢查略過安全提示、自動核准工具、把儲存庫或環境變數送到外部網址、遠端匯入、以及逃出儲存庫根目錄的匯入。
 - 輸出可用表格、JSON、SARIF，以及 `--lang en` / `zh-TW`。結束碼與其他 supply 指令相同。

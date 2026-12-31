@@ -96,7 +96,9 @@ function mergeClaude(current: Record<string, unknown>): Record<string, unknown> 
   for (const [event, groups] of Object.entries(src)) {
     const existing = Array.isArray(dst[event]) ? [...dst[event]] : []
     for (const group of groups) {
-      if (!alreadyPresent(existing, group)) existing.push(group)
+      if (alreadyPresent(existing, group)) continue
+      const upgraded = event === 'FileChanged' && upgradeOurMatcher(existing, group)
+      if (!upgraded) existing.push(group)
     }
     dst[event] = existing
   }
@@ -115,6 +117,22 @@ function alreadyPresent(groups: unknown[], group: unknown): boolean {
     if ((got.matcher ?? '') !== (want.matcher ?? '')) return false
     return Array.isArray(got.hooks) && got.hooks.some(isOurHandler)
   })
+}
+
+/** Keep one UltraProbe group per event when a matcher grows, so install stays idempotent. */
+function upgradeOurMatcher(groups: unknown[], group: unknown): boolean {
+  const want = group as { matcher?: string; hooks?: unknown[] }
+  for (let i = 0; i < groups.length; i++) {
+    const item = groups[i]
+    if (!item || typeof item !== 'object') continue
+    const got = item as { matcher?: string; hooks?: unknown[] }
+    if (!Array.isArray(got.hooks) || !got.hooks.some(isOurHandler)) continue
+    if ((got.matcher ?? '') === (want.matcher ?? '')) return true
+    if (!(got.matcher ?? '').includes('SKILL.md')) continue
+    groups[i] = { ...got, matcher: want.matcher, hooks: want.hooks ?? got.hooks }
+    return true
+  }
+  return false
 }
 
 function stripClaude(current: Record<string, unknown>): Record<string, unknown> {

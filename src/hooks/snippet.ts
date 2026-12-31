@@ -30,7 +30,7 @@ export function claudeCodeSnippet(): Record<string, unknown> {
         { matcher: 'skills', hooks: [{ ...handler, timeout: 30 }] },
       ],
       FileChanged: [
-        { matcher: 'SKILL.md|.mcp.json|mcp.json', hooks: [{ ...handler, timeout: 30 }] },
+        { matcher: 'SKILL.md|.mcp.json|mcp.json|AGENTS.md|CLAUDE.md|CLAUDE.local.md|GEMINI.md|.cursorrules|.windsurfrules|.clinerules|copilot-instructions.md', hooks: [{ ...handler, timeout: 30 }] },
       ],
     },
   }

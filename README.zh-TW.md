@@ -91,6 +91,7 @@ CLEAN        skill      SKILL.md
 - 讓 Claude Code、Codex 或 Cursor 在信任套件、技能或 MCP 設定之前先跑 UltraProbe：[docs/agent-hooks.md](./docs/agent-hooks.md)。
 - 只掃描這次變更新增或改版的套件：[docs/supply-deps.md](./docs/supply-deps.md)。
 - 稽核用戶端已設定的 MCP 伺服器，而且不會啟動那些伺服器：[docs/mcp-config-audit.md](./docs/mcp-config-audit.md)。
+- 用 `ultraprobe supply --rules`、MCP `scan_rules` 或寫入時的 hook 掃描代理指令檔：[docs/rules-scan.md](./docs/rules-scan.md)。
 
 ## 安裝
 

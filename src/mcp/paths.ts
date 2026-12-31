@@ -43,10 +43,14 @@ export function resolveAllowedRoot(root: string): string {
   return real
 }
 
-function insideRoot(rootReal: string, targetReal: string): boolean {
+export function pathIsInsideRoot(rootReal: string, targetReal: string): boolean {
   const rel = relative(rootReal, targetReal)
   // On Windows, a path on another drive is returned as an absolute path, not `..\`.
   return rel === '' || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${sep}`))
+}
+
+function insideRoot(rootReal: string, targetReal: string): boolean {
+  return pathIsInsideRoot(rootReal, targetReal)
 }
 
 /**

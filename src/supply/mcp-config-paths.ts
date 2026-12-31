@@ -6,7 +6,7 @@
  * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -147,4 +147,26 @@ export function clientForConfigPath(path: string): McpClientId | 'unknown' {
   if (norm.endsWith('/.cursor/mcp.json')) return 'cursor'
   if (norm.endsWith('/.vscode/mcp.json')) return 'vscode'
   return 'unknown'
+}
+
+function realOrResolved(path: string): string {
+  try {
+    return realpathSync(path)
+  } catch {
+    return resolve(path)
+  }
+}
+
+function samePath(a: string, b: string): boolean {
+  if (process.platform === 'win32') return a.toLowerCase() === b.toLowerCase()
+  return a === b
+}
+
+/** True when `realPath` is one of the documented client config files for this user and cwd. */
+export function isKnownMcpConfigPath(realPath: string, options: DiscoverMcpConfigOptions = {}): boolean {
+  const target = realOrResolved(realPath)
+  for (const location of knownMcpConfigLocations(options)) {
+    if (samePath(realOrResolved(location.path), target)) return true
+  }
+  return false
 }

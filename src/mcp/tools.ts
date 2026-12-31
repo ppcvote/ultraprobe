@@ -1,26 +1,36 @@
 /**
  * ultraprobe mcp — read-only scan tools.
- * Prompt defense, offline supply scan, published-package scan, and risk score.
+ * Prompt defense, offline supply scan, rules scan, MCP config audit,
+ * published-package scan, and risk score.
  * No --explain, no external adapters, no execution of scanned content.
- * scan_package is the only tool that uses the network.
+ * scan_package uses the network. audit_mcp_config downloads packages only
+ * when the server is not --offline and the caller sets download_packages.
  *
  * MIT License — Copyright (c) 2026 Ultra Lab
  */
 
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { isAbsolute, resolve } from 'node:path'
 import { scanDefense } from '../core/defense.js'
 import { computeScore } from '../score/formula.js'
 import { ingestJson } from '../score/ingest.js'
 import { sha256Hex } from '../score/hash.js'
 import { scanSupply } from '../supply/scan.js'
 import { scanPublishedPackage } from '../supply/package-scan.js'
+import { scanAgentRules } from '../supply/rules-scan.js'
+import { redactSecrets } from '../supply/rules.js'
+import {
+  auditMcpConfig,
+  type McpConfigAuditReport,
+} from '../supply/mcp-config-audit.js'
+import { isKnownMcpConfigPath } from '../supply/mcp-config-paths.js'
 import type { RegistryHttp } from '../supply/registry.js'
 import { HARD_FILE_BYTES, MAX_FILE_BYTES } from '../supply/discover.js'
 import type { DefenseResult } from '../types.js'
 import type { ScoreReport } from '../score/types.js'
-import type { SupplyReport } from '../supply/types.js'
+import type { SupplyFinding, SupplyReport } from '../supply/types.js'
 import {
-  McpPathError, assertReadableJsonFile, assertScanLimits, resolveInsideRoot,
+  McpPathError, assertReadableJsonFile, assertScanLimits, pathIsInsideRoot, resolveInsideRoot,
 } from './paths.js'
 
 export const MAX_PROMPT_BYTES = MAX_FILE_BYTES
@@ -76,6 +86,62 @@ function scoreSummary(report: ScoreReport): string {
   return `Risk score ${report.score}/100 (${report.grade}).`
 }
 
+function rulesSummary(report: SupplyReport): string {
+  const highest = report.summary.highest ?? 'none'
+  const files = report.rules?.files ?? report.summary.items
+  return `Rules scan: ${files} instruction file(s), ${report.summary.findings} finding(s), highest ${highest}, dangerous ${report.summary.dangerous}.`
+}
+
+function auditSummary(report: McpConfigAuditReport): string {
+  const highest = report.summary.highest ?? 'none'
+  return `MCP config audit: ${report.summary.servers} server(s), scanned ${report.summary.scanned}, skipped ${report.summary.skipped}, ${report.summary.findings} finding(s), highest ${highest}.`
+}
+
+function redactFinding(finding: SupplyFinding): SupplyFinding {
+  return {
+    ...finding,
+    evidence: {
+      ...finding.evidence,
+      file: redactSecrets(finding.evidence.file),
+      snippet: redactSecrets(finding.evidence.snippet),
+    },
+  }
+}
+
+/** Reuse supply snippet redaction so MCP audit output never copies a secret value. */
+export function redactMcpAuditReport(report: McpConfigAuditReport): McpConfigAuditReport {
+  return {
+    ...report,
+    configs: report.configs.map(config => ({
+      ...config,
+      error: config.error ? redactSecrets(config.error) : config.error,
+    })),
+    servers: report.servers.map(server => ({
+      ...server,
+      reason: server.reason ? redactSecrets(server.reason) : server.reason,
+    })),
+    findings: report.findings.map(redactFinding),
+  }
+}
+
+function resolveAuditConfigPath(inputPath: string, ctx: McpToolContext): string {
+  if (typeof inputPath !== 'string' || inputPath.trim() === '') {
+    throw new McpPathError('Path is required.')
+  }
+  if (inputPath.includes('\0')) throw new McpPathError('Path contains a NUL byte.')
+  const unresolved = isAbsolute(inputPath) ? resolve(inputPath) : resolve(ctx.cwd, inputPath)
+  if (!existsSync(unresolved)) throw new McpPathError(`Path not found: ${inputPath}`)
+  let real: string
+  try {
+    real = realpathSync(unresolved)
+  } catch {
+    throw new McpPathError(`Cannot resolve path: ${inputPath}`)
+  }
+  if (pathIsInsideRoot(ctx.rootReal, real)) return real
+  if (isKnownMcpConfigPath(real, { cwd: ctx.rootReal, homedir: undefined })) return real
+  throw new McpPathError(`Path is outside the allowed root: ${inputPath}`)
+}
+
 export function scanPromptTool(args: unknown): McpToolSuccess {
   const rec = asRecord(args)
   if (!rec || typeof rec.text !== 'string') {
@@ -119,6 +185,66 @@ export function scanSupplyTool(args: unknown, ctx: McpToolContext): McpToolSucce
   // Offline only: never pass external:true, never call --explain.
   const report = scanSupply(real, { external: false })
   return { summary: supplySummary(report), structured: report as unknown as Record<string, unknown> }
+}
+
+export function scanRulesTool(args: unknown, ctx: McpToolContext): McpToolSuccess {
+  const rec = asRecord(args) ?? {}
+  const path = rec.path === undefined ? '.' : rec.path
+  if (typeof path !== 'string') {
+    throw new McpToolError('scan_rules "path" must be a string when it is set.')
+  }
+  let real: string
+  try {
+    real = resolveInsideRoot(path, ctx.rootReal, ctx.cwd)
+    assertScanLimits(real)
+  } catch (err) {
+    throw new McpToolError(err instanceof Error ? err.message : String(err))
+  }
+  const report = scanAgentRules(real)
+  return { summary: rulesSummary(report), structured: report as unknown as Record<string, unknown> }
+}
+
+export async function auditMcpConfigTool(args: unknown, ctx: McpToolContext): Promise<McpToolSuccess> {
+  const rec = asRecord(args) ?? {}
+  if (rec.path !== undefined && typeof rec.path !== 'string') {
+    throw new McpToolError('audit_mcp_config "path" must be a string when it is set.')
+  }
+  if (rec.download_packages !== undefined && typeof rec.download_packages !== 'boolean') {
+    throw new McpToolError('audit_mcp_config "download_packages" must be a boolean when it is set.')
+  }
+  if (rec.max_servers !== undefined && (typeof rec.max_servers !== 'number' || !Number.isInteger(rec.max_servers) || rec.max_servers < 1)) {
+    throw new McpToolError('audit_mcp_config "max_servers" must be an integer >= 1 when it is set.')
+  }
+
+  let configPath: string | undefined
+  if (typeof rec.path === 'string') {
+    try {
+      configPath = resolveAuditConfigPath(rec.path, ctx)
+      assertReadableJsonFile(configPath)
+    } catch (err) {
+      throw new McpToolError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const download = ctx.offline !== true && rec.download_packages === true
+  try {
+    const report = await auditMcpConfig({
+      path: configPath,
+      offline: !download,
+      maxServers: typeof rec.max_servers === 'number' ? rec.max_servers : undefined,
+      http: ctx.registryHttp,
+      discover: { cwd: ctx.rootReal },
+      scanPath: (path: string) => {
+        const real = resolveInsideRoot(path, ctx.rootReal, ctx.cwd)
+        assertScanLimits(real)
+        return scanSupply(real, { external: false })
+      },
+    })
+    const redacted = redactMcpAuditReport(report)
+    return { summary: auditSummary(redacted), structured: redacted as unknown as Record<string, unknown> }
+  } catch (err) {
+    throw new McpToolError(err instanceof Error ? err.message : String(err))
+  }
 }
 
 function ingestValue(value: unknown, label: string) {
