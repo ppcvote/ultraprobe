@@ -28,7 +28,7 @@ inputs:
     required: false
     default: 'false'
   scan-workflows:
-    description: Scan GitHub Actions workflow and composite action uses: pins with ultraprobe supply --workflows. On pull_request, report only uses: lines changed versus the PR base. Off by default. Offline.
+    description: 'Scan GitHub Actions workflow and composite action uses: pins with ultraprobe supply --workflows. On pull_request, report only uses: lines changed versus the PR base. Off by default. Offline.'
     required: false
     default: 'false'
   threshold:
