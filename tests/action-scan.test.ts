@@ -24,6 +24,20 @@ function bashAvailable(): boolean {
   return r.status === 0 && r.stdout.includes('ok')
 }
 
+/** Git Bash accepts forward slashes; Node spawn on Windows needs the original PATH key. */
+function bashPath(path: string): string {
+  return path.replace(/\\/g, '/')
+}
+
+function currentPath(env: NodeJS.ProcessEnv): string {
+  return env.PATH ?? env.Path ?? env.path ?? ''
+}
+
+function setPath(env: NodeJS.ProcessEnv, value: string): void {
+  env.PATH = value
+  if (process.platform === 'win32') env.Path = value
+}
+
 function writeGithubOutput(dir: string): string {
   const path = join(dir, 'github-output.txt')
   writeFileSync(path, '')
@@ -46,16 +60,16 @@ function runScanSh(options: {
   const sarif = join(dir, 'out.sarif')
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    ACTION_PATH: ROOT,
-    GITHUB_WORKSPACE: dir,
-    GITHUB_OUTPUT: output,
-    GITHUB_STEP_SUMMARY: summary,
-    RUNNER_TEMP: dir,
+    ACTION_PATH: bashPath(ROOT),
+    GITHUB_WORKSPACE: bashPath(dir),
+    GITHUB_OUTPUT: bashPath(output),
+    GITHUB_STEP_SUMMARY: bashPath(summary),
+    RUNNER_TEMP: bashPath(dir),
     INPUT_FILE: '',
     INPUT_PROMPT: '',
     INPUT_URL: '',
     INPUT_THRESHOLD: '60',
-    INPUT_SARIF_FILE: sarif,
+    INPUT_SARIF_FILE: bashPath(sarif),
     INPUT_SCAN_DEPS: 'false',
     INPUT_SCAN_RULES: 'false',
     INPUT_SCAN_MCP_CONFIG: 'false',
@@ -66,12 +80,11 @@ function runScanSh(options: {
     ...options.env,
   }
 
-  let command = 'bash'
-  let args = [SCAN_SH]
+  const args = [bashPath(SCAN_SH)]
   let guardDir: string | undefined
   if (options.tokenGuard) {
     guardDir = mkdtempSync(join(tmpdir(), 'ultraprobe-token-guard-'))
-    const realNode = process.execPath
+    const realNode = bashPath(process.execPath)
     const guard = join(guardDir, 'node')
     writeFileSync(guard, `#!/usr/bin/env bash
 if [[ -n "\${GITHUB_TOKEN:-}" || -n "\${GH_TOKEN:-}" ]]; then
@@ -81,17 +94,18 @@ fi
 exec "${realNode}" "$@"
 `)
     chmodSync(guard, 0o755)
-    env.PATH = `${guardDir}${delimiter}${env.PATH ?? ''}`
+    setPath(env, `${bashPath(guardDir)}${delimiter}${currentPath(env)}`)
   }
 
-  const r = spawnSync(command, args, { cwd: dir, encoding: 'utf8', env, timeout: 60_000 })
+  const r = spawnSync('bash', args, { cwd: dir, encoding: 'utf8', env, timeout: 60_000 })
   if (guardDir) rmSync(guardDir, { recursive: true, force: true })
   const written = existsSync(output) ? readFileSync(output, 'utf8') : ''
+  const spawnError = r.error ? String(r.error) : ''
   return {
     code: r.status,
     scanExit: outputValue(written, 'exit-code'),
     out: r.stdout ?? '',
-    err: r.stderr ?? '',
+    err: `${spawnError}${r.stderr ?? ''}`,
     summary: existsSync(join(dir, 'ultraprobe-action-summary.md'))
       ? readFileSync(join(dir, 'ultraprobe-action-summary.md'), 'utf8')
       : existsSync(summary) ? readFileSync(summary, 'utf8') : '',
