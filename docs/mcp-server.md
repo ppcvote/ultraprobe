@@ -8,6 +8,10 @@ The server speaks JSON-RPC 2.0 over stdin/stdout and MCP protocol **2025-06-18**
 
 **npm:** `npx -y ultraprobe@latest mcp` needs **2.5.0**. Until 2.5.0 is published, build this repository and point the client at `node bin/ultraprobe.mjs mcp`.
 
+## Install from the MCP Registry (pending)
+
+UltraProbe is prepared for the official MCP Registry as `io.github.ppcvote/ultraprobe`, but it is **not listed yet**. After the owner publishes an npm version that contains `mcpName` and then runs the manual registry workflow, clients that read the registry can install the same stdio server (`npx -y ultraprobe mcp`). Until that listing is live, use the Claude Code, Cursor, and Codex commands below.
+
 ## Safety
 
 - Read-only. Tools never write, install, import, or execute scanned files.
@@ -103,6 +107,7 @@ args = ["-y", "ultraprobe@latest", "mcp"]
 - 唯讀、不連網、不執行被掃內容、不跑外部掃描器、不使用 `--explain`。
 - 路徑必須落在允許的根目錄內（預設為目前工作目錄，可用 `--root` 覆寫）。`../`、根目錄外的絕對路徑、指到根目錄外的符號連結都會被拒絕。
 - `npx -y ultraprobe@latest mcp` 需要 **2.5.0**。在那之前請先建置本儲存庫。
+- 官方 MCP Registry 名稱預定為 `io.github.ppcvote/ultraprobe`，**尚未上架**。要等含 `mcpName` 的 npm 版本上線，且擁有者手動跑 registry workflow 之後，才能從 Registry 安裝。
 
 Claude Code：
 

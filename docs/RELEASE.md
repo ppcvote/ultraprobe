@@ -53,6 +53,32 @@ Confirm the publish:
 npm view ultraprobe version
 ```
 
+## MCP Registry listing (manual, after npm)
+
+The official MCP Registry stores metadata only. npm must already serve a version whose published `package.json` contains `"mcpName": "io.github.ppcvote/ultraprobe"`. `server.json` `name` must match that value, and `server.json` `version` plus `packages[0].version` must match `package.json` `version`.
+
+This repository does **not** list the server automatically. `.github/workflows/mcp-registry.yml` is disabled by default: it has no tag trigger and runs only when the owner starts **Actions → MCP Registry → Run workflow**. Do not start that workflow from a pull request, and do not start it until the npm version with `mcpName` is live.
+
+Owner steps, after this metadata is on `main`:
+
+1. Keep `package.json` `version`, `server.json` `version`, and `server.json` `packages[].version` the same. Keep `package.json` `mcpName` equal to `server.json` `name` (`io.github.ppcvote/ultraprobe`). Do not reuse a version that npm already serves without `mcpName`.
+2. Publish that npm version with the existing **Release** workflow (`v*` tag). Confirm:
+
+```bash
+npm view ultraprobe@X.Y.Z version mcpName
+```
+
+The `mcpName` field must print `io.github.ppcvote/ultraprobe`. If npm already serves the current version without `mcpName`, bump to a new version first; the registry cannot verify an older tarball.
+
+3. Only then open **Actions → MCP Registry → Run workflow** on `main`. The workflow checks version sync, refuses to continue unless npm already serves that version with `mcpName`, installs a pinned `mcp-publisher`, verifies it with cosign, waits for npm, logs in with GitHub OIDC, and publishes `server.json`.
+4. Confirm the listing:
+
+```bash
+curl "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.ppcvote/ultraprobe"
+```
+
+GitHub OIDC needs no `MCP_GITHUB_TOKEN`. The workflow grants `id-token: write` only for that manual run.
+
 ## What this workflow will not do
 
 - It will not publish from a pull request or from a branch push.
@@ -80,3 +106,5 @@ git push origin vX.Y.Z
 ```
 
 不必在自己的電腦輸入驗證器 OTP，也不必在本機跑 `npm publish`。推上 `vX.Y.Z` 之後，GitHub Actions 會發佈到 npm，並建立 GitHub Release。
+
+MCP Registry 不會自動上架。先確認 npm 上的該版本已有 `mcpName`（`io.github.ppcvote/ultraprobe`），再由擁有者到 **Actions → MCP Registry → Run workflow** 手動執行。tag、PR、branch push 都不會觸發這個 workflow。

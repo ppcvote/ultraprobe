@@ -154,9 +154,18 @@ jobs:
       - name: Check release workflow publish guards
         run: node scripts/check-release-workflow.mjs
 
+      - name: Check MCP Registry workflow publish guards
+        run: node scripts/check-mcp-registry-workflow.mjs
+
       - name: Dry-run the tag and version guard
         run: |
           set -euo pipefail
           version=$(node -p "JSON.parse(require('fs').readFileSync('package.json','utf8')).version")
           node scripts/release-guard.mjs --tag "v${version}"
+
+      - name: Fetch the official MCP server.json schema
+        run: curl -fsSL -o /tmp/mcp-server.schema.json https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json
+
+      - name: Validate server.json against the official schema
+        run: node scripts/validate-server-json.mjs --schema /tmp/mcp-server.schema.json
 
