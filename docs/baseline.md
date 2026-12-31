@@ -13,6 +13,7 @@ ultraprobe supply ./my-skill --update-baseline
 ultraprobe supply ./my-skill --fail-on high
 ultraprobe supply --rules --baseline .ultraprobe-baseline.json
 ultraprobe supply --workflows --baseline .ultraprobe-baseline.json
+ultraprobe supply --precommit --baseline .ultraprobe-baseline.json
 ultraprobe supply --mcp-config --offline --baseline .ultraprobe-baseline.json
 ultraprobe supply --deps --baseline .ultraprobe-baseline.json
 ultraprobe scan -f prompts/system.txt --baseline .ultraprobe-baseline.json
@@ -20,7 +21,7 @@ ultraprobe scan -f prompts/system.txt --baseline .ultraprobe-baseline.json
 
 `--update-baseline` writes the current findings to `--baseline <file>`, or to `.ultraprobe-baseline.json` when `--baseline` is omitted. A later `supply` or `scan` reads `--baseline <file>` when you pass it. When you omit `--baseline` and `.ultraprobe-baseline.json` is present in the current directory, that file is used.
 
-`--deps`, `--rules`, `--workflows`, and `--mcp-config` use the same flags.
+`--deps`, `--rules`, `--workflows`, `--precommit`, and `--mcp-config` use the same flags.
 
 ## Fingerprints
 
@@ -77,7 +78,7 @@ On `push` and other events without a pull request base SHA, the action keeps the
 
 ## MCP tools
 
-`scan_prompt`, `scan_supply`, `scan_rules`, `scan_workflows`, `audit_mcp_config`, `scan_package`, and `scan_deps` accept an optional `baseline` path inside the allowed root. They only read the file. They never write or update it. `update_baseline` is refused.
+`scan_prompt`, `scan_supply`, `scan_rules`, `scan_workflows`, `scan_precommit`, `audit_mcp_config`, `scan_package`, and `scan_deps` accept an optional `baseline` path inside the allowed root. They only read the file. They never write or update it. `update_baseline` is refused.
 
 ## 繁體中文
 
@@ -90,7 +91,7 @@ ultraprobe supply ./my-skill --update-baseline
 ultraprobe supply ./my-skill --fail-on high --lang zh-TW
 ```
 
-`--update-baseline` 會寫入 `--baseline` 指定的檔，或目前目錄的 `.ultraprobe-baseline.json`。之後掃描若沒傳 `--baseline`，而該預設檔存在，就會讀它。`--deps`、`--rules`、`--mcp-config` 與 `scan` 使用同一組旗標。
+`--update-baseline` 會寫入 `--baseline` 指定的檔，或目前目錄的 `.ultraprobe-baseline.json`。之後掃描若沒傳 `--baseline`，而該預設檔存在，就會讀它。`--deps`、`--rules`、`--workflows`、`--precommit`、`--mcp-config` 與 `scan` 使用同一組旗標。
 
 指紋由規則 id、改成正斜線的相對路徑，以及證據片段的雜湊組成，不含行號。同一指紋不能壓過另一個檔案或另一條規則。
 

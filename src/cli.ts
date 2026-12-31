@@ -29,6 +29,7 @@ import { detectLang, formatSupplyJson, formatSupplySarif, formatSupplyTable } fr
 import { auditMcpConfig, mcpConfigGateFailed } from './supply/mcp-config-audit.js'
 import { scanAgentRules } from './supply/rules-scan.js'
 import { scanWorkflows } from './supply/workflows-scan.js'
+import { scanPrecommit } from './supply/precommit-scan.js'
 import { formatMcpConfigJson, formatMcpConfigSarif, formatMcpConfigTable } from './supply/mcp-config-report.js'
 import { McpConfigParseError } from './supply/mcp-config-parse.js'
 import { askWithRouter, explainGrayFindings, routerFromEnv } from './supply/explain.js'
@@ -70,6 +71,7 @@ ${cyan('USAGE')}
   ultraprobe supply --deps [--base <git-ref>] [path]     Scan packages a change adds or bumps
   ultraprobe supply --rules [path]               Scan agent instruction files before they are obeyed
   ultraprobe supply --workflows [path]           Scan GitHub Actions uses: pins (offline)
+  ultraprobe supply --precommit [path]           Scan pre-commit config pins (offline)
   ultraprobe monitor [init|run|diff|issue]  Rescan, diff a baseline, write a workflow
   ultraprobe report monthly|compliance|action|scan|supply  Monthly, compliance, Action summary, or re-render saved JSON
   ultraprobe outage <domain-or-url> [--json] [--out file]  Public site, DNS and routing checks
@@ -111,10 +113,11 @@ ${cyan('SUPPLY OPTIONS')}
   --mcp-config [path]     Audit MCP servers in client config files. No path discovers known files.
   --max-servers <n>       With --mcp-config, scan at most this many servers (default: 25)
   --deps                  Scan only packages added or bumped versus git (needs network)
-  --base <git-ref>        With --deps or --workflows, compare against the merge base of this ref
+  --base <git-ref>        With --deps, --workflows, or --precommit, compare against the merge base of this ref
   --max-packages <n>      With --deps, scan at most this many packages (default: 25)
   --rules [path]          Scan agent instruction files (AGENTS.md, CLAUDE.md, Cursor rules, and similar). Default path is the current directory. Offline; includes are never fetched.
   --workflows [path]      Scan GitHub Actions workflow and composite action uses: references. Default path is the current directory. Offline; tags are never resolved.
+  --precommit [path]      Scan .pre-commit-config.yaml and .pre-commit-hooks.yaml. Default path is the current directory. Offline; tags are never resolved.
   --offline               With --mcp-config, scan local entries only. Otherwise refuse networked supply modes.
   --baseline <file>       Suppress findings listed in this baseline (default: .ultraprobe-baseline.json if present)
   --update-baseline       Write current findings to the baseline file
@@ -135,6 +138,7 @@ ${cyan('EXAMPLES')}
   ultraprobe supply --deps --base origin/main --lang en
   ultraprobe supply --rules --lang en
   ultraprobe supply --workflows --lang en
+  ultraprobe supply --precommit --lang en
   ultraprobe init
   ultraprobe init --write
   ultraprobe monitor init
@@ -448,6 +452,7 @@ async function runSupply(argv: string[]): Promise<void> {
     'max-packages': { type: 'string', default: String(DEFAULT_MAX_PACKAGES) },
     rules:   { type: 'boolean' },
     workflows: { type: 'boolean' },
+    precommit: { type: 'boolean' },
     offline: { type: 'boolean' },
     baseline: { type: 'string' },
     'update-baseline': { type: 'boolean' },
@@ -460,6 +465,34 @@ async function runSupply(argv: string[]): Promise<void> {
   const lang = detectLang(typeof values.lang === 'string' ? values.lang : undefined)
   if (values.lang !== undefined && !['en', 'en-US', 'zh', 'zh-TW', 'zh-Hant'].includes(String(values.lang))) {
     throw new Error(`Invalid --lang ${quote(values.lang)}: expected en or zh-TW.`)
+  }
+
+  if (values.precommit === true) {
+    if (values.workflows === true) throw new Error('--precommit cannot be combined with --workflows.')
+    if (values['mcp-config'] === true) throw new Error('--precommit cannot be combined with --mcp-config.')
+    if (values.deps === true) throw new Error('--precommit cannot be combined with --deps.')
+    if (values.rules === true) throw new Error('--precommit cannot be combined with --rules.')
+    if (values.explain === true) throw new Error('--explain is not supported with --precommit.')
+    if (values.external === true) throw new Error('--external is not supported with --precommit.')
+    if (positionals.length > 1) throw new Error(`Unexpected argument ${positionals[1]}. Usage: ultraprobe supply --precommit [path]`)
+    if (typeof values.base === 'string') assertSafeGitRef(values.base)
+    const precommitPath = positionals[0] ?? process.cwd()
+    const report = scanPrecommit(precommitPath, {
+      base: typeof values.base === 'string' ? values.base : undefined,
+    })
+    applyCliSupplyBaseline(report, values.baseline as string | undefined, values['update-baseline'] === true)
+    switch (format) {
+      case 'json':
+        process.stdout.write(formatSupplyJson(report) + '\n')
+        break
+      case 'sarif':
+        process.stdout.write(formatSupplySarif(report) + '\n')
+        break
+      case 'table':
+        process.stdout.write(formatSupplyTable(report, lang) + '\n')
+        break
+    }
+    process.exit(supplyGateFailed(report, failOn) ? 1 : 0)
   }
 
   if (values.workflows === true) {
@@ -558,7 +591,7 @@ async function runSupply(argv: string[]): Promise<void> {
   const path = positionals[0]
   if (!depsMode && !path) throw new Error('No path provided. Usage: ultraprobe supply <path|npm:name|pypi:name>')
   if (positionals.length > 1) throw new Error(`Unexpected argument ${positionals[1]}. Usage: ultraprobe supply <path|npm:name|pypi:name>`)
-  if (!depsMode && values.base !== undefined) throw new Error('Option --base requires --deps or --workflows.')
+  if (!depsMode && values.base !== undefined) throw new Error('Option --base requires --deps, --workflows, or --precommit.')
   if (depsMode && typeof values.base === 'string') assertSafeGitRef(values.base)
   if (!depsMode && values['max-packages'] !== String(DEFAULT_MAX_PACKAGES) && argv.some(arg => arg === '--max-packages' || arg.startsWith('--max-packages='))) {
     throw new Error('Option --max-packages requires --deps.')

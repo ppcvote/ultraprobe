@@ -32,7 +32,9 @@ export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): strin
   const zh = lang === 'zh-TW'
   const lines: string[] = []
   lines.push('')
-  lines.push(bold(report.workflows
+  lines.push(bold(report.precommit
+    ? (zh ? 'UltraProbe pre-commit 掃描' : 'UltraProbe pre-commit scan')
+    : report.workflows
     ? (zh ? 'UltraProbe 工作流程掃描' : 'UltraProbe workflow scan')
     : report.rules
       ? (zh ? 'UltraProbe 代理指令檔掃描' : 'UltraProbe agent instruction scan')
@@ -46,6 +48,13 @@ export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): strin
     if (report.workflows.base) {
       lines.push(dim(`${zh ? '基準' : 'Base'}: ${report.workflows.base}`))
       if (report.workflows.compare) lines.push(dim(`${zh ? '比較' : 'Compare'}: ${report.workflows.compare}`))
+    }
+  }
+  if (report.precommit) {
+    lines.push(dim(`${zh ? 'pre-commit 檔' : 'Pre-commit files'}: ${report.precommit.files}`))
+    if (report.precommit.base) {
+      lines.push(dim(`${zh ? '基準' : 'Base'}: ${report.precommit.base}`))
+      if (report.precommit.compare) lines.push(dim(`${zh ? '比較' : 'Compare'}: ${report.precommit.compare}`))
     }
   }
   if (report.package) {
@@ -188,7 +197,7 @@ export function formatSupplySarif(report: SupplyReport): string {
           rules,
         },
       },
-      ...(report.explanations || report.package || report.deps || report.rules || report.workflows
+      ...(report.explanations || report.package || report.deps || report.rules || report.workflows || report.precommit
         ? {
           properties: {
             ...(report.explanations ? { explanations: report.explanations } : {}),
@@ -196,6 +205,7 @@ export function formatSupplySarif(report: SupplyReport): string {
             ...(report.deps ? { deps: report.deps } : {}),
             ...(report.rules ? { rules: report.rules } : {}),
             ...(report.workflows ? { workflows: report.workflows } : {}),
+            ...(report.precommit ? { precommit: report.precommit } : {}),
           },
         }
         : {}),

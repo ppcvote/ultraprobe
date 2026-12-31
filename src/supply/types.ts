@@ -7,7 +7,7 @@ import type { Severity } from '../types.js'
 
 export type { Severity }
 
-export type ArtifactKind = 'skill' | 'mcp' | 'npm' | 'pypi' | 'file' | 'directory' | 'rules' | 'workflow'
+export type ArtifactKind = 'skill' | 'mcp' | 'npm' | 'pypi' | 'file' | 'directory' | 'rules' | 'workflow' | 'precommit'
 
 export type SupplySource = 'ultraprobe' | 'skillspector' | 'mcp-scanner' | 'atr'
 
@@ -142,6 +142,8 @@ export interface SupplyReport {
   rules?: { files: number }
   /** Present when `--workflows` scanned GitHub Actions workflow and composite action files. */
   workflows?: { files: number; base?: string; compare?: string }
+  /** Present when `--precommit` scanned pre-commit config and hook definition files. */
+  precommit?: { files: number; base?: string; compare?: string }
   items: SupplyItem[]
   findings: SupplyFinding[]
   sources: SourceStatus[]
