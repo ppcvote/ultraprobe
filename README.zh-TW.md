@@ -104,12 +104,14 @@ CLEAN        skill      SKILL.md
 - 稽核用戶端已設定的 MCP 伺服器，而且不會啟動那些伺服器：[docs/mcp-config-audit.md](./docs/mcp-config-audit.md)。
 - 用 `ultraprobe supply --rules`、MCP `scan_rules` 或寫入時的 hook 掃描代理指令檔：[docs/rules-scan.md](./docs/rules-scan.md)。
 - 用 `ultraprobe supply --workflows` 與 MCP `scan_workflows` 掃描 GitHub Actions 的 `uses:` 釘選：[docs/workflows-scan.md](./docs/workflows-scan.md)。
+- `supply --workflows`、MCP `scan_workflows`、Action `scan-workflows` 與 hook 也會做離線工作流程強化檢查：在 `pull_request_target`、`workflow_run`、`issue_comment`、`pull_request_review_comment` 取出未受信任的 PR 程式碼（含 `refs/pull`、`gh pr checkout`、`git fetch ... pull/`）後再執行建置、安裝或測試；腳本插入；缺少或過寬的 `permissions:`；以及把 `secrets: inherit` 傳給未釘死版本的 reusable workflow：[docs/workflows-scan.md](./docs/workflows-scan.md)。
 - 用 `ultraprobe supply --precommit` 與 MCP `scan_precommit` 掃描 pre-commit 設定：[docs/precommit-scan.md](./docs/precommit-scan.md)。
-- GitHub Action 輸入 `scan-workflows` 預設關閉。在 `pull_request` 上只回報變更的 `uses:` 行。`ultraprobe init` 在已有工作流程檔時會開啟它：[docs/workflows-scan.md](./docs/workflows-scan.md)。
+- 用 `ultraprobe supply --dockerfiles` 與 MCP `scan_dockerfiles` 掃描 Dockerfile 與 Containerfile。Action 輸入 `scan-dockerfiles` 預設關閉。`ultraprobe init` 在已有 Dockerfile 時會開啟它：[docs/dockerfile-scan.md](./docs/dockerfile-scan.md)。
+- GitHub Action 輸入 `scan-workflows` 預設關閉。在 `pull_request` 上只回報相對 PR 基準新出現的發現。`ultraprobe init` 在已有工作流程檔時會開啟它：[docs/workflows-scan.md](./docs/workflows-scan.md)。
 - 工作流程釘選掃描實測修正：略過 `$/` 本機 action、辨識加引號或縮排的 `pull_request_target`，並解析 `uses:` 上的 YAML 錨點：[docs/workflows-scan.md](./docs/workflows-scan.md)。
 - `ultraprobe init [path]` 會偵測儲存庫並提出 `.github/workflows/ultraprobe.yml`。預設只試跑；加上 `--write` 才寫入；沒有 `--force` 不會覆寫（會先備份）：[docs/init.md](./docs/init.md)。
 - 用 `--baseline` 與 `--update-baseline` 把既有發現寫進基準檔，套用在 `supply`（含 `--deps`、`--rules`、`--mcp-config`）與 `scan`。沒指定時若有 `.ultraprobe-baseline.json` 就讀它。指紋不含行號；critical 項目必須有 `reason`。Action 的 `baseline` 在 `pull_request` 只讀 base commit 上的版本，不讀 PR 分支上的版本：[docs/baseline.md](./docs/baseline.md)。
-- 代理 hook 會掃描即將寫入的 GitHub Actions 工作流程與 composite `action.yml`。新出現的 high / critical `uses:` 發現會擋住寫入；medium / low 只警告；掃描出錯或 YAML 無效時一律放行並警告：[docs/agent-hooks.md](./docs/agent-hooks.md)。
+- 代理 hook 會掃描即將寫入的 GitHub Actions 工作流程與 composite `action.yml`。新出現的 high / critical 釘選或強化發現會擋住寫入；medium / low 只警告；掃描出錯或 YAML 無效時一律放行並警告：[docs/agent-hooks.md](./docs/agent-hooks.md)。
 - 離線比對近似熱門套件名稱（規則 `supply-package-typosquat`），套用在 `supply --deps`、`npm:` / `pypi:` 掃描、MCP `scan_package` / `scan_deps`，以及 hook 的安裝指令檢查。預設 medium；同一次掃描已有其他風險訊號時升為 high。可用 `--baseline` 列入基準：[docs/supply-deps.md](./docs/supply-deps.md)。
 
 ## 安裝
