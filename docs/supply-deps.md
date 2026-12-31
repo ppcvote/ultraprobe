@@ -12,6 +12,7 @@ ultraprobe supply --deps --max-packages 10 -o json
 
 - `package.json`, `package-lock.json`, `npm-shrinkwrap.json`
 - `requirements*.txt`, `pyproject.toml`
+- `pnpm-lock.yaml` and `yarn.lock` are listed as skipped and are not parsed. Direct dependencies still come from `package.json`.
 
 A lockfile pin wins over a `package.json` range. Without `--base`, the working tree is compared with `HEAD`. With `--base <git-ref>`, the comparison uses the merge base of `HEAD` and that ref. A `--base` value that starts with `-` is a usage error. If the checkout is too shallow for `git merge-base`, UltraProbe compares against the fetched base commit instead.
 

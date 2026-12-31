@@ -119,6 +119,10 @@ function parseBash(input: string): ParsedCommand[] | null {
       i++
       continue
     }
+    if (ch === '#' && !sawToken) {
+      while (i < input.length && input[i] !== '\n') i++
+      continue
+    }
     const two = input.slice(i, i + 2)
     if (BASH_OPS.has(two) || BASH_OPS.has(ch)) {
       flushCommand()
@@ -258,6 +262,10 @@ function parsePowerShell(input: string): ParsedCommand[] | null {
     if (isSpace(ch)) {
       flushToken()
       i++
+      continue
+    }
+    if (ch === '#' && !sawToken) {
+      while (i < input.length && input[i] !== '\n') i++
       continue
     }
     const two = input.slice(i, i + 2)

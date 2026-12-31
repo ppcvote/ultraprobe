@@ -60,4 +60,15 @@ describe('hooks parse', () => {
     assert.equal(parsed?.length, 1)
     assert.equal(parsed?.[0]?.argv[2], 'left-pad;evil')
   })
+
+  it('detects installs behind comments, wrappers, npm global flags, and extras', () => {
+    assert.deepEqual(detectPackageInstalls('npm install left-pad # comment', 'bash').map(t => t.spec), ['npm:left-pad'])
+    assert.deepEqual(detectPackageInstalls('sudo npm install left-pad', 'bash').map(t => t.spec), ['npm:left-pad'])
+    assert.deepEqual(detectPackageInstalls('sudo -E pip install requests', 'bash').map(t => t.spec), ['pypi:requests'])
+    assert.deepEqual(detectPackageInstalls('npm --prefix ./app install left-pad', 'bash').map(t => t.spec), ['npm:left-pad'])
+    assert.deepEqual(detectPackageInstalls('npm install --install-links left-pad', 'bash').map(t => t.spec), ['npm:left-pad'])
+    assert.deepEqual(detectPackageInstalls("pip install 'requests[security]==2.31.0'", 'bash').map(t => t.spec), ['pypi:requests==2.31.0'])
+    assert.deepEqual(detectPackageInstalls('npm install lodash@^4.17.21', 'bash').map(t => t.spec), ['npm:lodash'])
+    assert.deepEqual(detectPackageInstalls('& npm install left-pad', 'powershell').map(t => t.spec), ['npm:left-pad'])
+  })
 })

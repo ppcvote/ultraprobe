@@ -276,6 +276,7 @@ describe('MCP server resolution', () => {
     assert.equal(resolveMcpServer(entry({ name: 'n', command: 'pipx', args: ['run', 'requests'] }), { configDir: dir }).spec, 'pypi:requests')
     assert.match(resolveMcpServer(entry({ name: 'n', url: 'https://example.invalid/mcp' }), { configDir: dir }).reason ?? '', /remote URL/)
     assert.match(resolveMcpServer(entry({ name: 'n', command: 'docker', args: ['run', 'img'] }), { configDir: dir }).reason ?? '', /docker/)
+    assert.equal(resolveMcpServer(entry({ name: 'n', command: 'cmd', args: ['/c', 'npx', '-y', 'left-pad@1.3.0'] }), { configDir: dir }).spec, 'npm:left-pad@1.3.0')
   })
 
   it('resolves a local script without executing it', () => {

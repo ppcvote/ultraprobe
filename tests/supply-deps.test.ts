@@ -157,6 +157,18 @@ describe('dependency manifest parsing', () => {
     assert.equal(deps.find(d => d.name === 'from-work')?.skip, 'workspace')
   })
 
+  it('resolves npm alias specs to the target package name', () => {
+    const deps = parsePackageJson('package.json', JSON.stringify({
+      dependencies: {
+        typescript7: 'npm:typescript@7.0.2',
+        'react-builtin': 'npm:react@19.3.0-canary-a1612768-20261130',
+      },
+    }))
+    assert.equal(deps.find(d => d.name === 'typescript')?.pinned, '7.0.2')
+    assert.equal(deps.find(d => d.name === 'react')?.pinned, '19.3.0-canary-a1612768-20261130')
+    assert.equal(deps.some(d => d.name === 'typescript7' || d.name === 'react-builtin'), false)
+  })
+
   it('lets a lockfile pin win over a package.json range', () => {
     const files = new Map([
       ['package.json', JSON.stringify({ dependencies: { 'benign-scan-pkg': '^1.0.0' } })],
@@ -202,6 +214,47 @@ describe('dependency manifest parsing', () => {
       dependencies: { 'benign-scan-pkg': { version: '1.0.0' } },
     }))
     assert.equal(deps[0]?.pinned, '1.0.0')
+  })
+
+  it('skips npm lockfile workspace folders instead of treating them as registry names', () => {
+    const deps = parsePackageLock('package-lock.json', JSON.stringify({
+      lockfileVersion: 3,
+      packages: {
+        '': { name: 'app' },
+        'packages/vscode-preview': { name: 'native-preview', version: '1.1.0' },
+        'node_modules/native-preview': { resolved: 'packages/vscode-preview', link: true },
+        'node_modules/benign-scan-pkg': { version: '1.0.0' },
+      },
+    }))
+    assert.equal(deps.find(d => d.name === 'native-preview' && d.file === 'package-lock.json' && d.skip === 'workspace')?.skip, 'workspace')
+    assert.equal(deps.find(d => d.name === 'benign-scan-pkg')?.pinned, '1.0.0')
+    assert.equal(deps.some(d => d.name === 'packages/vscode-preview'), false)
+  })
+
+  it('reads PEP 621 markers that contain nested quotes', () => {
+    const deps = parsePyproject('pyproject.toml', [
+      '[project]',
+      'dependencies = [',
+      '  "truststore>=0.10.5, <1; sys_platform == \'darwin\' or sys_platform == \'win32\'",',
+      '  "tzdata; sys_platform == \'win32\'",',
+      ']',
+      '',
+    ].join('\n'))
+    assert.deepEqual(deps.map(d => d.name).sort(), ['truststore', 'tzdata'])
+    assert.equal(deps.some(d => d.name === 'or'), false)
+  })
+
+  it('reports pnpm and yarn lockfiles as skipped and ignores catalog specs', () => {
+    const files = new Map([
+      ['package.json', JSON.stringify({ dependencies: { 'left-pad': 'catalog:', 'from-work': 'workspace:*' } })],
+      ['pnpm-lock.yaml', 'lockfileVersion: 9\n'],
+      ['yarn.lock', '# yarn lockfile v1\n'],
+    ])
+    const deps = collectDeclaredDeps(files)
+    assert.equal(deps.find(d => d.name === 'left-pad')?.skip, 'catalog')
+    assert.equal(deps.find(d => d.name === 'from-work')?.skip, 'workspace')
+    assert.equal(deps.find(d => d.name === 'pnpm-lock.yaml')?.skip, 'lockfile')
+    assert.equal(deps.find(d => d.name === 'yarn.lock')?.skip, 'lockfile')
   })
 })
 
