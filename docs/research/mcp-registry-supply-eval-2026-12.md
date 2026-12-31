@@ -110,7 +110,7 @@ These stayed high or critical after the fixes. Links are to the scanned commit.
 2. README says the tool reads Claude Code transcripts under `~/.claude/projects/**/*.jsonl`: [contextburn](https://github.com/arsentev-ai/contextburn/blob/b7ee8dabd90cc24c71c6bcb0f009361d9f582f55/README.md#L47)
 3. Devcontainer `curl …/uv/install.sh | sh`: [openai-api-agent-project](https://github.com/cc25a/openai-api-agent-project/blob/29180219ce087518a27efc223096868b263efc4c/.devcontainer/devcontainer.json#L3)
 4. `install.sh` pipes a remote script to bash: [sniff](https://github.com/Aboudjem/sniff/blob/13d3ff1468e9779c597d214c2c40775d00287593/install.sh#L49)
-5. Skill exports a token from `.env`: [wedocharity vercel-cli-with-tokens](https://github.com/IliasSami/wedocharity/blob/68e476523f6a73aa1a6ae1f5b3842996900451c4/.agents/skills/vercel-cli-with-tokens/SKILL.md#L34)
+5. Sample repo E: a skill exports a token from `.env`. The repository is not named here.
 6. Setup script pipes a remote installer to shell: [sui rosetta setup](https://github.com/MystenLabs/sui/blob/892c1f8046dd992c908a9befe25782f7727deec0/.github/scripts/rosetta/setup.sh#L16)
 7. Installation doc pipes the uv installer to shell: [sagemath-mcp](https://github.com/XBP-Europe/sagemath-mcp/blob/98ef2c19c6759dc79e5d5fa20d165ce47e308bb7/INSTALLATION.md#L118)
 8. README pipes a remote install script to bash: [argus](https://github.com/alexar76/argus/blob/8ace3b71b318510ac7067de42e087fe8d041b7b0/README.md#L117)
@@ -126,8 +126,8 @@ These stayed high or critical after the fixes. Links are to the scanned commit.
 
 Described neutrally. No issues were filed and no maintainers were contacted.
 
-- [trypostit/trypost](https://github.com/trypostit/trypost/blob/42e7a2c63bdbe1bcf9a00db7d1154f7969d11316/.env.testing#L1) commits `.env.testing` and `.env.ci`. Those files contain credential-shaped keys. Values are not repeated here. Treat committed dotenv files as a review item even when they are labeled for CI.
-- [kovallent/kovallent](https://github.com/kovallent/kovallent/blob/1e9ee581e9c78c6fed2966ad721e2f664a45cc81/samples/configs/.env.production#L1) ships `samples/configs/.env.production` with a comment that it is a sample containing credentials. Confirm the values are fake before reuse.
+- Sample repo A commits dotenv files used for CI and tests. Those files contain credential-shaped keys. The repository is not named here, and values are not repeated. Treat committed dotenv files as a review item even when they are labeled for CI.
+- Sample repo B ships a sample dotenv file whose comment says it contains credentials. The repository is not named here. Confirm the values are fake before reuse.
 - Several public READMEs still tell users to pipe a remote installer into a shell. That is a risky install pattern, not by itself proof of malice.
 - `contextburn` documents reading local Claude Code transcripts. That is a sensitive local-data read and should be an explicit user choice.
 
