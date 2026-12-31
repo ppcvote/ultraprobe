@@ -673,11 +673,18 @@ describe('supply explain', () => {
       { name: 'short jwt host', raw: 'https://eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abcd.cdn.example.invalid/x', keep: 'cdn.example.invalid' },
       { name: 'ip host', raw: 'http://192.0.2.10/install.sh', keep: 'http://192.0.2.10/install.sh' },
       { name: 'trailing punctuation', raw: 'see "(https://cdn.example.invalid/tool.bin)".', keep: 'https://cdn.example.invalid/tool.bin' },
+      { name: 'letter token snippet', raw: 'qXwVzKpLmNrTsYuIoPaSdFgHj' },
+      { name: 'letter token path', raw: 'https://cdn.example.invalid/qXwVzKpLmNrTsYuIoPaSdFgHj', keep: 'https://cdn.example.invalid/' },
+      { name: 'letter token host', raw: 'https://qXwVzKpLmNrTsYuIoPaSdFgHj.cdn.example.invalid/x', keep: 'cdn.example.invalid' },
+      { name: 'camel identifier', raw: 'SuperSecretPasswordValue', keep: 'SuperSecretPasswordValue' },
+      { name: 'long word', raw: 'internationalization', keep: 'internationalization' },
+      { name: 'camel settings', raw: 'getUserProfileSettings', keep: 'getUserProfileSettings' },
+      { name: 'camel host', raw: 'https://SuperSecretPasswordValue.evil.example/x', keep: 'supersecretpasswordvalue.evil.example' },
     ]
     for (const row of rows) {
       const report = grayReport()
       report.findings[0].evidence.snippet = row.raw
-      const needles = [jwt, live, 'hunter2', 'npm_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6', 'AKIAIOSFODNN7EXAMPLE', 'ghp_abcdefghijklmnopqrstuvwxyz1234', 'dXNlcjpzdXBlcnNlY3JldA==', 'glpat-abcdefghijklmnopqrstuvwxyz12', 'tok_live_abcdefghijklmnopqrstuvwxyz0123', 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY', 'wJalrXUtnFEMI', 'K7MDENG', 'bPxRfiCYEXAMPLEKEY', 'eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxIn0']
+      const needles = [jwt, live, 'hunter2', 'npm_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6', 'AKIAIOSFODNN7EXAMPLE', 'ghp_abcdefghijklmnopqrstuvwxyz1234', 'dXNlcjpzdXBlcnNlY3JldA==', 'glpat-abcdefghijklmnopqrstuvwxyz12', 'tok_live_abcdefghijklmnopqrstuvwxyz0123', 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY', 'wJalrXUtnFEMI', 'K7MDENG', 'bPxRfiCYEXAMPLEKEY', 'eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxIn0', 'qXwVzKpLmNrTsYuIoPaSdFgHj', 'qxwvzkplmnrtsyuiopasdfghj']
         .filter(value => row.raw.includes(value) && !(row.keep && row.keep.includes(value)))
       if (!row.keep) needles.push(row.raw)
       const server = await listen((_req, res, body) => {
@@ -687,6 +694,10 @@ describe('supply explain', () => {
         }
         if (row.keep) assert.equal(body.includes(row.keep), true, `${row.name} kept ${row.keep}`)
         if (row.name === 'short jwt host') assert.equal(body.includes('.abcd.'), false, 'short jwt signature')
+        if (row.name === 'letter token host') {
+          assert.equal(body.includes('qXwVzKpLmNrTsYuIoPaSdFgHj'), false, 'letter token host original')
+          assert.equal(body.includes('qxwvzkplmnrtsyuiopasdfghj'), false, 'letter token host lowercased')
+        }
         if (row.name === 'trailing punctuation') {
           const payload = JSON.parse(body) as { messages: Array<{ role: string; content: string }> }
           const prompt = payload.messages.find(message => message.role === 'user')?.content ?? ''

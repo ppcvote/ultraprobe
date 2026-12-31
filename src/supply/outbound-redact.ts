@@ -131,18 +131,74 @@ function hasSecretPrefix(value: string): boolean {
   })
 }
 
+function vowelRatio(value: string): number {
+  if (value.length === 0) return 0
+  return (value.match(/[aeiou]/gi) ?? []).length / value.length
+}
+
+function isWordLikePart(part: string): boolean {
+  if (!/^(?:[a-z]{2,}|[A-Z][a-z]+|[A-Z]{2,})$/.test(part)) return false
+  return vowelRatio(part) >= 0.2
+}
+
+function camelCaseParts(token: string): string[] | null {
+  if (!/^[A-Za-z]+$/.test(token) || !/[a-z]/.test(token) || !/[A-Z]/.test(token)) return null
+  const parts = token.split(/(?=[A-Z])/).filter(Boolean)
+  if (parts.length < 2) return null
+  const [first, ...rest] = parts
+  if (!first || !(/^[a-z]+$/.test(first) || /^[A-Z][a-z]+$/.test(first))) return null
+  if (!rest.every(part => /^[A-Z][a-z]+$/.test(part))) return null
+  return parts
+}
+
+function separatedWordParts(token: string): string[] | null {
+  if (!/^[A-Za-z]+(?:[_-][A-Za-z]+)+$/.test(token)) return null
+  return token.split(/[_-]/)
+}
+
+/** Letter-only or snake/kebab identifiers made of word-like parts stay readable. */
+function isWordLikeIdentifier(token: string): boolean {
+  const camel = camelCaseParts(token)
+  if (camel) return camel.every(isWordLikePart)
+  const separated = separatedWordParts(token)
+  if (separated) return separated.every(isWordLikePart)
+  if (!/^[A-Za-z]{20,}$/.test(token)) return false
+  if (!(/^[a-z]+$/.test(token) || /^[A-Z]+$/.test(token) || /^[A-Z][a-z]+$/.test(token))) return false
+  return vowelRatio(token) >= 0.28 && shannonEntropy(token) < 3.8
+}
+
+function looksRandomLetterRun(token: string): boolean {
+  if (token.length < OPAQUE_MIN) return false
+  if (!/^[A-Za-z]+(?:[_-][A-Za-z]+)*$/.test(token) && !/^[A-Za-z]+$/.test(token)) return false
+  if (isWordLikeIdentifier(token)) return false
+  const lettersOnly = /^[A-Za-z]+$/.test(token)
+  if (!lettersOnly && !separatedWordParts(token) && !camelCaseParts(token)) return false
+  const irregularCase = lettersOnly
+    && /[a-z]/.test(token)
+    && /[A-Z]/.test(token)
+    && camelCaseParts(token) === null
+  return irregularCase || vowelRatio(token) < 0.28 || shannonEntropy(token) >= 3.8
+}
+
 function isSecretHostLabel(label: string): boolean {
   if (!label) return false
   if (isJwtSegment(label) || hasSecretPrefix(label)) return true
+  if (looksRandomLetterRun(label)) return true
   if (label.length < OPAQUE_MIN) return false
   if (!/^[A-Za-z0-9_-]+$/.test(label)) return false
-  if (/^[a-z]+$/.test(label) || /^[a-z]+(?:-[a-z0-9]+)+$/.test(label)) return false
+  if (isWordLikeIdentifier(label)) return false
+  if (/^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(label) && !looksRandomLetterRun(label.replace(/-/g, ''))) return false
   return classCount(label) >= 2 || shannonEntropy(label) >= 3.5 || /^\d{20,}$/.test(label)
 }
 
-function maskHost(host: string): string {
+function maskHost(host: string, originalHost = host): string {
   const labels = host.split('.')
-  const masked = labels.map(label => isSecretHostLabel(label) ? '[redacted]' : label)
+  const originalLabels = originalHost.split('.')
+  const source = originalLabels.length === labels.length ? originalLabels : labels
+  const masked = labels.map((label, index) => {
+    const original = source[index] ?? label
+    return isSecretHostLabel(original) || isSecretHostLabel(label) ? '[redacted]' : label
+  })
   for (let i = 0; i < labels.length; i++) {
     if (!isJwtSegment(labels[i] ?? '')) continue
     const second = labels[i + 1] ?? ''
@@ -164,14 +220,21 @@ function isSecretLike(value: string): boolean {
 }
 
 function isPlainWord(token: string): boolean {
-  return /^[A-Za-z]+$/.test(token) || /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/.test(token)
+  if (isWordLikeIdentifier(token)) return true
+  return /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/.test(token) && token.length < OPAQUE_MIN
+}
+
+function hostnameHasSecretLabel(token: string): boolean {
+  return token.split('.').some(label => isSecretHostLabel(label))
 }
 
 function isOpaqueToken(token: string): boolean {
   if (isJwt(token)) return true
+  if (looksRandomLetterRun(token)) return true
   if (token.length < OPAQUE_MIN) return false
   if (!/^[A-Za-z0-9+/=_.-]+$/.test(token)) return false
-  if (isPlainWord(token) || isPathLike(token) || isHostname(token)) return false
+  if (isPlainWord(token) || isPathLike(token)) return false
+  if (isHostname(token) && !hostnameHasSecretLabel(token)) return false
   return classCount(token) >= 2 || shannonEntropy(token) >= 3.5 || /^\d{20,}$/.test(token)
 }
 
@@ -229,10 +292,15 @@ function maskKnownSecrets(text: string): string {
   return out
 }
 
+function maskHostnamesInText(text: string): string {
+  return text.replace(/\b(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,24}\b/g, host => maskHost(host, host))
+}
+
 function maskSecrets(text: string): string {
   let out = maskKnownSecrets(text)
   out = redactSupplySecrets(out)
   out = maskAssignments(out)
+  out = maskHostnamesInText(out)
   out = maskOpaque(out)
   return out
 }
@@ -262,7 +330,20 @@ function maskPathSegment(segment: string): string {
   return '[redacted]'
 }
 
-function rewriteParsedUrl(url: URL): string {
+function originalHostname(raw: string): string | undefined {
+  const match = /^https?:\/\/([^/?#]+)/i.exec(raw)
+  if (!match?.[1]) return undefined
+  let authority = match[1]
+  const at = authority.lastIndexOf('@')
+  if (at >= 0) authority = authority.slice(at + 1)
+  if (authority.startsWith('[')) {
+    const end = authority.indexOf(']')
+    return end >= 0 ? authority.slice(1, end) : authority
+  }
+  return authority.replace(/:\d+$/, '')
+}
+
+function rewriteParsedUrl(url: URL, raw: string): string {
   const userinfo = url.username || url.password ? '[redacted]@' : ''
   const rawPath = maskKnownSecrets(url.pathname)
   const path = maskJoinedPath(rawPath.split('/').map(segment => segment ? maskPathSegment(segment) : '').join('/'))
@@ -285,7 +366,8 @@ function rewriteParsedUrl(url: URL): string {
     else hash = isPlainAnchor(masked) ? `#${masked}` : '#[redacted]'
   }
   const query = pairs.length > 0 ? `?${pairs.join('&')}` : ''
-  return `${url.protocol}//${userinfo}${maskHost(url.host)}${path}${query}${hash}`
+  const port = url.port ? `:${url.port}` : ''
+  return `${url.protocol}//${userinfo}${maskHost(url.hostname, originalHostname(raw) ?? url.hostname)}${port}${path}${query}${hash}`
 }
 
 function splitTrailingPunctuation(raw: string): { url: string; trail: string } {
@@ -299,7 +381,7 @@ function rewriteUrls(text: string): string {
     const { url, trail } = splitTrailingPunctuation(part)
     const scrubbed = maskKnownSecrets(url)
     try {
-      return rewriteParsedUrl(new URL(scrubbed)) + trail
+      return rewriteParsedUrl(new URL(scrubbed), scrubbed) + trail
     } catch {
       return maskSecrets(url) + trail
     }
@@ -339,7 +421,14 @@ function maskAssignments(text: string): string {
 }
 
 function maskOpaque(text: string): string {
-  return text.replace(/[A-Za-z0-9+/=_.-]{20,}/g, token => isOpaqueToken(token) ? '[redacted]' : token)
+  return text.replace(/[A-Za-z0-9+/=_.-]{20,}/g, token => {
+    if (token.includes('.') && isHostname(token.split('/')[0] ?? token)) {
+      const host = token.split('/')[0] ?? token
+      const maskedHost = maskHost(host, host)
+      if (maskedHost !== host) return token.replace(host, maskedHost)
+    }
+    return isOpaqueToken(token) ? '[redacted]' : token
+  })
 }
 
 /** Redact every outbound field. Secrets are removed before PII substitution. */
