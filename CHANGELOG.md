@@ -14,7 +14,7 @@ All notable changes to this project will be documented in this file.
 
 - Supply JSON and SARIF field notes in `docs/supply-output.md`.
 - GitHub Actions release workflow (`.github/workflows/release.yml`) publishes to npm with Trusted Publishing and provenance when a `v*` tag is pushed. The owner no longer needs to type an authenticator OTP on a local machine.
-- Windows CI for the same build and test suite. Monitor findings keep `/` in relative paths, guard path checks accept backslash and mixed-case Windows paths, and optional scanners launch `.cmd` shims without a shell. Symlink assertions skip only when the host denies symlink creation.
+- Windows CI for the same build and test suite. Monitor findings keep `/` in relative paths, guard path checks accept backslash and mixed-case Windows paths, and optional scanners launch `.cmd` shims without a shell. Scan-path arguments are quoted and `%VAR%` expansion is broken on the `cmd.exe` command line. Symlink assertions skip only when the host denies symlink creation.
 
 ## [2.4.0] - 2026-12-31
 

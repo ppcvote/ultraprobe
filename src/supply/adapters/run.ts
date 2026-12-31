@@ -45,16 +45,18 @@ export function which(command: string, pathEnv = process.env.PATH ?? ''): string
 }
 
 /**
- * Quote one argument for cmd.exe.
- * `%` is doubled first so `%VAR%` cannot expand. Other metacharacters are
- * caret-escaped after CommandLineToArgvW quoting.
+ * Quote one argument for a `cmd.exe /c` line that launches a .cmd/.bat file.
+ * `%` cannot be escaped with `%%` (batch-only) or `^%` (fails inside quotes).
+ * Replacing each `%` with `%%cd:~,%` breaks `%VAR%` expansion on the command line.
+ * The argument is then quoted so `&`, `|`, and `>` stay literal. Carets are not
+ * used: a .cmd file would receive them as part of the argument.
  */
 export function escapeCmdArg(arg: string): string {
-  let escaped = arg.replace(/%/g, '%%')
-  escaped = escaped.replace(/(\\*)"/g, '$1$1\\"')
+  if (/[\0\r\n]/.test(arg)) throw new Error('scanner argument contains a forbidden character')
+  let escaped = arg.replace(/%/g, '%%cd:~,%')
+  escaped = escaped.replace(/(\\*)"/g, '$1$1""')
   escaped = escaped.replace(/(\\+)$/g, '$1$1')
-  escaped = `"${escaped}"`
-  return escaped.replace(/([!()<>^&|])/g, '^$1')
+  return `"${escaped}"`
 }
 
 /** If this .cmd/.bat is an npm-style shim, return the JS entry it launches. */
@@ -70,6 +72,9 @@ export function resolveNpmShim(shimPath: string): string | null {
   for (const match of text.matchAll(/"([^"]+\.(?:mjs|cjs|js))"/gi)) found.push(match[1])
   for (const match of text.matchAll(/(?:%~dp0[\\/])([^\s"']+\.(?:mjs|cjs|js))/gi)) found.push(match[1])
   for (const raw of found) {
+    // Only treat npm-style shims as node scripts. A random .cmd that happens
+    // to mention a .js file still has to go through cmd.exe.
+    if (!/node_modules/i.test(raw) && !/node_modules/i.test(text)) continue
     const expanded = raw.replace(/%~dp0/gi, `${dir}\\`).replace(/%dp0%/gi, `${dir}\\`)
     const abs = isAbsolute(expanded) ? expanded : resolve(dir, expanded)
     if (existsSync(abs)) return abs
