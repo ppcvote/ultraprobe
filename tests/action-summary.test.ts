@@ -384,7 +384,7 @@ describe('saved JSON render and token isolation', () => {
     assert.match(action, /scan-mcp-config:[\s\S]*?default: 'false'/)
     assert.match(scan, /supply --rules "\$workspace" --lang en --fail-on high -o json/)
     assert.equal([...scan.matchAll(/supply --rules/g)].length, 1)
-    assert.match(scan, /supply --mcp-config --offline --lang en --fail-on high -o json/)
+    assert.match(scan, /supply --mcp-config "\$workspace_native" --offline --lang en --fail-on high -o json/)
     assert.equal([...scan.matchAll(/supply --mcp-config/g)].length, 1)
     assert.match(scan, /HOME="\$mcp_home"/)
     assert.match(scan, /USERPROFILE="\$mcp_home"/)

@@ -273,7 +273,7 @@ if [[ "$missing_input" -eq 0 && "$scan_mcp_config" == "true" ]]; then
       APPDATA="$mcp_appdata" \
       XDG_CONFIG_HOME="$mcp_xdg" \
       CLAUDE_CONFIG_DIR="$mcp_home" \
-      "${cli[@]}" supply --mcp-config --offline --lang en --fail-on high -o json
+      "${cli[@]}" supply --mcp-config "$workspace_native" --offline --lang en --fail-on high -o json
   ) > "$mcp_json"
   mcp_json_status=$?
   set -e

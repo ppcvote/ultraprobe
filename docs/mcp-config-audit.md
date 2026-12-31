@@ -12,12 +12,13 @@ Discover the known config files for this user and working directory:
 ultraprobe supply --mcp-config
 ```
 
-Audit one file:
+Audit one file, or only the project-local configs under a workspace directory:
 
 ```bash
 ultraprobe supply --mcp-config .cursor/mcp.json
 ultraprobe supply --mcp-config ./claude_desktop_config.json -o json
 ultraprobe supply --mcp-config --offline --lang zh-TW
+ultraprobe supply --mcp-config . --offline
 ```
 
 `--offline` scans local folders and scripts only. Package entries are listed as skipped. `--max-servers` defaults to 25. Extra servers are listed as skipped. Package downloads run one registry request at a time. A failure on one server does not stop the rest.
@@ -66,7 +67,7 @@ These hygiene findings use `--fail-on` like other supply findings. Unpinned pack
 
 ## GitHub Action
 
-The composite action accepts `scan-mcp-config`. The default is `false`. When it is `true`, the action runs `ultraprobe supply --mcp-config --offline` once to JSON, then renders the table and SARIF from that JSON.
+The composite action accepts `scan-mcp-config`. The default is `false`. When it is `true`, the action runs `ultraprobe supply --mcp-config <workspace> --offline` once to JSON, then renders the table and SARIF from that JSON. A directory path audits only the project-local files under that workspace.
 
 The Action audit reads repo-local configs only:
 

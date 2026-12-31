@@ -11,7 +11,7 @@ The Markdown is produced by `ultraprobe report action --from <payload.json> --fo
 | `summary-lang` | `en` | Job summary language: `en` or `zh-TW`. Finding titles use the existing translations. |
 | `pr-comment` | `false` | On `pull_request`, create or update one sticky comment with the same summary. |
 | `scan-rules` | `false` | Scan agent instruction files in the workspace with `ultraprobe supply --rules`. Offline. |
-| `scan-mcp-config` | `false` | Audit repo-local MCP configs with `ultraprobe supply --mcp-config --offline`. Never reads the runner home directory. |
+| `scan-mcp-config` | `false` | Audit repo-local MCP configs with `ultraprobe supply --mcp-config <workspace> --offline`. Never reads the runner home directory. |
 
 Other inputs are listed in the README Action table.
 
@@ -19,7 +19,7 @@ Other inputs are listed in the README Action table.
 
 `scan-rules` and `scan-mcp-config` stay off unless the workflow sets them to `true`. Each enabled scan runs once to JSON. The action then renders the table and SARIF from that JSON, so the scanner is not invoked a second time.
 
-`scan-rules` runs `ultraprobe supply --rules` on the workspace. `scan-mcp-config` runs `ultraprobe supply --mcp-config --offline` and only considers repo-local files: `.mcp.json`, `.cursor/mcp.json`, and `.vscode/mcp.json`. The action points `HOME`, `USERPROFILE`, `APPDATA`, `XDG_CONFIG_HOME`, and `CLAUDE_CONFIG_DIR` at an empty temporary directory for that scan, then refuses any config path outside the workspace.
+`scan-rules` runs `ultraprobe supply --rules` on the workspace. `scan-mcp-config` runs `ultraprobe supply --mcp-config <workspace> --offline` and only considers repo-local files: `.mcp.json`, `.cursor/mcp.json`, and `.vscode/mcp.json`. The action points `HOME`, `USERPROFILE`, `APPDATA`, `XDG_CONFIG_HOME`, and `CLAUDE_CONFIG_DIR` at an empty temporary directory for that scan, then refuses any config path outside the workspace.
 
 Both scans use the existing supply gate `--fail-on high`. A high or critical finding sets the action exit code to `1`. Secret values from MCP configs never appear in the job log, SARIF, job summary, or sticky comment. Those reports name the key and the file only.
 

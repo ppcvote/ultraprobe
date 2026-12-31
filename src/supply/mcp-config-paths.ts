@@ -140,6 +140,35 @@ export function discoverMcpConfigFiles(options: DiscoverMcpConfigOptions = {}): 
   return found
 }
 
+/** Project-local MCP configs under one workspace. Never includes a user home directory. */
+export function projectMcpConfigLocations(root: string): McpConfigLocation[] {
+  const cwd = resolve(root)
+  return [
+    {
+      client: 'claude-code',
+      label: 'Claude Code project',
+      path: join(cwd, '.mcp.json'),
+      docs: DOCS.claudeCode,
+    },
+    {
+      client: 'cursor',
+      label: 'Cursor project',
+      path: join(cwd, '.cursor', 'mcp.json'),
+      docs: DOCS.cursor,
+    },
+    {
+      client: 'vscode',
+      label: 'VS Code workspace',
+      path: join(cwd, '.vscode', 'mcp.json'),
+      docs: DOCS.vscode,
+    },
+  ]
+}
+
+export function discoverProjectMcpConfigFiles(root: string, exists: (path: string) => boolean = existsSync): McpConfigLocation[] {
+  return projectMcpConfigLocations(root).filter(location => exists(location.path))
+}
+
 export function clientForConfigPath(path: string): McpClientId | 'unknown' {
   const norm = path.replace(/\\/g, '/').toLowerCase()
   if (norm.endsWith('/claude_desktop_config.json')) return 'claude-desktop'
