@@ -34,6 +34,7 @@ const REQUIRED_DOCS = [
   'docs/outage.zh-TW.md',
   'docs/rules-scan.md',
   'docs/scoring.md',
+  'docs/github-action.md',
   'docs/supply-deps.md',
   'docs/supply-output.md',
   'docs/verified-badge.md',

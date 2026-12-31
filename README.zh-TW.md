@@ -56,6 +56,7 @@ CLEAN        skill      SKILL.md
 - 把已存的 scan 或 supply JSON 計分：[docs/scoring.md](./docs/scoring.md)
 - 供應鏈 JSON 與 SARIF 欄位：[docs/supply-output.md](./docs/supply-output.md)
 - 只掃描變更新增或改版的套件：[docs/supply-deps.md](./docs/supply-deps.md)
+- GitHub Action 的 job summary 與 PR 留言：[docs/github-action.md](./docs/github-action.md)
 - 稽核用戶端設定裡的 MCP 伺服器：[docs/mcp-config-audit.md](./docs/mcp-config-audit.md)
 - 讓代理在信任之前先跑掃描的 hook：[docs/agent-hooks.md](./docs/agent-hooks.md)
 - 給寫程式代理用的 MCP 伺服器：[docs/mcp-server.md](./docs/mcp-server.md)
@@ -90,6 +91,8 @@ CLEAN        skill      SKILL.md
 - 安裝前先掃已發佈套件：`ultraprobe supply npm:<名稱>` 或 `pypi:<名稱>`。寫程式代理可呼叫 MCP 工具 `scan_package`；`ultraprobe mcp --offline` 會關閉這個工具。見 [docs/mcp-server.md](./docs/mcp-server.md)。
 - 讓 Claude Code、Codex 或 Cursor 在信任套件、技能或 MCP 設定之前先跑 UltraProbe：[docs/agent-hooks.md](./docs/agent-hooks.md)。
 - 只掃描這次變更新增或改版的套件：[docs/supply-deps.md](./docs/supply-deps.md)。
+- `--deps` 會讀 `pnpm-lock.yaml`（v6/v9）、`yarn.lock`（classic 與 Berry）、`uv.lock`、`poetry.lock` 的確切版本：[docs/supply-deps.md](./docs/supply-deps.md)。
+- GitHub Action 會寫 Markdown job summary（`summary-lang` 為 `en` 或 `zh-TW`），並可選擇貼一則固定 PR 留言（`pr-comment`；需要 `pull-requests: write`；fork PR 與 HTTP 403 會略過；拒絕 `pull_request_target`；只在留言時傳入 token；deps 掃描只跑一次）：[docs/github-action.md](./docs/github-action.md)。
 - 稽核用戶端已設定的 MCP 伺服器，而且不會啟動那些伺服器：[docs/mcp-config-audit.md](./docs/mcp-config-audit.md)。
 - 用 `ultraprobe supply --rules`、MCP `scan_rules` 或寫入時的 hook 掃描代理指令檔：[docs/rules-scan.md](./docs/rules-scan.md)。
 

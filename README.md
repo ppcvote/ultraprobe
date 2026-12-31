@@ -56,6 +56,7 @@ That command exits `0`. A clean report is still not proof that the skill is safe
 - Score saved scan or supply JSON: [docs/scoring.md](./docs/scoring.md)
 - Supply JSON and SARIF fields: [docs/supply-output.md](./docs/supply-output.md)
 - Scan packages a change adds or bumps: [docs/supply-deps.md](./docs/supply-deps.md)
+- GitHub Action job summary and PR comments: [docs/github-action.md](./docs/github-action.md)
 - Audit MCP servers in client configs: [docs/mcp-config-audit.md](./docs/mcp-config-audit.md)
 - Agent hooks that scan before trust: [docs/agent-hooks.md](./docs/agent-hooks.md)
 - MCP server for coding agents: [docs/mcp-server.md](./docs/mcp-server.md)
@@ -107,6 +108,8 @@ Since 2.4.0 this release adds `ultraprobe mcp` so coding agents can scan a promp
 - Scan a published package before install: `ultraprobe supply npm:<name>` or `pypi:<name>`. Coding agents can call MCP `scan_package`; `ultraprobe mcp --offline` turns that tool off. See [docs/mcp-server.md](./docs/mcp-server.md).
 - Let Claude Code, Codex, or Cursor run UltraProbe before trusting a package, skill, or MCP config: [docs/agent-hooks.md](./docs/agent-hooks.md).
 - Scan only packages a change adds or bumps: [docs/supply-deps.md](./docs/supply-deps.md).
+- `--deps` reads exact pins from `pnpm-lock.yaml` (v6/v9), `yarn.lock` (classic and Berry), `uv.lock`, and `poetry.lock`: [docs/supply-deps.md](./docs/supply-deps.md).
+- GitHub Action writes a Markdown job summary (`summary-lang` `en` or `zh-TW`) and an optional sticky PR comment (`pr-comment`; needs `pull-requests: write`; skipped on fork PRs and HTTP 403; refuses `pull_request_target`; token only when commenting; deps scan runs once): [docs/github-action.md](./docs/github-action.md).
 - Audit MCP servers already listed in client configs, without starting them: [docs/mcp-config-audit.md](./docs/mcp-config-audit.md).
 - Scan agent instruction files with `ultraprobe supply --rules`, MCP `scan_rules`, or hooks on write: [docs/rules-scan.md](./docs/rules-scan.md).
 
