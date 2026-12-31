@@ -120,7 +120,6 @@ jobs:
           INPUT_SCAN_DEPS: 'false'
           INPUT_PR_COMMENT: 'false'
           GITHUB_TOKEN: scanner-must-not-see-this-token
-          GITHUB_OUTPUT: ${{ runner.temp }}/token-check-output.txt
           GITHUB_STEP_SUMMARY: ${{ runner.temp }}/token-check-summary.md
         run: |
           set -euo pipefail
@@ -137,7 +136,9 @@ jobs:
           EOF
           chmod +x "${guard}/node"
           PATH="${guard}:${PATH}" bash .github/actions/scan.sh
-          grep -F 'exit-code=0' "${RUNNER_TEMP}/token-check-output.txt"
+          test -s token-check.sarif
+          test -s "${RUNNER_TEMP}/ultraprobe-action-summary.md"
+          grep -F 'UltraProbe' "${RUNNER_TEMP}/ultraprobe-action-summary.md"
 
       - name: Below-threshold scan fails the action
         id: gate
