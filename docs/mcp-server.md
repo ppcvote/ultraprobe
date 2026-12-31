@@ -6,7 +6,7 @@ This is a scanner. It is not [`ultraprobe guard mcp`](../README.md#runtime-guard
 
 The server speaks JSON-RPC 2.0 over stdin/stdout and MCP protocol **2025-06-18** (it also accepts `2025-03-26` and `2024-11-05`). It implements `initialize`, `notifications/initialized`, `tools/list`, `tools/call`, and `ping` with Node.js built-ins only.
 
-**npm:** `npx -y ultraprobe@latest mcp` needs the **next npm release** after 2.4.0. Until that version is published, build this repository and point the client at `node bin/ultraprobe.mjs mcp`.
+**npm:** `npx -y ultraprobe@latest mcp` needs **2.5.0**. Until 2.5.0 is published, build this repository and point the client at `node bin/ultraprobe.mjs mcp`.
 
 ## Safety
 
@@ -102,7 +102,7 @@ args = ["-y", "ultraprobe@latest", "mcp"]
 - 工具：`scan_prompt`（28 項提示詞防禦）、`scan_supply`（本機路徑的供應鏈掃描 JSON）、`score`（0–100 風險分數）。
 - 唯讀、不連網、不執行被掃內容、不跑外部掃描器、不使用 `--explain`。
 - 路徑必須落在允許的根目錄內（預設為目前工作目錄，可用 `--root` 覆寫）。`../`、根目錄外的絕對路徑、指到根目錄外的符號連結都會被拒絕。
-- `npx -y ultraprobe@latest mcp` 需要 **下一個 npm 發行版**。在那之前請先建置本儲存庫。
+- `npx -y ultraprobe@latest mcp` 需要 **2.5.0**。在那之前請先建置本儲存庫。
 
 Claude Code：
 

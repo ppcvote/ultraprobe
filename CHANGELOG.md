@@ -4,20 +4,27 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-### Changed
+## [2.5.0] - 2026-12-31
 
-- **`ultraprobe supply` documentation context.** Changelogs, `docs/research/` write-ups, CSV evidence tables, and quoted examples in markdown stay below high. Hidden Unicode and prompt injection stay high, including in those files. A doc that `SKILL.md`, an install `README`, or an MCP config names stays high. Monitor skips changelog files by default, and still honors `.ultraprobe/monitor.json` plus `--exclude`. A `SKILL.md` or skill/MCP `README` that tells the agent to run `curl | bash` or read `~/.ssh` stays high or critical.
-- **`ultraprobe supply` false positives from a fresh MCP Registry sample.** Emoji joiners, Persian ZWNJ, and Khmer zero-width spaces stay below high. Quoted detector phrases, defensive warnings about ignored instructions, documentation mentions of `~/.ssh`, `curl | python` JSON parsing, `RegExp.exec` after a base64 decode, email-only POST bodies, CycloneDX "hardware" wording, `.env.example.ejs` templates, MCP publisher install steps in GitHub workflows, yargs completion hints that mention `~/.bashrc`, and findings inside test files stay below high. `curl | sh`, reading SSH keys, ASCII zero-width hiding, and posting secrets stay high or critical.
-- **`ultraprobe supply --explain`** still uses the existing provider router (`explainGrayFindings`, `askWithRouter`, `routerFromEnv`). Every outbound field is normalized, then default-deny redacted: credential headers, known token prefixes, JWTs, and opaque 20+ character tokens. Download URLs keep ordinary DNS labels and IP hosts. Slash-bearing AWS secrets in paths are masked, and URL matchers leave trailing punctuation in place. Letter-only runs of 20+ characters, including CamelCase, are masked at entropy 3.5 or higher unless they are word-like; low-entropy words and identifiers stay readable. Host labels are judged on the original text before the URL parser lowercases them. Query values stay only for allowlisted enum or version values; fragments stay only for plain or line anchors. Secret redaction runs before PII substitution. The prompt drops whole findings at the 6,000-character cap. On timeout or provider error the scan result stays the same and the skip note records only a status such as `HTTP 401`, `timeout`, or `network error`.
-- Explanations are merged after verdicts are final onto a separate `explanations` field, with English and Traditional Chinese text. Table output follows `--lang`. The model cannot change a verdict, drop a finding, or lower a severity.
-- Custom explain providers may take the model from `ULTRAPROBE_EXPLAIN_MODEL` when `--model` is omitted.
+Everything merged since 2.4.0. Prompt defense stays at 28 vectors. Supply scan stays at 20 built-in rules. `ultraprobe monitor init` pins the generated workflow to this version.
 
 ### Added
 
-- **`ultraprobe mcp`** — stdio MCP server so Claude Code, Codex, and Cursor can call `scan_prompt`, `scan_supply`, and `score`. Read-only, offline, path-confined to `--root` (default: cwd). See `docs/mcp-server.md`. Needs the next npm release.
-- Supply JSON and SARIF field notes in `docs/supply-output.md`.
-- GitHub Actions release workflow (`.github/workflows/release.yml`) publishes to npm with Trusted Publishing and provenance when a `v*` tag is pushed. The owner no longer needs to type an authenticator OTP on a local machine.
-- Windows CI for the same build and test suite. Monitor findings keep `/` in relative paths, guard path checks accept backslash and mixed-case Windows paths, and optional scanners launch `.cmd` shims without a shell. Scan-path arguments are quoted and `%VAR%` expansion is broken on the `cmd.exe` command line. Symlink assertions skip only when the host denies symlink creation.
+- **`ultraprobe mcp`** — stdio MCP server so Claude Code, Codex, and Cursor can call `scan_prompt`, `scan_supply`, and `score`. Read-only, offline, path-confined to `--root` (default: cwd). See `docs/mcp-server.md`.
+- **`ultraprobe outage`** checks a public site you manage. It looks up DNS, sends one local GET, optionally asks Globalping for a HEAD from Japan and the US, and reads RIPEstat routing. `--private` skips Globalping. `--json` writes a file that `ultraprobe report monthly --audience owner --outage` can attach. The terminal summary is Traditional Chinese. The check cannot block attacks. See `docs/outage.md`.
+- Outage diagnosis also reports a detour through a DDoS scrubbing network when enough peers moved onto that network and the site did not answer.
+- **`ultraprobe report monthly --audience owner`** writes a monthly report for a non-technical owner, in Traditional Chinese (default) or English, as Markdown or HTML. It opens with one summary, the change since last month, and up to three actions. Optional `--brand-name` and `--brand-logo` brand the copy. Default monthly output is unchanged. See `docs/monthly-owner.md`.
+- README quickstart on the first screen of `README.md` and `README.zh-TW.md`: copy-paste `npx ultraprobe@latest` commands and pasted output.
+- GitHub Actions release workflow (`.github/workflows/release.yml`) publishes to npm with Trusted Publishing and provenance when a `v*` tag is pushed. The owner no longer needs to type an authenticator OTP on a local machine. Steps are in `docs/RELEASE.md`.
+- Windows CI for the same build and test suite, including a rerun with symlink creation denied.
+
+### Changed
+
+- **`ultraprobe supply` documentation context.** Changelogs, `docs/research/` write-ups, CSV evidence tables, and quoted examples in markdown stay below high. Hidden Unicode and prompt injection stay high, including in those files. A doc that `SKILL.md`, an install `README`, or an MCP config names stays high. Monitor skips changelog files by default, and still honors `.ultraprobe/monitor.json` plus `--exclude`. A `SKILL.md` or skill/MCP `README` that instructs `curl | bash` or a `~/.ssh` read stays high or critical.
+- **`ultraprobe supply` false positives from a fresh MCP Registry sample.** Emoji joiners, Persian ZWNJ, and Khmer zero-width spaces stay below high. Quoted detector phrases, defensive warnings about ignored instructions, documentation mentions of `~/.ssh`, `curl | python` JSON parsing, `RegExp.exec` after a base64 decode, email-only POST bodies, CycloneDX "hardware" wording, `.env.example.ejs` templates, MCP publisher install steps in GitHub workflows, yargs completion hints that mention `~/.bashrc`, and findings inside test files stay below high. `curl | sh`, reading SSH keys, ASCII zero-width hiding, and posting secrets stay high or critical.
+- Assertion messages in test files stay notes. An instruction that reaches a command, directly or through a loop, alias, or list, stays high.
+- Monitor findings keep `/` in relative paths. Guard path checks accept backslash and mixed-case Windows paths. Optional scanners launch `.cmd` shims without a shell. Scan-path arguments are quoted and `%VAR%` expansion is broken on the `cmd.exe` command line. Symlink assertions skip only when the host denies symlink creation.
+- The npm tarball includes `docs/*.md`, `examples/`, and `CHANGELOG.md`. Evaluation files under `docs/research/` stay in the repository and are left out of the package.
 
 ## [2.4.0] - 2026-12-31
 
@@ -39,6 +46,13 @@ Everything merged since 2.3.0. Prompt defense stays at 28 vectors. Supply scan s
 - **`ultraprobe guard`** — runtime defense for Claude Code / Codex hooks and an MCP stdio proxy. Default mode is alert. Enforce fails closed: invalid hook input exits 2, project policy files can only tighten, and ATR cache/load failures deny. Claude Code enforce installs set `onFailure: "block"`. Codex still fails open on hook timeout or crash; that limit is documented in the README.
 - **Docker image** — local Dockerfile builds the CLI plus the pinned optional scanners. CI builds the image and smoke-scans fixtures. Nothing in this repository publishes the image.
 - **Chinese ATR drafts** — 14 draft zh-TW and zh-CN rules live in `contrib/atr/` with placeholder IDs. They are not part of the npm tarball, and this repository does not submit them upstream.
+
+### Changed
+
+- **`ultraprobe supply --explain`** still uses the existing provider router (`explainGrayFindings`, `askWithRouter`, `routerFromEnv`). Every outbound field is normalized, then default-deny redacted: credential headers, known token prefixes, JWTs, and opaque 20+ character tokens. Download URLs keep ordinary DNS labels and IP hosts. Slash-bearing AWS secrets in paths are masked, and URL matchers leave trailing punctuation in place. Letter-only runs of 20+ characters, including CamelCase, are masked at entropy 3.5 or higher unless they are word-like; low-entropy words and identifiers stay readable. Host labels are judged on the original text before the URL parser lowercases them. Query values stay only for allowlisted enum or version values; fragments stay only for plain or line anchors. Secret redaction runs before PII substitution. The prompt drops whole findings at the 6,000-character cap. On timeout or provider error the scan result stays the same and the skip note records only a status such as `HTTP 401`, `timeout`, or `network error`.
+- Explanations are merged after verdicts are final onto a separate `explanations` field, with English and Traditional Chinese text. Table output follows `--lang`. The model cannot change a verdict, drop a finding, or lower a severity.
+- Custom explain providers may take the model from `ULTRAPROBE_EXPLAIN_MODEL` when `--model` is omitted.
+- Supply JSON and SARIF field notes in `docs/supply-output.md`.
 
 ## [2.3.0] - 2026-12-28
 
