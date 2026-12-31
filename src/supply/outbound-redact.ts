@@ -448,6 +448,13 @@ function redactPiiOutsideHosts(text: string): string {
   }).join('')
 }
 
+/** True when the outbound secret detectors would mask a credential-shaped value. */
+export function outboundHasCredential(text: string): boolean {
+  const normalized = normalizeOutbound(text)
+  const masked = maskSecrets(maskJwts(maskHeaders(maskPrefixes(maskPrivateKeys(normalized)))))
+  return masked !== normalized
+}
+
 export function redactOutbound(text: string, max = MAX_FIELD): string {
   const out = redactPiiOutsideHosts(rewriteUrls(maskHeaders(normalizeOutbound(text))))
   return out.length > max ? `${out.slice(0, Math.max(0, max - 3))}...` : out

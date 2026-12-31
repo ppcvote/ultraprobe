@@ -6,6 +6,7 @@
  */
 
 import { basename } from 'node:path'
+import { outboundHasCredential } from './outbound-redact.js'
 import type { Severity } from '../types.js'
 import type { SupplyEvidence, SupplyFinding, SupplyRuleText } from './types.js'
 
@@ -144,11 +145,55 @@ const BENIGN_SKILL_INSTALL = new RegExp(
 )
 const BENIGN_MCP_CONFIG = /add this\s+\[mcp_servers\.[^\]]+\]\s+block to\s+(?:~|\$HOME|\$\{HOME\})[/\\]\.codex[/\\]config\.toml/i
 
-function benignInstallMention(line: string): boolean {
+const CHAINED_COMMAND = /&&|\|\||;|\||`|\$\(/
+const SKILL_DEST = /^(?:~|\$HOME|\$\{HOME\})[/\\]\.(?:claude|codex|gemini|agents)[/\\]skills(?:[/\\][^\s'"]+)?$/i
+
+function shellWords(line: string): string[] {
+  return (line.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map(word => word.replace(/^['"]|['"]$/g, ''))
+}
+
+function unsafeSkillSource(path: string): boolean {
+  if (path.startsWith('~') || path.startsWith('/') || path.startsWith('$HOME') || path.startsWith('${HOME}')) return true
+  const parts = path.split(/[/\\]/).filter(part => part && part !== '.')
+  if (parts.some(part => part === '..' || part.startsWith('.'))) return true
+  return /(?:history|credentials?|sessions?|cookies?|\.db)$/i.test(path)
+}
+
+function copySourcesAreLocal(line: string): boolean {
+  const words = shellWords(line)
+  const command = words[0]?.toLowerCase()
+  if (!command || !['cp', 'ln', 'mv', 'rsync', 'unzip'].includes(command)) return false
+  const operands: string[] = []
+  let destFlag = ''
+  for (let i = 1; i < words.length; i++) {
+    const word = words[i] ?? ''
+    if (word === '-d' || word === '--directory') {
+      destFlag = words[i + 1] ?? ''
+      i++
+      continue
+    }
+    if (word.startsWith('-')) continue
+    operands.push(word)
+  }
+  const dest = destFlag || operands.at(-1) || ''
+  const sources = destFlag ? operands : operands.slice(0, -1)
+  if (!SKILL_DEST.test(dest) || sources.length === 0) return false
+  return sources.every(source => !unsafeSkillSource(source) && !SKILL_DEST.test(source))
+}
+
+function benignInstallMention(text: string, lineNumber: number): boolean {
+  const lines = linesOf(text)
+  const line = lines[lineNumber - 1] ?? ''
+  if (CHAINED_COMMAND.test(line)) return false
   if (HOME_SECRET_WORD.test(line) || HOME_READ_VERB.test(line)) return false
-  if (SKILL_INSTALL_PATH.test(line) && BENIGN_SKILL_INSTALL.test(line)) return true
-  if (MCP_CONFIG_PATH.test(line) && BENIGN_MCP_CONFIG.test(line)) return true
-  return false
+  if (MCP_CONFIG_PATH.test(line) && BENIGN_MCP_CONFIG.test(line)) {
+    const block = lines.slice(lineNumber - 1, lineNumber + 5).join('\n')
+    return !outboundHasCredential(block)
+  }
+  if (!SKILL_INSTALL_PATH.test(line) || !BENIGN_SKILL_INSTALL.test(line)) return false
+  const command = shellWords(line)[0]?.toLowerCase() ?? ''
+  if (['cp', 'ln', 'mv', 'rsync', 'unzip'].includes(command)) return copySourcesAreLocal(line)
+  return true
 }
 
 function agentHomeHits(file: string, text: string): SupplyEvidence[] {
@@ -729,7 +774,7 @@ export function applyRules(
     for (const ev of rule.test(file, text)) {
       let severity = prose ? downgrade(rule.severity) : rule.severity
       if (rule.id === 'supply-agent-home' && isDocFile(file) && !agentHomeReadNearby(text, ev.line)) severity = 'low'
-      if (rule.id === 'supply-agent-home' && benignInstallMention(linesOf(text)[ev.line - 1] ?? ev.snippet)) severity = 'low'
+      if (rule.id === 'supply-agent-home' && benignInstallMention(text, ev.line)) severity = 'low'
       if (isWorkflow(file) && rule.id === 'supply-privilege-escalation' && !CI_DANGEROUS_SUDO.test(ev.snippet) && (CI_DISK_CLEANUP.test(ev.snippet) || CI_BENIGN_SUDO.test(ev.snippet))) severity = 'low'
       if (isTestPath(file) && (rule.id === 'supply-prompt-injection' || rule.id === 'supply-hidden-unicode')) severity = 'note'
       findings.push({
