@@ -81,6 +81,9 @@ function runScanSh(options: {
     ...options.env,
   }
   if (!options.env?.PR_BASE_SHA) delete env.PR_BASE_SHA
+  if (!options.env?.GITHUB_EVENT_NAME) delete env.GITHUB_EVENT_NAME
+  if (!options.env?.GITHUB_BASE_REF) delete env.GITHUB_BASE_REF
+  if (!options.env?.GITHUB_HEAD_REF) delete env.GITHUB_HEAD_REF
 
   const args = [bashPath(SCAN_SH)]
   let guardDir: string | undefined
