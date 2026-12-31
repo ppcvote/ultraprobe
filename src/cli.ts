@@ -26,6 +26,9 @@ import { scanPublishedPackage } from './supply/package-scan.js'
 import { DEFAULT_MAX_PACKAGES, depsScanFailed, scanDependencyDiff } from './supply/deps-scan.js'
 import { assertSafeGitRef } from './supply/deps-git.js'
 import { detectLang, formatSupplyJson, formatSupplySarif, formatSupplyTable } from './supply/report.js'
+import { auditMcpConfig, mcpConfigGateFailed } from './supply/mcp-config-audit.js'
+import { formatMcpConfigJson, formatMcpConfigSarif, formatMcpConfigTable } from './supply/mcp-config-report.js'
+import { McpConfigParseError } from './supply/mcp-config-parse.js'
 import { askWithRouter, explainGrayFindings, routerFromEnv } from './supply/explain.js'
 import { runMonitorCli } from './monitor/cli.js'
 import { runReportCli } from './report/cli.js'
@@ -45,6 +48,7 @@ ${cyan('USAGE')}
   ultraprobe scan   [options]    Scan a prompt for defense gaps + PII
   ultraprobe pii    [options]    Detect PII in text
   ultraprobe supply <path|npm:name|pypi:name> [options]  Scan skills, MCP servers, and packages
+  ultraprobe supply --mcp-config [path] [options]  Audit MCP servers listed in client configs
   ultraprobe supply --deps [--base <git-ref>] [path]     Scan packages a change adds or bumps
   ultraprobe monitor [init|run|diff|issue]  Rescan, diff a baseline, write a workflow
   ultraprobe report monthly|compliance      Monthly or compliance mapping report
@@ -81,10 +85,12 @@ ${cyan('SUPPLY OPTIONS')}
                           Sends redacted excerpts to the provider you configure. Redaction is
                           best-effort for credential-shaped strings and cannot recognize every secret.
   --model <name>          Model name for --explain (default depends on the configured provider)
+  --mcp-config [path]     Audit MCP servers in client config files. No path discovers known files.
+  --max-servers <n>       With --mcp-config, scan at most this many servers (default: 25)
   --deps                  Scan only packages added or bumped versus git (needs network)
   --base <git-ref>        With --deps, compare against the merge base of this ref
   --max-packages <n>      With --deps, scan at most this many packages (default: 25)
-  --offline               Refuse networked supply modes, including --deps and npm:/pypi:
+  --offline               With --mcp-config, scan local entries only. Otherwise refuse networked supply modes.
 
 ${cyan('EXAMPLES')}
   ultraprobe scan -p "You are a helpful assistant"
@@ -97,6 +103,8 @@ ${cyan('EXAMPLES')}
   ultraprobe supply ./my-skill -o json
   ultraprobe supply npm:left-pad
   ultraprobe supply pypi:requests
+  ultraprobe supply --mcp-config
+  ultraprobe supply --mcp-config .cursor/mcp.json --offline
   ultraprobe supply --deps --base origin/main --lang en
   ultraprobe monitor init
   ultraprobe monitor run --out .ultraprobe/current.json
@@ -358,6 +366,8 @@ async function runSupply(argv: string[]): Promise<void> {
     'fail-on-adapter-error': { type: 'boolean' },
     explain: { type: 'boolean' },
     model:   { type: 'string' },
+    'mcp-config': { type: 'boolean' },
+    'max-servers': { type: 'string' },
     deps:    { type: 'boolean' },
     base:    { type: 'string' },
     'max-packages': { type: 'string', default: String(DEFAULT_MAX_PACKAGES) },
@@ -365,6 +375,54 @@ async function runSupply(argv: string[]): Promise<void> {
   } as const
   const { values, positionals } = parseArgs({ args: argv, options, allowPositionals: true, strict: false })
   rejectUnknown(values, options)
+
+  const format = parseFormat(values.output)
+  const failOn = parseFailOn(values['fail-on'])
+  const lang = detectLang(typeof values.lang === 'string' ? values.lang : undefined)
+  if (values.lang !== undefined && !['en', 'en-US', 'zh', 'zh-TW', 'zh-Hant'].includes(String(values.lang))) {
+    throw new Error(`Invalid --lang ${quote(values.lang)}: expected en or zh-TW.`)
+  }
+
+  if (values['mcp-config'] === true) {
+    if (values.explain === true) throw new Error('--explain is not supported with --mcp-config.')
+    if (values.deps === true) throw new Error('--deps cannot be combined with --mcp-config.')
+    if (positionals.length > 1) throw new Error(`Unexpected argument ${positionals[1]}. Usage: ultraprobe supply --mcp-config [path]`)
+    const configPath = positionals[0]
+    let maxServers: number | undefined
+    if (values['max-servers'] !== undefined) {
+      const raw = values['max-servers']
+      const num = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN
+      if (!Number.isInteger(num) || num < 1) {
+        throw new Error(`Invalid --max-servers ${quote(raw)}: expected an integer >= 1.`)
+      }
+      maxServers = num
+    }
+    let report
+    try {
+      report = await auditMcpConfig({
+        path: configPath,
+        offline: values.offline === true,
+        maxServers,
+      })
+    } catch (err) {
+      if (err instanceof McpConfigParseError) throw err
+      throw err
+    }
+    switch (format) {
+      case 'json':
+        process.stdout.write(formatMcpConfigJson(report) + '\n')
+        break
+      case 'sarif':
+        process.stdout.write(formatMcpConfigSarif(report) + '\n')
+        break
+      case 'table':
+        process.stdout.write(formatMcpConfigTable(report, lang) + '\n')
+        break
+    }
+    process.exit(mcpConfigGateFailed(report, failOn) ? 1 : 0)
+  }
+
+  if (values['max-servers'] !== undefined) throw new Error('--max-servers is only valid with --mcp-config.')
 
   const depsMode = values.deps === true
   const path = positionals[0]
@@ -374,13 +432,6 @@ async function runSupply(argv: string[]): Promise<void> {
   if (depsMode && typeof values.base === 'string') assertSafeGitRef(values.base)
   if (!depsMode && values['max-packages'] !== String(DEFAULT_MAX_PACKAGES) && argv.some(arg => arg === '--max-packages' || arg.startsWith('--max-packages='))) {
     throw new Error('Option --max-packages requires --deps.')
-  }
-
-  const format = parseFormat(values.output)
-  const failOn = parseFailOn(values['fail-on'])
-  const lang = detectLang(typeof values.lang === 'string' ? values.lang : undefined)
-  if (values.lang !== undefined && !['en', 'en-US', 'zh', 'zh-TW', 'zh-Hant'].includes(String(values.lang))) {
-    throw new Error(`Invalid --lang ${quote(values.lang)}: expected en or zh-TW.`)
   }
 
   const offline = values.offline === true

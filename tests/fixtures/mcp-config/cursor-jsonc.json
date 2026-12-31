@@ -1,0 +1,9 @@
+{
+  // Cursor mcp.json may include comments
+  "mcpServers": {
+    "commented": {
+      "command": "npx",
+      "args": ["-y", "benign-scan-pkg@1.0.0"],
+    },
+  },
+}

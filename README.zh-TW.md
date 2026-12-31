@@ -132,6 +132,7 @@ ultraprobe scan --url https://example.com
 | `scan` | 提示詞防禦分數，可加網址掃描 | `--prompt` / `-p`、`--file` / `-f`、`--stdin`、`--url` / `-u`、`--output` / `-o`（`table`、`json`、`sarif`）、`--threshold` / `-t` |
 | `pii` | 找出個資 | `--file` / `-f`、`--stdin` |
 | `supply` | 技能、MCP、套件資料夾，或 `npm:` / `pypi:` 已發佈套件 | `--output` / `-o`、`--lang`、`--fail-on`、`--external`、`--fail-on-adapter-error`、`--explain`、`--model`、`--deps`、`--base`、`--max-packages`、`--offline` |
+| `supply --mcp-config` | 稽核用戶端設定裡的 MCP 伺服器，不執行那些指令 | `--offline`、`--max-servers`、`--output` / `-o`、`--lang`、`--fail-on` |
 | `monitor init` | 寫入監控 workflow | `--dir`、`--force` |
 | `monitor run` | 重掃並可寫出快照 | `--root`、`--baseline`、`--out`、`--from`、`--online`、`--atr`、`--history`、`--exclude` |
 | `monitor diff` | 比對兩份報告 | `--baseline`、`--current` |
