@@ -39,6 +39,7 @@ interface EcosystemIndex {
   bySkeleton: Map<string, IndexedName[]>
   byTypesKey: Map<string, IndexedName[]>
   byDelete: Map<string, IndexedName[]>
+  tokenOwners: Map<string, Set<string>>
 }
 
 const RISK_RULES = new Set([
@@ -101,6 +102,7 @@ function indexNames(names: string[], ecosystem: PackageEcosystem): EcosystemInde
   const bySkeleton = new Map<string, IndexedName[]>()
   const byTypesKey = new Map<string, IndexedName[]>()
   const byDelete = new Map<string, IndexedName[]>()
+  const tokenOwners = new Map<string, Set<string>>()
 
   const push = (map: Map<string, IndexedName[]>, key: string, item: IndexedName) => {
     const list = map.get(key)
@@ -117,14 +119,20 @@ function indexNames(names: string[], ecosystem: PackageEcosystem): EcosystemInde
       skeleton: homoglyphSkeleton(raw),
     }
     indexed.push(item)
-    popular.add(ecosystem === 'pypi' ? pep503Normalize(raw) : lower)
+    const owner = ecosystem === 'pypi' ? item.pep503 : lower
+    popular.add(owner)
     push(byPep503, item.pep503, item)
     push(bySkeleton, item.skeleton, item)
     for (const key of typesKeys(raw)) push(byTypesKey, key, item)
     const compare = ecosystem === 'pypi' ? item.pep503 : item.lower
     for (const variant of deleteVariants(compare, 2)) push(byDelete, variant, item)
+    for (const token of new Set(nameTokens(compare))) {
+      const owners = tokenOwners.get(token)
+      if (owners) owners.add(owner)
+      else tokenOwners.set(token, new Set([owner]))
+    }
   }
-  return { names: indexed, popular, byPep503, bySkeleton, byTypesKey, byDelete }
+  return { names: indexed, popular, byPep503, bySkeleton, byTypesKey, byDelete, tokenOwners }
 }
 
 function deleteVariants(word: string, max: number): string[] {
@@ -200,6 +208,105 @@ function maxDistanceFor(a: string, b: string): number {
   return Math.max(a.length, b.length) >= 10 ? 2 : 1
 }
 
+/** Split a package name on -, _, and . into whole tokens. */
+export function nameTokens(name: string): string[] {
+  return name.trim().toLowerCase().split(/[-_.]+/).filter(token => token.length > 0)
+}
+
+function npmScope(name: string): string | null {
+  const match = /^(@[^/]+)\//.exec(npmKey(name))
+  return match ? match[1]! : null
+}
+
+function ownerKey(ecosystem: PackageEcosystem, name: string): string {
+  return ecosystem === 'pypi' ? pep503Normalize(name) : npmKey(name)
+}
+
+function otherTokenCount(
+  index: EcosystemIndex,
+  token: string,
+  excludeA: string,
+  excludeB: string,
+): number {
+  const owners = index.tokenOwners.get(token)
+  if (!owners) return 0
+  let count = 0
+  for (const owner of owners) {
+    if (owner !== excludeA && owner !== excludeB) count++
+  }
+  return count
+}
+
+function isRealCorpusToken(
+  ecosystem: PackageEcosystem,
+  index: EcosystemIndex,
+  token: string,
+  excludeA: string,
+  excludeB: string,
+): boolean {
+  if (index.popular.has(ecosystem === 'pypi' ? pep503Normalize(token) : token)) return true
+  return otherTokenCount(index, token, excludeA, excludeB) >= 3
+}
+
+/**
+ * Legitimate sibling packages often swap one whole token
+ * (`linux-arm` / `linux-arm64`, `less-loader` / `css-loader`).
+ * Token-level typos such as `color` / `colour` stay flagged.
+ */
+function isVariantFamily(
+  ecosystem: PackageEcosystem,
+  candidate: string,
+  popular: string,
+  index: EcosystemIndex,
+): boolean {
+  const left = nameTokens(compareTarget(ecosystem, candidate))
+  const right = nameTokens(compareTarget(ecosystem, popular))
+  if (left.length === 0 || left.length !== right.length) return false
+  let diff = -1
+  for (let i = 0; i < left.length; i++) {
+    if (left[i] === right[i]) continue
+    if (diff !== -1) return false
+    diff = i
+  }
+  if (diff === -1) return false
+  const a = left[diff]!
+  const b = right[diff]!
+  if (a.length < 3 || b.length < 3) return false
+  const plural = a === `${b}s` || b === `${a}s` || a === `${b}es` || b === `${a}es`
+  if (!plural && damerauLevenshtein(a, b, 2) <= maxDistanceFor(a, b)) return false
+  const excludeA = ownerKey(ecosystem, candidate)
+  const excludeB = ownerKey(ecosystem, popular)
+  return isRealCorpusToken(ecosystem, index, a, excludeA, excludeB)
+    && isRealCorpusToken(ecosystem, index, b, excludeA, excludeB)
+}
+
+function stripNameSeparators(name: string): string {
+  return npmKey(name).replace(/[-_.]/g, '')
+}
+
+function skipLookalike(
+  ecosystem: PackageEcosystem,
+  candidate: string,
+  popular: string,
+  reason: TyposquatHit['reason'],
+  index: EcosystemIndex,
+  distance = 0,
+): boolean {
+  if (ecosystem === 'npm' && reason === 'edit-distance') {
+    const candidateScope = npmScope(candidate)
+    const popularScope = npmScope(popular)
+    if (candidateScope && popularScope && candidateScope === popularScope) return true
+    // Unscoped npm distance-2 pairs are usually unrelated siblings, not typos.
+    // Keep distance-2 flags for scope-to-unscoped and cross-scope confusions.
+    if (distance === 2 && !candidateScope && !popularScope) return true
+    // Longer hyphen-optional compounds such as pascalcase / pascal-case are
+    // usually separate packages. Keep short concatenations such as crossenv.
+    const stripped = stripNameSeparators(candidate)
+    if (stripped === stripNameSeparators(popular) && stripped.length > 8) return true
+  }
+  return isVariantFamily(ecosystem, candidate, popular, index)
+}
+
 function firstDifferent(candidates: IndexedName[] | undefined, candidateLower: string): IndexedName | undefined {
   if (!candidates) return undefined
   return candidates.find(item => item.lower !== candidateLower)
@@ -223,24 +330,40 @@ export function findTyposquat(ecosystem: PackageEcosystem, name: string): Typosq
   const sepHit = firstDifferent(index.byPep503.get(pep), lower)
   if (sepHit) {
     const reason = ecosystem === 'pypi' ? 'normalization' : 'separator'
-    return { name: trimmed, popular: sepHit.raw, reason, distance: 0 }
+    if (!skipLookalike(ecosystem, trimmed, sepHit.raw, reason, index)) {
+      return { name: trimmed, popular: sepHit.raw, reason, distance: 0 }
+    }
   }
 
   if (ecosystem === 'npm') {
+    const jsStem = /^(.*)\.js$/.exec(lower)
+    if (jsStem?.[1] && index.popular.has(jsStem[1])) {
+      const stemHit = index.names.find(item => item.lower === jsStem[1])
+      if (stemHit && !skipLookalike(ecosystem, trimmed, stemHit.raw, 'separator', index)) {
+        return { name: trimmed, popular: stemHit.raw, reason: 'separator', distance: 0 }
+      }
+    }
     for (const key of typesKeys(trimmed)) {
       const hit = index.byTypesKey.get(key)?.find(item => item.lower !== lower)
         ?? (index.popular.has(key) ? index.names.find(item => item.lower === key) : undefined)
-      if (hit && hit.lower !== lower) {
+      if (hit && hit.lower !== lower && !skipLookalike(ecosystem, trimmed, hit.raw, 'scope', index)) {
         return { name: trimmed, popular: hit.raw, reason: 'scope', distance: 0 }
       }
     }
     const typesHit = firstDifferent(index.byTypesKey.get(lower), lower)
-    if (typesHit) return { name: trimmed, popular: typesHit.raw, reason: 'scope', distance: 0 }
+    if (typesHit && !skipLookalike(ecosystem, trimmed, typesHit.raw, 'scope', index)) {
+      return { name: trimmed, popular: typesHit.raw, reason: 'scope', distance: 0 }
+    }
   }
 
   if (skeleton.length >= 4) {
     const glyphHit = firstDifferent(index.bySkeleton.get(skeleton), lower)
-    if (glyphHit && glyphHit.skeleton === skeleton && glyphHit.lower !== lower) {
+    if (
+      glyphHit
+      && glyphHit.skeleton === skeleton
+      && glyphHit.lower !== lower
+      && !skipLookalike(ecosystem, trimmed, glyphHit.raw, 'homoglyph', index)
+    ) {
       return { name: trimmed, popular: glyphHit.raw, reason: 'homoglyph', distance: 0 }
     }
   }
@@ -249,7 +372,7 @@ export function findTyposquat(ecosystem: PackageEcosystem, name: string): Typosq
   if (target.length < 5) return null
 
   const seen = new Set<IndexedName>()
-  let best: { item: IndexedName; distance: number } | null = null
+  const matches: { item: IndexedName; distance: number; other: string }[] = []
   for (const variant of deleteVariants(target, 2)) {
     const bucket = index.byDelete.get(variant)
     if (!bucket) continue
@@ -261,13 +384,15 @@ export function findTyposquat(ecosystem: PackageEcosystem, name: string): Typosq
       if (Math.abs(target.length - other.length) > allowed) continue
       const distance = damerauLevenshtein(target, other, allowed)
       if (distance < 1 || distance > allowed) continue
-      if (!best || distance < best.distance || (distance === best.distance && other.length < best.item.lower.length)) {
-        best = { item, distance }
-      }
+      matches.push({ item, distance, other })
     }
   }
-  if (!best) return null
-  return { name: trimmed, popular: best.item.raw, reason: 'edit-distance', distance: best.distance }
+  matches.sort((a, b) => a.distance - b.distance || a.other.length - b.other.length)
+  for (const match of matches) {
+    if (skipLookalike(ecosystem, trimmed, match.item.raw, 'edit-distance', index, match.distance)) continue
+    return { name: trimmed, popular: match.item.raw, reason: 'edit-distance', distance: match.distance }
+  }
+  return null
 }
 
 function hasRiskSignal(findings: SupplyFinding[]): boolean {

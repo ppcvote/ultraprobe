@@ -309,6 +309,26 @@ describe('dependency diff', () => {
     const diff = diffDeclaredDeps(current, base)
     assert.deepEqual(diff.scan.map(d => d.name).sort(), ['added', 'bump'])
   })
+
+  it('does not select unchanged lockfile transitive names', () => {
+    const lock = JSON.stringify({
+      lockfileVersion: 3,
+      packages: {
+        '': { name: 'app', dependencies: { keep: '1.0.0' } },
+        'node_modules/keep': { version: '1.0.0' },
+        'node_modules/trans-old': { version: '1.0.0' },
+      },
+    })
+    const files = new Map([
+      ['package.json', JSON.stringify({ dependencies: { keep: '1.0.0' } })],
+      ['package-lock.json', lock],
+    ])
+    const base = collectDeclaredDeps(files)
+    const current = collectDeclaredDeps(files)
+    assert.ok(current.some(dep => dep.name === 'trans-old'))
+    const diff = diffDeclaredDeps(current, base)
+    assert.deepEqual(diff.scan.map(d => d.name), [])
+  })
 })
 
 describe('dependency diff scan', () => {

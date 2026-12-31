@@ -104,7 +104,7 @@ CLEAN        skill      SKILL.md
 - 稽核用戶端已設定的 MCP 伺服器，而且不會啟動那些伺服器：[docs/mcp-config-audit.md](./docs/mcp-config-audit.md)。
 - 用 `ultraprobe supply --rules`、MCP `scan_rules` 或寫入時的 hook 掃描代理指令檔：[docs/rules-scan.md](./docs/rules-scan.md)。
 - 用 `ultraprobe supply --workflows` 與 MCP `scan_workflows` 掃描 GitHub Actions 的 `uses:` 釘選：[docs/workflows-scan.md](./docs/workflows-scan.md)。
-- `supply --workflows`、MCP `scan_workflows`、Action `scan-workflows` 與 hook 也會做離線工作流程強化檢查：在 `pull_request_target`、`workflow_run`、`issue_comment`、`pull_request_review_comment` 取出未受信任的 PR 程式碼（含 `refs/pull`、`gh pr checkout`、`git fetch ... pull/`）後再執行建置、安裝或測試；腳本插入；缺少或過寬的 `permissions:`；以及把 `secrets: inherit` 傳給未釘死版本的 reusable workflow：[docs/workflows-scan.md](./docs/workflows-scan.md)。
+- `supply --workflows`、MCP `scan_workflows`、Action `scan-workflows` 與 hook 也會做離線工作流程強化檢查：在 `pull_request_target`、`workflow_run`、`issue_comment`、`pull_request_review_comment` 取出未受信任的 PR 程式碼（含 `refs/pull`、`gh pr checkout`、`git fetch ... pull/`）後再執行建置、安裝或測試；指令注入；缺少或過寬的 `permissions:`；以及把 `secrets: inherit` 傳給未釘死版本的 reusable workflow：[docs/workflows-scan.md](./docs/workflows-scan.md)。
 - 用 `ultraprobe supply --precommit` 與 MCP `scan_precommit` 掃描 pre-commit 設定：[docs/precommit-scan.md](./docs/precommit-scan.md)。
 - 用 `ultraprobe supply --dockerfiles` 與 MCP `scan_dockerfiles` 掃描 Dockerfile 與 Containerfile。Action 輸入 `scan-dockerfiles` 預設關閉。`ultraprobe init` 在已有 Dockerfile 時會開啟它：[docs/dockerfile-scan.md](./docs/dockerfile-scan.md)。
 - GitHub Action 輸入 `scan-workflows` 預設關閉。在 `pull_request` 上只回報相對 PR 基準新出現的發現。`ultraprobe init` 在已有工作流程檔時會開啟它：[docs/workflows-scan.md](./docs/workflows-scan.md)。
