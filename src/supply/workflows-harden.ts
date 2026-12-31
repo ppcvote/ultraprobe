@@ -10,8 +10,8 @@ import type { SupplyFinding } from './types.js'
 
 const FULL_SHA = /^[0-9a-f]{40}$/i
 const EXPR = /\$\{\{\s*([^}]+?)\s*\}\}/g
-const RISKY_WRITE_TRIGGERS = new Set(['pull_request_target', 'issue_comment', 'workflow_run'])
-const UNTRUSTED_CHECKOUT_TRIGGERS = new Set(['pull_request_target', 'workflow_run'])
+const RISKY_WRITE_TRIGGERS = new Set(['pull_request_target', 'issue_comment', 'pull_request_review_comment', 'workflow_run'])
+const UNTRUSTED_CHECKOUT_TRIGGERS = new Set(['pull_request_target', 'workflow_run', 'issue_comment', 'pull_request_review_comment'])
 const BROAD_WRITE_SCOPES = new Set(['contents', 'packages', 'id-token', 'actions'])
 
 const UNTRUSTED_FIELD = new RegExp([
@@ -35,7 +35,7 @@ const UNTRUSTED_CHECKOUT = new RegExp([
   String.raw`github\.event\.pull_request\.head\.(?:sha|ref|repo)\b`,
   String.raw`github\.head_ref\b`,
   String.raw`github\.event\.workflow_run\.head(?:_sha|_branch|_commit|_repository)?\b`,
-  String.raw`refs/pull/`,
+  String.raw`refs/pull/.+/(?:head|merge)\b`,
 ].join('|'))
 
 const BUILD_OR_TEST = /(?:^|[\s;&|])(?:npm|npx|yarn|pnpm|bun|pip3?|poetry|uv|pytest|python3?|cargo|rustc|go|make|cmake|mvn|gradlew?|dotnet|composer|bundle|rake|rspec|jest|mocha|vitest|tox|nox)\b|(?:^|[\s;&|])(?:\.\/|bash\s+\S|sh\s+\S)/i
@@ -576,6 +576,37 @@ function untrustedCheckout(step: ParsedStep): boolean {
   return UNTRUSTED_CHECKOUT.test(ref)
 }
 
+const GH_PR_CHECKOUT = /\bgh\s+pr\s+checkout\b/i
+const GIT_FETCH_PULL = /\bgit\s+fetch\b[^\n]*\bpull\//i
+const GIT_CHECKOUT = /\bgit\s+(?:checkout|switch)\b/i
+
+function untrustedCheckoutRun(run: string | null): boolean {
+  if (!run) return false
+  if (GH_PR_CHECKOUT.test(run)) return true
+  return GIT_FETCH_PULL.test(run) && GIT_CHECKOUT.test(run)
+}
+
+function fetchesPullRef(run: string | null): boolean {
+  return !!run && GIT_FETCH_PULL.test(run)
+}
+
+function gitCheckoutRun(run: string | null): boolean {
+  return !!run && GIT_CHECKOUT.test(run)
+}
+
+function untrustedCheckoutStep(step: ParsedStep): boolean {
+  return untrustedCheckout(step) || untrustedCheckoutRun(step.run)
+}
+
+function checkoutSnippet(step: ParsedStep, lines: string[]): { line: number; snippet: string } {
+  if (untrustedCheckout(step)) {
+    return { line: step.checkoutRefLine, snippet: snippetOf(lines[step.checkoutRefLine - 1] ?? step.raw) }
+  }
+  const body = step.run ?? step.raw
+  const hit = body.split(/\r?\n/).find(part => GH_PR_CHECKOUT.test(part) || GIT_FETCH_PULL.test(part) || GIT_CHECKOUT.test(part))
+  return { line: step.runLine, snippet: snippetOf(hit ?? step.raw) }
+}
+
 function isBuildStep(step: ParsedStep): boolean {
   if (step.uses && (step.uses.startsWith('./') || step.uses.startsWith('.\\') || step.uses.startsWith('$/'))) return true
   if (!step.run) return false
@@ -643,33 +674,39 @@ export function findingsForHardening(input: HardenFindingInput): SupplyFinding[]
   if (riskyCheckout) {
     for (const job of parsed.jobs) {
       let checkout: ParsedStep | null = null
+      let pendingFetch = false
       for (const step of job.steps) {
-        if (!checkout && untrustedCheckout(step)) {
-          checkout = step
+        if (!checkout && fetchesPullRef(step.run) && !gitCheckoutRun(step.run) && !GH_PR_CHECKOUT.test(step.run ?? '')) {
+          pendingFetch = true
           continue
+        }
+        if (!checkout && (untrustedCheckoutStep(step) || (pendingFetch && gitCheckoutRun(step.run)))) {
+          checkout = step
+          pendingFetch = false
+          if (!isBuildStep(step)) continue
         }
         if (checkout && isBuildStep(step)) {
           const critical = job.secrets || jobHasWrite(job, parsed)
           sawUntrustedBuild = true
-          const snippet = snippetOf(lines[checkout.checkoutRefLine - 1] ?? checkout.raw)
+          const evidence = checkoutSnippet(checkout, lines)
           findings.push(finding(
             'supply-workflow-untrusted-checkout',
             critical ? 'critical' : 'high',
             itemId,
             file,
-            checkout.checkoutRefLine,
-            snippet,
+            evidence.line,
+            evidence.snippet,
             {
               en: 'Privileged workflow checks out untrusted pull request code and runs it',
               zhTW: '具特權的 workflow 簽出未受信任的 PR 程式並執行',
             },
             {
               en: critical
-                ? 'This pull_request_target or workflow_run job checks out the pull request head and then runs build, install, or test steps while the job has secrets or write permissions.'
-                : 'This pull_request_target or workflow_run job checks out the pull request head and then runs build, install, or test steps. That code is untrusted.',
+                ? 'This pull_request_target, workflow_run, issue_comment, or pull_request_review_comment job checks out the pull request head and then runs build, install, or test steps while the job has secrets or write permissions.'
+                : 'This pull_request_target, workflow_run, issue_comment, or pull_request_review_comment job checks out the pull request head and then runs build, install, or test steps. That code is untrusted.',
               zhTW: critical
-                ? '這個 pull_request_target 或 workflow_run job 簽出 PR head，接著執行建置、安裝或測試，且 job 帶有 secrets 或 write 權限。'
-                : '這個 pull_request_target 或 workflow_run job 簽出 PR head，接著執行建置、安裝或測試。那些程式碼未受信任。',
+                ? '這個 pull_request_target、workflow_run、issue_comment 或 pull_request_review_comment job 簽出 PR head，接著執行建置、安裝或測試，且 job 帶有 secrets 或 write 權限。'
+                : '這個 pull_request_target、workflow_run、issue_comment 或 pull_request_review_comment job 簽出 PR head，接著執行建置、安裝或測試。那些程式碼未受信任。',
             },
           ))
           break
@@ -715,11 +752,11 @@ export function findingsForHardening(input: HardenFindingInput): SupplyFinding[]
         { en: 'Risky trigger grants broad write permissions', zhTW: '高風險觸發條件授予過寬的 write 權限' },
         {
           en: sawUntrustedBuild
-            ? 'This pull_request_target, issue_comment, or workflow_run workflow grants write-all or contents/packages/id-token/actions write, and a job also checks out untrusted pull request code.'
-            : 'This pull_request_target, issue_comment, or workflow_run workflow grants write-all or contents/packages/id-token/actions write. Prefer read permissions unless a later job truly needs a write.',
+            ? 'This pull_request_target, issue_comment, pull_request_review_comment, or workflow_run workflow grants write-all or contents/packages/id-token/actions write, and a job also checks out untrusted pull request code.'
+            : 'This pull_request_target, issue_comment, pull_request_review_comment, or workflow_run workflow grants write-all or contents/packages/id-token/actions write. Prefer read permissions unless a later job truly needs a write.',
           zhTW: sawUntrustedBuild
-            ? '這個 pull_request_target、issue_comment 或 workflow_run workflow 授予 write-all 或 contents/packages/id-token/actions write，且有 job 簽出未受信任的 PR 程式。'
-            : '這個 pull_request_target、issue_comment 或 workflow_run workflow 授予 write-all 或 contents/packages/id-token/actions write。除非後續 job 真的需要寫入，否則請改為 read。',
+            ? '這個 pull_request_target、issue_comment、pull_request_review_comment 或 workflow_run workflow 授予 write-all 或 contents/packages/id-token/actions write，且有 job 簽出未受信任的 PR 程式。'
+            : '這個 pull_request_target、issue_comment、pull_request_review_comment 或 workflow_run workflow 授予 write-all 或 contents/packages/id-token/actions write。除非後續 job 真的需要寫入，否則請改為 read。',
         },
       ))
     }

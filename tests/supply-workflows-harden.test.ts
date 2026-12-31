@@ -139,6 +139,120 @@ describe('untrusted checkout findings', () => {
     assert.equal(report.findings.some(f => f.ruleId === 'supply-workflow-untrusted-checkout'), false)
   })
 
+  it('flags issue_comment checkout of refs/pull head or merge followed by a build', () => {
+    for (const ref of ['head', 'merge'] as const) {
+      const report = scanText([
+        'name: Comment build',
+        'on: issue_comment',
+        'permissions:',
+        '  contents: read',
+        'jobs:',
+        '  build:',
+        '    runs-on: ubuntu-latest',
+        '    steps:',
+        `      - uses: ${SHA}`,
+        '        with:',
+        `          ref: refs/pull/\${{ github.event.issue.number }}/${ref}`,
+        '      - run: npm ci',
+        '',
+      ].join('\n'))
+      const hit = report.findings.find(f => f.ruleId === 'supply-workflow-untrusted-checkout')
+      assert.ok(hit, ref)
+      assert.equal(hit!.severity, 'high', ref)
+    }
+  })
+
+  it('flags pull_request_review_comment checkout of refs/pull/head followed by tests', () => {
+    const report = scanText([
+      'name: Review build',
+      'on: pull_request_review_comment',
+      'permissions:',
+      '  contents: read',
+      'jobs:',
+      '  build:',
+      '    runs-on: ubuntu-latest',
+      '    steps:',
+      `      - uses: ${SHA}`,
+      '        with:',
+      '          ref: refs/pull/${{ github.event.pull_request.number }}/head',
+      '      - run: npm test',
+      '',
+    ].join('\n'))
+    assert.equal(report.findings.find(f => f.ruleId === 'supply-workflow-untrusted-checkout')?.severity, 'high')
+  })
+
+  it('flags gh pr checkout and git fetch pull/ checkout run steps on issue_comment', () => {
+    const gh = scanText([
+      'name: GH checkout',
+      'on: issue_comment',
+      'permissions:',
+      '  contents: read',
+      'jobs:',
+      '  build:',
+      '    runs-on: ubuntu-latest',
+      '    steps:',
+      `      - uses: ${SHA}`,
+      '      - run: gh pr checkout ${{ github.event.issue.number }}',
+      '      - run: npm ci',
+      '',
+    ].join('\n'))
+    assert.equal(gh.findings.find(f => f.ruleId === 'supply-workflow-untrusted-checkout')?.severity, 'high')
+
+    const fetch = scanText([
+      'name: Fetch checkout',
+      'on: issue_comment',
+      'permissions:',
+      '  contents: read',
+      'jobs:',
+      '  build:',
+      '    runs-on: ubuntu-latest',
+      '    steps:',
+      '      - run: git fetch origin pull/${{ github.event.issue.number }}/head',
+      '      - run: git checkout FETCH_HEAD',
+      '      - run: npm test',
+      '',
+    ].join('\n'))
+    assert.equal(fetch.findings.find(f => f.ruleId === 'supply-workflow-untrusted-checkout')?.severity, 'high')
+  })
+
+  it('does not flag an issue_comment workflow that only comments or labels', () => {
+    const report = scanText([
+      'name: Comment only',
+      'on: issue_comment',
+      'permissions:',
+      '  pull-requests: write',
+      '  issues: write',
+      'jobs:',
+      '  reply:',
+      '    runs-on: ubuntu-latest',
+      '    steps:',
+      '      - uses: actions/github-script@v7',
+      '        with:',
+      '          script: github.rest.issues.createComment({ issue_number: context.issue.number, owner: context.repo.owner, repo: context.repo.repo, body: "ok" })',
+      '',
+    ].join('\n'))
+    assert.equal(report.findings.some(f => f.ruleId === 'supply-workflow-untrusted-checkout'), false)
+  })
+
+  it('does not flag pull_request checking out refs/pull because the fork token is read-only', () => {
+    const report = scanText([
+      'name: PR build',
+      'on: pull_request',
+      'permissions:',
+      '  contents: read',
+      'jobs:',
+      '  build:',
+      '    runs-on: ubuntu-latest',
+      '    steps:',
+      `      - uses: ${SHA}`,
+      '        with:',
+      '          ref: refs/pull/${{ github.event.pull_request.number }}/head',
+      '      - run: npm ci',
+      '',
+    ].join('\n'))
+    assert.equal(report.findings.some(f => f.ruleId === 'supply-workflow-untrusted-checkout'), false)
+  })
+
   it('does not flag a default checkout on pull_request_target followed by npm ci', () => {
     const report = scanText([
       'name: Build base',
@@ -288,12 +402,12 @@ describe('permissions findings', () => {
       '    steps:',
       `      - uses: ${SHA}`,
       '        with:',
-      '          ref: ${{ github.event.pull_request.head.sha }}',
+      '          ref: refs/pull/${{ github.event.issue.number }}/head',
       '      - run: npm ci',
       '',
     ].join('\n'))
-    // issue_comment is a broad-write trigger; untrusted checkout finding requires pull_request_target or workflow_run
-    assert.equal(high.findings.find(f => f.ruleId === 'supply-workflow-permissions-broad')?.severity, 'medium')
+    assert.equal(high.findings.find(f => f.ruleId === 'supply-workflow-permissions-broad')?.severity, 'high')
+    assert.equal(high.findings.find(f => f.ruleId === 'supply-workflow-untrusted-checkout')?.severity, 'critical')
 
     const combined = scanText([
       'name: Build',
