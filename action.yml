@@ -31,6 +31,14 @@ inputs:
     description: Upload the SARIF report to GitHub code scanning. Requires security-events write permission.
     required: false
     default: 'true'
+  summary-lang:
+    description: Language for the job summary Markdown. en or zh-TW.
+    required: false
+    default: 'en'
+  pr-comment:
+    description: When true on pull_request, create or update one sticky comment with the job summary. Needs pull-requests write. Skipped on fork PRs if the token cannot write.
+    required: false
+    default: 'false'
 
 outputs:
   sarif-file:
@@ -67,7 +75,12 @@ runs:
         INPUT_THRESHOLD: ${{ inputs.threshold }}
         INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
         INPUT_SCAN_DEPS: ${{ inputs.scan-deps }}
+        INPUT_SUMMARY_LANG: ${{ inputs.summary-lang }}
+        INPUT_PR_COMMENT: ${{ inputs.pr-comment }}
         PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        GITHUB_TOKEN: ${{ inputs.pr-comment == 'true' && github.token || '' }}
       run: bash "$ACTION_PATH/.github/actions/scan.sh"
 
     - name: Upload SARIF

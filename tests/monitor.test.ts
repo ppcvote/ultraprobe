@@ -351,7 +351,7 @@ describe('CLI monitor and report', () => {
     const r = spawnTs('./run-cli.ts', ['help'])
     assert.equal(r.code, 0)
     assert.match(r.out, /ultraprobe monitor/)
-    assert.match(r.out, /ultraprobe report monthly\|compliance/)
+    assert.match(r.out, /ultraprobe report monthly\|compliance\|action\|scan\|supply/)
   })
 
   it('monitor init writes the workflow', () => {

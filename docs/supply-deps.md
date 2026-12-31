@@ -34,7 +34,9 @@ The table, JSON, and SARIF reports include scanned, skipped, and failed counts. 
 
 ## GitHub Action
 
-The composite action accepts `scan-deps`. The default is `false`. When it is `true` on a `pull_request` event, the action fetches the PR base and runs `ultraprobe supply --deps --base <pr base sha>`. If only `GITHUB_BASE_REF` is set, it fetches that branch and compares against `origin/<base_ref>` (or `FETCH_HEAD`). A fetch-depth 1 checkout is deepened when possible so merge-base can run; otherwise the scan compares against the fetched base commit. Other events skip that step.
+The composite action accepts `scan-deps`. The default is `false`. When it is `true` on a `pull_request` event, the action fetches the PR base and runs `ultraprobe supply --deps --base <pr base sha> -o json` once, then renders the table and SARIF from that JSON. If only `GITHUB_BASE_REF` is set, it fetches that branch and compares against `origin/<base_ref>` (or `FETCH_HEAD`). A fetch-depth 1 checkout is deepened when possible so merge-base can run; otherwise the scan compares against the fetched base commit. Other events skip that step.
+
+The job summary lists scanned, skipped, and failed counts and a capped table of high or critical findings. See [docs/github-action.md](./github-action.md).
 
 ## 繁體中文
 
