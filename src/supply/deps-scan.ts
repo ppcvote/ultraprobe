@@ -14,6 +14,7 @@ import {
 import { readRefManifests, readWorkingManifests, resolveCompareRefs } from './deps-git.js'
 import { scanPublishedPackage, type PackageSupplyReport } from './package-scan.js'
 import type { RegistryHttp } from './registry.js'
+import { typosquatFinding } from './typosquat.js'
 import { SEVERITY_RANK, type SupplyFinding, type SupplyItem, type SupplyReport, type ItemVerdict } from './types.js'
 
 export const DEFAULT_MAX_PACKAGES = 25
@@ -218,6 +219,23 @@ export async function scanDependencyDiff(options: ScanDepsOptions = {}): Promise
         spec,
         error: err instanceof Error ? err.message : String(err),
       })
+      const item: SupplyItem = {
+        id: spec,
+        kind: dep.ecosystem,
+        path: spec,
+        files: [spec],
+      }
+      const lookalike = typosquatFinding(dep.ecosystem, dep.name, { items: [item], findings: [] })
+      if (lookalike) {
+        items.push(item)
+        findings.push(lookalike)
+        verdicts.push({
+          itemId: spec,
+          verdict: lookalike.severity === 'high' || lookalike.severity === 'critical' ? 'dangerous' : 'suspicious',
+          sources: [{ source: 'ultraprobe', verdict: lookalike.severity === 'high' || lookalike.severity === 'critical' ? 'dangerous' : 'suspicious', findingCount: 1 }],
+          agreed: true,
+        })
+      }
     }
   }
 

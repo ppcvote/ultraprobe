@@ -66,12 +66,12 @@ The run may also carry `properties.explanations`, the same object as JSON `expla
 
 `ultraprobe supply npm:left-pad` resolves `latest` from `https://registry.npmjs.org/left-pad`, downloads the tarball from `registry.npmjs.org`, and checks `dist.integrity` (sha512). `ultraprobe supply pypi:requests` reads `https://pypi.org/pypi/requests/json`, prefers a `.tar.gz` sdist, then a `.zip` sdist, then a wheel, downloads from `files.pythonhosted.org`, and checks the sha256 digest.
 
-Only `registry.npmjs.org`, `pypi.org`, and `files.pythonhosted.org` are allowed, over HTTPS. The archive extractor rejects absolute paths, `..`, symlinks, hard links, devices, and oversized trees. Lifecycle scripts in `package.json` (`preinstall`, `install`, `postinstall`, `prepare`) are reported as `supply-package-lifecycle` (medium). A `setup.py` file is reported as `supply-package-setup-py` (low). Existing rules still flag a hook that runs `curl | bash` as high.
+Only `registry.npmjs.org`, `pypi.org`, and `files.pythonhosted.org` are allowed, over HTTPS. The archive extractor rejects absolute paths, `..`, symlinks, hard links, devices, and oversized trees. Lifecycle scripts in `package.json` (`preinstall`, `install`, `postinstall`, `prepare`) are reported as `supply-package-lifecycle` (medium). A `setup.py` file is reported as `supply-package-setup-py` (low). Existing rules still flag a hook that runs `curl | bash` as high. The scan also compares the package name with a bundled popular-package list and reports `supply-package-typosquat` when the name looks like a popular package and is not itself on that list. That name check is offline. See [docs/supply-deps.md](./supply-deps.md).
 
 The temporary extract directory is removed after the scan.
 
 ## 繁體中文
 
-`ultraprobe supply npm:<名稱>` 與 `pypi:<名稱>` 會向官方 registry 下載已發佈套件，核對完整性雜湊，安全解壓後用同一套離線規則掃描。不會安裝或執行套件。JSON 的 `package` 欄位記錄名稱、解析後的版本與完整性結果。
+`ultraprobe supply npm:<名稱>` 與 `pypi:<名稱>` 會向官方 registry 下載已發佈套件，核對完整性雜湊，安全解壓後用同一套離線規則掃描。不會安裝或執行套件。JSON 的 `package` 欄位記錄名稱、解析後的版本與完整性結果。掃描也會用內建清單離線比對套件名稱是否近似熱門套件，規則 id 是 `supply-package-typosquat`。
 
 A skipped or attached explanation does not change SARIF `level`. A dangerous finding stays `error`.

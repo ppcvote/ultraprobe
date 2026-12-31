@@ -55,7 +55,7 @@ CLEAN        skill      SKILL.md
 
 - 把已存的 scan 或 supply JSON 計分：[docs/scoring.md](./docs/scoring.md)
 - 供應鏈 JSON 與 SARIF 欄位：[docs/supply-output.md](./docs/supply-output.md)
-- 只掃描變更新增或改版的套件：[docs/supply-deps.md](./docs/supply-deps.md)
+- 只掃描變更新增或改版的套件，並離線比對近似熱門套件的名稱：[docs/supply-deps.md](./docs/supply-deps.md)
 - 掃描 GitHub Actions 工作流程的 `uses:` 釘選（台灣用法見該頁繁中說明）：[docs/workflows-scan.md](./docs/workflows-scan.md)
 - GitHub Action 的 job summary 與 PR 留言：[docs/github-action.md](./docs/github-action.md)
 - 稽核用戶端設定裡的 MCP 伺服器：[docs/mcp-config-audit.md](./docs/mcp-config-audit.md)

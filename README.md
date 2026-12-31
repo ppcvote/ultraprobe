@@ -55,7 +55,7 @@ That command exits `0`. A clean report is still not proof that the skill is safe
 
 - Score saved scan or supply JSON: [docs/scoring.md](./docs/scoring.md)
 - Supply JSON and SARIF fields: [docs/supply-output.md](./docs/supply-output.md)
-- Scan packages a change adds or bumps: [docs/supply-deps.md](./docs/supply-deps.md)
+- Scan packages a change adds or bumps, including offline look-alike names: [docs/supply-deps.md](./docs/supply-deps.md)
 - Scan GitHub Actions workflow `uses:` pins: [docs/workflows-scan.md](./docs/workflows-scan.md)
 - GitHub Action job summary and PR comments: [docs/github-action.md](./docs/github-action.md)
 - Audit MCP servers in client configs: [docs/mcp-config-audit.md](./docs/mcp-config-audit.md)

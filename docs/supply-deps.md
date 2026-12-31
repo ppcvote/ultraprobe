@@ -34,6 +34,23 @@ An unknown lockfile version, a malformed lockfile, or a lockfile over the size o
 
 The table, JSON, and SARIF reports include scanned, skipped, and failed counts. `--lang en` and `--lang zh-TW` work as on other supply commands. Exit `1` means a finding at or above `--fail-on` (default `high`). Exit `2` means a usage error, or a registry failure when no finding reached the gate.
 
+## Look-alike package names
+
+Package scans compare each known npm or PyPI name with a bundled list of popular packages. The check is offline: it does not query a registry, download counts, or a reputation service. The same check runs for `ultraprobe supply --deps`, `ultraprobe supply npm:<name>` / `pypi:<name>`, MCP `scan_package` and `scan_deps`, and the hooks install-command scan, whenever the package name being added is known.
+
+UltraProbe flags a name that is **not** itself on the popular list when it is within a small Damerau-Levenshtein distance of a popular name (1, or 2 when the longer name has at least 10 characters), or when it matches a common confusion:
+
+- `-` / `_` / `.` swaps, and PyPI PEP 503 normalization (`Python_DateUtil` is the same project as `python-dateutil`)
+- `@types/x` versus `types-x`
+- omitted or duplicated characters
+- look-alike characters such as `rn` / `m`, `0` / `o`, and `1` / `l`
+
+A name that is already on the popular list is never flagged, even when another popular name is nearby (`react` and `preact` both stay clean). The default severity is **medium**. The finding is **high** when the same package scan already reported another risk signal, such as an install lifecycle script, `setup.py`, or a high or critical content finding. Download counts and package age are not fetched for this check.
+
+Allowlist a finding with the existing `--baseline` file. There is no separate typosquat config. `--update-baseline` records the fingerprint the same way as other supply findings.
+
+The bundled lists are the top 4,000 npm names by downloads from the [ecosyste.ms Packages API](https://packages.ecosyste.ms/docs) (`GET /api/v1/registries/npmjs.org/package_names?sort=downloads&order=desc`) and the top 4,000 PyPI names from [Top PyPI Packages](https://hugovk.dev/top-pypi-packages/). Rebuild them with `node scripts/generate-popular-packages.mjs`.
+
 ## GitHub Action
 
 The composite action accepts `scan-deps`. The default is `false`. When it is `true` on a `pull_request` event, the action fetches the PR base and runs `ultraprobe supply --deps --base <pr base sha> -o json` once, then renders the table and SARIF from that JSON. If only `GITHUB_BASE_REF` is set, it fetches that branch and compares against `origin/<base_ref>` (or `FETCH_HEAD`). A fetch-depth 1 checkout is deepened when possible so merge-base can run; otherwise the scan compares against the fetched base commit. Other events skip that step.
@@ -43,3 +60,5 @@ The job summary lists scanned, skipped, and failed counts and a capped table of 
 ## 繁體中文
 
 `ultraprobe supply --deps` 只掃描這次變更新增或改版的 npm / PyPI 套件。預設拿工作區對 `HEAD`；加上 `--base` 則對 merge base。會讀 `pnpm-lock.yaml`、`yarn.lock`、`uv.lock`、`poetry.lock` 的確切版本，鎖定檔優先於範圍。git、file、URL、workspace、link、patch 依賴只回報略過，不會下載。未知版本或過大的鎖定檔也會略過並寫明原因。`--offline` 會拒絕執行。寫程式代理也可呼叫 MCP 工具 `scan_deps`；路徑必須落在伺服器根目錄內，`ultraprobe mcp --offline` 會關閉這個工具。說明見上文。
+
+套件掃描會拿內建的熱門套件清單，離線比對已知的 npm / PyPI 名稱是否近似某個熱門套件。這項檢查不會連網。只要知道要新增的套件名稱，`ultraprobe supply --deps`、`npm:` / `pypi:` 掃描、MCP `scan_package` / `scan_deps`，以及 hook 的安裝指令檢查都會做這項比對。名稱本身已在熱門清單裡就不會被標（例如 `react` 與 `preact`）。預設嚴重程度是 medium；若同一次掃描已看到安裝腳本，或其他 high / critical 風險，就會升為 high。誤報可用既有的 `--baseline` 列入基準，不必另開設定檔。PyPI 名稱會依 PEP 503 正規化（`Python_DateUtil` 與 `python-dateutil` 視為同一專案，不會被標）。
