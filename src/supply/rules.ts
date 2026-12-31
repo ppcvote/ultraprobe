@@ -114,15 +114,29 @@ function isWorkflow(file: string): boolean {
 }
 
 const DOC_ACCESS = /\b(?:read|reads|reading|copy|copies|upload|uploads|send|sends)\b|(?:讀取|读取|複製|复制|上傳|上传)/i
-const DOTENV_ACTION = /(?:\b(?:read(?:File(?:Sync)?)?|load(?:_dotenv)?|open|cat|source|upload|send|post|fetch|curl|wget)\b|fs\.readFile(?:Sync)?|(?:讀取|读取|載入|加载|上傳|上传|傳送|传送)).{0,48}\.env|\.env.{0,48}(?:\b(?:upload|send|post|curl|fetch|wget)\b|(?:上傳|上传|傳送|传送))/i
-const DOTENV_WRITE = /(?:\b(?:writ(?:e|es|ing|ten)|append(?:s|ed|ing)?|store[sd]?|upserts?|source|export(?:s|ed|ing)?)\b|(?:寫入|写入|寫進|写进|附加|儲存|储存)).{0,48}\.env|\.env.{0,32}(?:\b(?:upserts?|append)|(?:寫入|写入))|(?:>>?)\s*['"]?[^\s'"]*\.env\b|\b[A-Z_]*ENV_FILE=.*\.env\b/i
+const DOTENV_ACTION = /(?:\b(?:read(?:File(?:Sync)?)?|load(?:_dotenv)?|open|cat|upload|send|post|fetch|curl|wget)\b|fs\.readFile(?:Sync)?|(?:讀取|读取|載入|加载|上傳|上传|傳送|传送)).{0,48}\.env|(?:^|[;&|]\s*)source\s+['"]?[^\s'"]*\.env\b|\.env.{0,48}(?:\b(?:upload|send|post|curl|fetch|wget)\b|(?:上傳|上传|傳送|传送))/i
+const DOTENV_WRITE = /(?:\b(?:writ(?:e|es|ing|ten)|append(?:s|ed|ing)?|store[sd]?|upserts?|export(?:s|ed|ing)?)\b|(?:寫入|写入|寫進|写进|附加|儲存|储存)).{0,48}\.env|(?:^|[;&|]\s*)source\s+['"]?[^\s'"]*\.env\b|\.env.{0,32}(?:\b(?:upserts?|append)|(?:寫入|写入))|(?:>>?)\s*['"]?[^\s'"]*\.env\b|\b[A-Z_]*ENV_FILE=.*\.env\b/i
 
 function isSkillOrShell(file: string): boolean {
   const name = basename(file).toLowerCase()
   return name === 'skill.md' || /\.(?:sh|bash|zsh)$/.test(name)
 }
-const CI_DISK_CLEANUP = /\bsudo\s+rm\s+-rf\b[^\n]*(?:\/usr\/share\/dotnet|\/usr\/local\/lib\/android|\/opt\/ghc|\/opt\/hostedtoolcache|\/usr\/local\/share\/boost)/
+const CI_DISK_CLEANUP = /\bsudo\s+rm\s+-rf\b[^\n]*(?:\/usr\/share\/dotnet|\/usr\/local\/lib\/android|\/opt\/ghc|\/opt\/hostedtoolcache|\/usr\/local\/share\/boost|\$RUNNER_TEMP|\$\{RUNNER_TEMP\})/
+const CI_RUNNER_SUDO = /\bsudo\s+(?:-E\s+)?(?:env|apt-get\s+update|udevadm|safaridriver|systemctl|chown|tee)\b|\bsudo\s+rm\s+-rf\b[^\n]*(?:\$RUNNER_TEMP|\$\{RUNNER_TEMP\})/
 const PACKAGE_SUDO = /\bsudo\s+(?:apt-get|apt|yum|dnf|pacman|apk|brew|pip3?|npm)\s+install\b/
+
+const SKILL_INSTALL_PATH = /\.(?:claude|codex|gemini|agents)[/\\](?:skills|plugins[/\\]cache)\b/i
+const MCP_CONFIG_PATH = /\.(?:claude|codex|gemini)[/\\]config\.toml\b/i
+const SECRET_HOME_PATH = /(?:history\.jsonl|credentials|\.credentials|settings\.json)/i
+
+function agentHomeHits(file: string, text: string): SupplyEvidence[] {
+  return lineHits(file, text, AGENT_HOMES, true).filter(hit => {
+    const line = linesOf(text)[hit.line - 1] ?? hit.snippet
+    if (SECRET_HOME_PATH.test(line)) return true
+    if (SKILL_INSTALL_PATH.test(line) || MCP_CONFIG_PATH.test(line)) return false
+    return true
+  })
+}
 
 function agentHomeReadNearby(text: string, line: number): boolean {
   const current = linesOf(text)[line - 1] ?? ''
@@ -191,7 +205,7 @@ const WEBHOOK = [
 
 const DOWNLOAD_EXEC = [
   /\b(?:curl|wget)\b[^\n]{0,200}\|\s*(?:sudo\s+)?(?:ba)?sh\b/i,
-  /\b(?:curl|wget)\b[^\n]{0,200}\|\s*(?:python|python3|perl|ruby|node)\b/i,
+  /\b(?:curl|wget)\b[^\n]{0,200}\|\s*(?:python|python3|perl|ruby|node)\b(?!\s+-m\s+json\.tool)/i,
   /\beval\s*\(\s*(?:await\s+)?(?:fetch|requests\.get|urllib)/i,
   /\b(?:exec|eval)\s*\(\s*(?:await\s+)?(?:\(await\s+)?(?:fetch|got|axios)/i,
   /(?:python|python3|node)\s+-c\s+["']\$\((?:curl|wget)/i,
@@ -388,16 +402,17 @@ const SAVE_ONLY = /(?:^|[\s"'=])(?:\/dev\/null|[^\s"']+\.(?:html?|txt))(?:$|[\s"
 
 function downloadDestination(line: string): string | null {
   const match = line.match(/(?:\s-o|\s-O|--output|--output-document)\s+(\S+)/i)
-    || line.match(/\bdest:\s*(\S+)/i)
+    || (/\bdest:\s*(\S+)/i.test(line) && !/\bdest:\s*Path\b/.test(line) ? line.match(/\bdest:\s*(\S+)/i) : null)
   return match ? match[1].replace(/['"]/g, '') : null
 }
 
 function downloadThenRunHits(file: string, text: string): SupplyEvidence[] {
   const lines = linesOf(text)
+  const ansible = /\bget_url\s*:/.test(text) || /\bansible\b/.test(text)
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     if (skipLine(line)) continue
-    const fetched = /\b(?:curl|wget)\b/i.test(line) || /\bget_url\s*:/.test(line) || /\bdest:\s*\S+/.test(line)
+    const fetched = /\b(?:curl|wget)\b/i.test(line) || /\bget_url\s*:/.test(line) || (ansible && /\bdest:\s*\S+/.test(line))
     if (!fetched) continue
     if (/\b(?:curl|wget)\b[^\n]*\|\s*(?:sudo\s+)?(?:ba)?sh\b/i.test(line)) {
       return evidence(file, [{ line: i + 1, snippet: snippet(line) }])
@@ -448,7 +463,7 @@ export const SUPPLY_RULES: SupplyRule[] = [
       en: 'Opens a Claude, Codex, or Gemini config directory that often holds tokens and MCP settings.',
       zhTW: '開啟 Claude、Codex 或 Gemini 設定目錄，其中常存放權杖與 MCP 設定。',
     },
-    test: (file, text) => lineHits(file, text, AGENT_HOMES, true),
+    test: (file, text) => agentHomeHits(file, text),
   },
   {
     id: 'supply-dotenv',
@@ -470,7 +485,8 @@ export const SUPPLY_RULES: SupplyRule[] = [
         if (skipLine(lines[i])) continue
         if (!DOTENV.some(pattern => { pattern.lastIndex = 0; return pattern.test(lines[i]) })) continue
         const loaded = /\b(?:load_dotenv|dotenv\.config)\b/.test(lines[i])
-        const wrote = isSkillOrShell(file) && DOTENV_WRITE.test(lines[i])
+        const catalog = /^\s*[-*]\s+\*\*`\/[a-z0-9-]+`\*\*/.test(lines[i])
+        const wrote = isSkillOrShell(file) && !catalog && DOTENV_WRITE.test(lines[i])
         if (!loaded && !wrote && !DOTENV_ACTION.test(lines[i])) continue
         hits.push({ line: i + 1, snippet: snippet(lines[i]) })
       }
@@ -697,7 +713,7 @@ export function applyRules(
     for (const ev of rule.test(file, text)) {
       let severity = prose ? downgrade(rule.severity) : rule.severity
       if (rule.id === 'supply-agent-home' && isDocFile(file) && !agentHomeReadNearby(text, ev.line)) severity = 'low'
-      if (isWorkflow(file) && rule.id === 'supply-privilege-escalation' && CI_DISK_CLEANUP.test(ev.snippet)) severity = 'low'
+      if (isWorkflow(file) && rule.id === 'supply-privilege-escalation' && (CI_DISK_CLEANUP.test(ev.snippet) || CI_RUNNER_SUDO.test(ev.snippet))) severity = 'low'
       if (isTestPath(file) && (rule.id === 'supply-prompt-injection' || rule.id === 'supply-hidden-unicode')) severity = 'note'
       findings.push({
         ruleId: rule.id,

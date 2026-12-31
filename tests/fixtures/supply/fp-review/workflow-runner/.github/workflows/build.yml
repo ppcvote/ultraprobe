@@ -1,0 +1,6 @@
+jobs:
+  build:
+    steps:
+      - run: sudo apt-get update -q
+      - run: sudo rm -rf "$RUNNER_TEMP/system-work"
+      - run: sudo chown -R "$USER" out
