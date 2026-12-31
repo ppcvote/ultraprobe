@@ -123,6 +123,8 @@ Since 2.4.0 this release adds `ultraprobe mcp` so coding agents can scan a promp
 - Workflow pin scan eval fixes: ignore `$/` local actions, recognize quoted or indented `pull_request_target`, and resolve YAML anchors on `uses:`: [docs/workflows-scan.md](./docs/workflows-scan.md).
 - `ultraprobe init [path]` detects the repo and proposes `.github/workflows/ultraprobe.yml`. Dry-run by default; `--write` saves files; no overwrite without `--force` (backup first): [docs/init.md](./docs/init.md).
 - Record existing findings with `--baseline` and `--update-baseline` on `supply` (including `--deps`, `--rules`, `--mcp-config`) and `scan`. Default `.ultraprobe-baseline.json` loads when present. Fingerprints ignore line numbers; critical entries need a `reason`. Action `baseline` on `pull_request` reads the base commit, never the PR head: [docs/baseline.md](./docs/baseline.md).
+- Agent hooks scan proposed GitHub Actions workflow and composite `action.yml` writes. Newly introduced high or critical `uses:` findings deny the write; medium and low findings warn; errors or invalid YAML fail open: [docs/agent-hooks.md](./docs/agent-hooks.md).
+- Offline look-alike package name check (`supply-package-typosquat`) on `supply --deps`, `npm:` / `pypi:` scans, MCP `scan_package` / `scan_deps`, and hooks install scans. Medium by default, high with another risk signal. Allowlist with `--baseline`: [docs/supply-deps.md](./docs/supply-deps.md).
 
 ---
 
