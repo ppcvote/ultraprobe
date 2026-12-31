@@ -184,13 +184,20 @@ export function scanPromptTool(args: unknown): McpToolSuccess {
 }
 
 function assertGitRootInsideAllowed(cwd: string, ctx: McpToolContext): void {
-  const top = runGit(cwd, ['rev-parse', '--show-toplevel'])
-  if (top.code !== 0 || top.stdout.trim() === '') {
+  const inside = runGit(cwd, ['rev-parse', '--is-inside-work-tree'])
+  if (inside.code !== 0 || inside.stdout.trim() !== 'true') {
     throw new McpToolError('scan_deps needs a git repository inside the allowed root.')
   }
+  // --show-cdup stays relative, so Windows short names and slash styles from
+  // --show-toplevel cannot make a repo root look like it sits outside --root.
+  const cdup = runGit(cwd, ['rev-parse', '--show-cdup'])
+  if (cdup.code !== 0) {
+    throw new McpToolError('scan_deps needs a git repository inside the allowed root.')
+  }
+  const rel = cdup.stdout.trim()
   let gitRoot: string
   try {
-    gitRoot = realpathSync(top.stdout.trim())
+    gitRoot = realpathSync(rel === '' ? cwd : resolve(cwd, rel))
   } catch {
     throw new McpToolError('Cannot resolve the git repository root.')
   }
