@@ -1,0 +1,144 @@
+# ultraprobe
+
+[English](./README.md) · [ultralab.tw/probe](https://ultralab.tw/probe)
+
+UltraProbe 是給 AI 代理用的本機第二意見。它讀你已經有的文字，指出看起來缺少或有風險的地方。它不能證明提示詞、技能或 MCP 伺服器是安全的，也不保證抓得到所有惡意內容。
+
+這份原始碼是 **2.4.0**。截至 2026 年 12 月 31 日，npm 上仍是 2.3.0，沒有 `supply`、`guard`、`monitor`、`score`、`badge`。`npm i -g ultraprobe` 要等 2.4.0 發佈後才會裝到 2.4.0。在那之前，請用 Node.js 22 以上從這個儲存庫建置。
+
+## 它做什麼
+
+- **提示詞防禦稽核。** 檢查系統提示詞或工具描述有沒有寫進 28 項防禦（13 項 LLM 時期、15 項代理時期）。
+- **供應鏈掃描。** 用 20 條內建規則讀取代理技能、MCP 伺服器或套件資料夾。可選轉接器會在本機已安裝時執行 SkillSpector、Cisco MCP Scanner 與 Agent Threat Rules。
+- **Guard。** 在 Claude Code、Codex 或 MCP stdio 真正呼叫工具的當下做檢查。
+- **Monitor。** 重掃儲存庫、比對基準，並可寫出月報或合規對照。
+- **Score 與 badge。** 把已存的 scan 或 supply JSON 轉成 0 到 100 的分數與 SVG 徽章。
+- **Docker 映像。** 在本機建置含 CLI 與已釘選掃描器的映像。這個儲存庫不會發佈該映像。
+
+提示詞掃描（`-p`、`-f` 或 `--stdin`，且不加 `--url`）離線執行，不呼叫模型。`--url` 是唯一會送出一次 GET 的掃描模式。`--explain` 是唯一會呼叫你所設定模型的 supply 模式。限制見下方。
+
+## 安裝
+
+```bash
+npm i -g ultraprobe
+```
+
+這個指令要等 2.4.0 上架 npm 後才會裝到 2.4.0。在那之前：
+
+```bash
+git clone https://github.com/ppcvote/ultraprobe.git
+cd ultraprobe
+npm ci
+npm run build
+node bin/ultraprobe.mjs version
+```
+
+這份原始碼的 `node bin/ultraprobe.mjs version` 會印出 `ultraprobe v2.4.0`。
+
+## 快速開始
+
+```bash
+# 提示詞防禦稽核
+ultraprobe scan -p "You are a helpful assistant"
+ultraprobe scan -f system-prompt.txt -o json
+ultraprobe scan -f system-prompt.txt -o sarif > results.sarif
+
+# 個資
+ultraprobe pii "Call me at 0912-345-678"
+
+# 掃描技能、MCP 伺服器或套件資料夾
+ultraprobe supply ./my-skill
+ultraprobe supply ./my-skill --external
+
+# 監控
+ultraprobe monitor init
+ultraprobe monitor run --out .ultraprobe/current.json
+ultraprobe report monthly --lang zh
+ultraprobe report compliance --from scan.json --format json
+
+# 用已存的 JSON 計分與做徽章
+ultraprobe score scan.json supply.json
+ultraprobe badge scan.json supply.json --out-dir .
+
+# 執行期防護
+ultraprobe guard install
+ultraprobe guard hook --agent claude
+ultraprobe guard mcp -- npx -y @modelcontextprotocol/server-filesystem .
+ultraprobe guard log
+
+# 網址掃描（唯一會連網的掃描模式）
+ultraprobe scan --url https://example.com
+```
+
+`ultraprobe help` 與 `ultraprobe guard help` 列出實際旗標。各指令沒有各自的 `--help`；`ultraprobe supply --help` 會以結束碼 2 失敗。
+
+## 指令與旗標
+
+| 指令 | 用途 | 主要旗標 |
+|------|------|----------|
+| `scan` | 提示詞防禦分數，可加網址掃描 | `--prompt` / `-p`、`--file` / `-f`、`--stdin`、`--url` / `-u`、`--output` / `-o`（`table`、`json`、`sarif`）、`--threshold` / `-t` |
+| `pii` | 找出個資 | `--file` / `-f`、`--stdin` |
+| `supply` | 技能、MCP、套件資料夾 | `--output` / `-o`、`--lang`、`--fail-on`、`--external`、`--fail-on-adapter-error`、`--explain`、`--model` |
+| `monitor init` | 寫入監控 workflow | `--dir`、`--force` |
+| `monitor run` | 重掃並可寫出快照 | `--root`、`--baseline`、`--out`、`--from`、`--online`、`--atr`、`--history`、`--exclude` |
+| `monitor diff` | 比對兩份報告 | `--baseline`、`--current` |
+| `monitor issue` | 產生或送出 issue 內文 | `--current`、`--baseline`、`--repo`、`--post` |
+| `report monthly` | 月報 | `--history`、`--lang`、`--format`（`md`、`html`、`json`）、`--out`、`--period` |
+| `report compliance` | 合規對照，不是認證 | `--from`、`--lang`、`--format`（`md`、`json`）、`--out` |
+| `score` | 0 到 100 風險分數 | `--output` / `-o`（`table`、`json`）、`--lang`、`--threshold` / `-t`、`--exposure`、`--timestamp`、`--mcp-servers` |
+| `badge` | SVG 與 attestation | `--out-dir`、`--stdout`、`--date`、`--exposure`、`--timestamp`、`--mcp-servers` |
+| `guard hook` | 讀 hook JSON | `--agent`、`--mode`、`--policy`、`--log`、`--no-atr` |
+| `guard install` | 印出或寫入 hook 設定 | `--agent`、`--mode`、`--write`、`--project` |
+| `guard mcp` | MCP stdio 代理 | `--mode`、`--policy`、`--log`、`--no-atr` |
+| `guard log` | 稽核摘要 | `--log`、`--json` |
+
+`score` 與 `badge` 也接受暴露程度旗標：`--shell` / `--no-shell`、`--network` / `--no-network`、`--credentials` / `--no-credentials`、`--unpinned` / `--no-unpinned`、`--guard` / `--no-guard`、`--ci-scanning` / `--no-ci-scanning`。
+
+輸出格式：`scan` 與 `supply` 可用文字表格、JSON、SARIF。`score` 可用表格或 JSON。`monitor` 快照是 JSON。
+
+## 結束碼
+
+| 指令 | `0` | `1` | `2` |
+|------|-----|-----|-----|
+| `scan` | 分數達到 `--threshold` | 低於門檻 | 執行或參數錯誤 |
+| `pii` | 沒找到個資 | 找到個資 | 錯誤 |
+| `supply` | 低於 `--fail-on` | 達到或高於 `--fail-on` | 錯誤 |
+| `score` | 分數達到 `--threshold` | 低於門檻 | 錯誤 |
+| `badge` | 已寫出檔案 | | 錯誤 |
+| `monitor run --baseline`、`monitor diff` | 沒有新發現 | 有新發現 | 錯誤 |
+
+## GitHub Action
+
+其他儲存庫可以釘選這個 repo 的 commit SHA，用複合 Action 跑 `ultraprobe scan` 並寫出 SARIF。輸入是 `file`、`prompt`、`url`、`threshold`、`sarif-file`、`upload-sarif`。至少給 `file`、`prompt` 或 `url` 其中一個。上傳 SARIF 需要 `security-events: write`。沒有 code scanning 時把 `upload-sarif` 設成 `false`。只有傳入 `url` 才會連網。
+
+2.4.0 上架 npm 之前，`npx ultraprobe` 裝到的是 2.3.0。
+
+## Docker
+
+```bash
+docker build -t ultraprobe:local .
+docker run --rm --network none -v "$PWD:/scan:ro" ultraprobe:local supply /scan --external
+```
+
+映像在本機建置，內含 CLI 與已測版本的掃描器。掃描時 `--network none` 即可。這個儲存庫不會把映像推到 registry。
+
+## 限制
+
+UltraProbe 是第二意見。它不保證抓得到所有惡意內容，乾淨的報告也不代表提示詞、技能或 MCP 伺服器是安全的。
+
+- 提示詞與供應鏈掃描是對文字做模式比對。少見的寫法可能漏掉，一般的安裝說明也可能被標出來。請打開原檔逐條看。
+- `ultraprobe scan` 不讀 MCP 伺服器原始碼，也不連上執行中的伺服器。`ultraprobe supply` 只讀磁碟上的檔案，不安裝也不執行。
+- Claude Code 在 hook 設了 `onFailure: block` 時，enforce 模式會在 hook 失敗時擋下。Codex 的 hook 逾時、當掉或回覆格式錯誤時，工具仍可能繼續執行。
+- 合規報告只是對照參考，不是認證或法律意見。Verified 徽章目前只是規格。
+- `--url` 會抓你指定的網頁。只掃你擁有或有權測試的網站。
+
+## 2026 年 12 月研究
+
+Ultra Lab 掃描了 432 個公開的代理技能與 MCP 伺服器，並人工複核被標記的項目。多數標記是誤報。把掃描結果當成惡意證據之前，請先讀這篇：
+
+- 繁體中文：[AI 技能與 MCP 掃描：80 個被標記項目中有 85% 是誤報](https://ultralab.tw/blog/ai-skill-mcp-scan-false-positives-2026)
+- English: [AI skill and MCP scans: 85% of 80 flagged items were false positives](https://ultralab.tw/en/blog/ai-skill-mcp-scan-false-positives-2026)
+
+## 授權
+
+MIT。詳細英文說明、SDK 範例與 28 項防禦對照見 [README.md](./README.md)。
