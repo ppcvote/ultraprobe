@@ -680,11 +680,24 @@ describe('supply explain', () => {
       { name: 'long word', raw: 'internationalization', keep: 'internationalization' },
       { name: 'camel settings', raw: 'getUserProfileSettings', keep: 'getUserProfileSettings' },
       { name: 'camel host', raw: 'https://SuperSecretPasswordValue.evil.example/x', keep: 'supersecretpasswordvalue.evil.example' },
+      { name: 'mid entropy snippet', raw: 'oxaryruropojgngdcbux' },
+      { name: 'mid entropy path', raw: 'https://evil.example/dl/oxaryruropojgngdcbux/install.sh', keep: 'https://evil.example/dl/' },
+      { name: 'mid entropy host', raw: 'https://oxaryruropojgngdcbux.cdn.example.invalid/x', keep: 'cdn.example.invalid' },
+      { name: 'mid entropy fragment', raw: 'https://cdn.example.invalid/tool.bin#oxaryruropojgngdcbux', keep: 'https://cdn.example.invalid/tool.bin#' },
+      { name: 'mid entropy snippet 2', raw: 'yzmpejylwpivopevaxuli' },
+      { name: 'mid entropy path 2', raw: 'https://evil.example/dl/yzmpejylwpivopevaxuli/install.sh', keep: 'https://evil.example/dl/' },
+      { name: 'mid entropy host 2', raw: 'https://yzmpejylwpivopevaxuli.cdn.example.invalid/x', keep: 'cdn.example.invalid' },
+      { name: 'mid entropy fragment 2', raw: 'https://cdn.example.invalid/tool.bin#yzmpejylwpivopevaxuli', keep: 'https://cdn.example.invalid/tool.bin#' },
+      { name: 'camel entropy snippet', raw: 'QaxeBociduFegohiJukalem' },
+      { name: 'camel entropy path', raw: 'https://evil.example/dl/QaxeBociduFegohiJukalem/install.sh', keep: 'https://evil.example/dl/' },
+      { name: 'word path', raw: 'https://evil.example/dl/internationalization/install.sh', keep: 'internationalization' },
+      { name: 'camel settings path', raw: 'https://evil.example/dl/getUserProfileSettings/install.sh', keep: 'getUserProfileSettings' },
+      { name: 'camel value path', raw: 'https://evil.example/dl/SuperSecretPasswordValue/install.sh', keep: 'SuperSecretPasswordValue' },
     ]
     for (const row of rows) {
       const report = grayReport()
       report.findings[0].evidence.snippet = row.raw
-      const needles = [jwt, live, 'hunter2', 'npm_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6', 'AKIAIOSFODNN7EXAMPLE', 'ghp_abcdefghijklmnopqrstuvwxyz1234', 'dXNlcjpzdXBlcnNlY3JldA==', 'glpat-abcdefghijklmnopqrstuvwxyz12', 'tok_live_abcdefghijklmnopqrstuvwxyz0123', 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY', 'wJalrXUtnFEMI', 'K7MDENG', 'bPxRfiCYEXAMPLEKEY', 'eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxIn0', 'qXwVzKpLmNrTsYuIoPaSdFgHj', 'qxwvzkplmnrtsyuiopasdfghj']
+      const needles = [jwt, live, 'hunter2', 'npm_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6', 'AKIAIOSFODNN7EXAMPLE', 'ghp_abcdefghijklmnopqrstuvwxyz1234', 'dXNlcjpzdXBlcnNlY3JldA==', 'glpat-abcdefghijklmnopqrstuvwxyz12', 'tok_live_abcdefghijklmnopqrstuvwxyz0123', 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY', 'wJalrXUtnFEMI', 'K7MDENG', 'bPxRfiCYEXAMPLEKEY', 'eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxIn0', 'qXwVzKpLmNrTsYuIoPaSdFgHj', 'qxwvzkplmnrtsyuiopasdfghj', 'oxaryruropojgngdcbux', 'yzmpejylwpivopevaxuli', 'QaxeBociduFegohiJukalem']
         .filter(value => row.raw.includes(value) && !(row.keep && row.keep.includes(value)))
       if (!row.keep) needles.push(row.raw)
       const server = await listen((_req, res, body) => {

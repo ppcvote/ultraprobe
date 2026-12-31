@@ -11,6 +11,11 @@ import { redactSecrets as redactSupplySecrets } from './rules.js'
 
 const MAX_FIELD = 200
 const OPAQUE_MIN = 20
+const LETTER_ENTROPY_OPAQUE = 3.5
+
+function letterEntropy(value: string): number {
+  return shannonEntropy(value.toLowerCase())
+}
 
 const PREFIXES: RegExp[] = [
   /\bnpm_[A-Za-z0-9_-]{8,}\b/gi,
@@ -156,15 +161,16 @@ function separatedWordParts(token: string): string[] | null {
   return token.split(/[_-]/)
 }
 
-/** Letter-only or snake/kebab identifiers made of word-like parts stay readable. */
+/** Letter-only or snake/kebab identifiers stay readable only when they are word-like and below the opaque entropy floor. */
 function isWordLikeIdentifier(token: string): boolean {
+  if (letterEntropy(token) >= LETTER_ENTROPY_OPAQUE) return false
   const camel = camelCaseParts(token)
   if (camel) return camel.every(isWordLikePart)
   const separated = separatedWordParts(token)
   if (separated) return separated.every(isWordLikePart)
   if (!/^[A-Za-z]{20,}$/.test(token)) return false
   if (!(/^[a-z]+$/.test(token) || /^[A-Z]+$/.test(token) || /^[A-Z][a-z]+$/.test(token))) return false
-  return vowelRatio(token) >= 0.28 && shannonEntropy(token) < 3.8
+  return vowelRatio(token) >= 0.28
 }
 
 function looksRandomLetterRun(token: string): boolean {
@@ -177,7 +183,7 @@ function looksRandomLetterRun(token: string): boolean {
     && /[a-z]/.test(token)
     && /[A-Z]/.test(token)
     && camelCaseParts(token) === null
-  return irregularCase || vowelRatio(token) < 0.28 || shannonEntropy(token) >= 3.8
+  return irregularCase || vowelRatio(token) < 0.28 || letterEntropy(token) >= LETTER_ENTROPY_OPAQUE
 }
 
 function isSecretHostLabel(label: string): boolean {
