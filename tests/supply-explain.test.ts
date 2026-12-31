@@ -580,4 +580,53 @@ describe('supply explain', () => {
     assert.equal(prompt.includes(jwt), false)
     assert.equal(prompt.includes('eyJhbGciOiJIUzI1NiJ9'), false)
   })
+
+  it('masks URL fragments, default-deny query values, and token userinfo', async () => {
+    const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijklmnop'
+    const live = 'tok_live_abcdefghijklmnopqrstuvwxyz0123'
+    assert.equal(redactOutbound('https://cdn.example.invalid/tool.bin#install'), 'https://cdn.example.invalid/tool.bin#install')
+    assert.equal(redactOutbound(`https://cdn.example.invalid/tool.bin#${jwt}`).includes(jwt), false)
+    assert.match(redactOutbound(`https://cdn.example.invalid/tool.bin#${jwt}`), /#\[redacted\]$/)
+    assert.equal(redactOutbound(`https://cdn.example.invalid/tool.bin#${live}`).includes(live), false)
+    assert.equal(redactOutbound('https://cdn.example.invalid/tool.bin?foo=hunter2').includes('hunter2'), false)
+    assert.equal(
+      redactOutbound('https://cdn.example.invalid/tool.bin?os=linux&arch=amd64'),
+      'https://cdn.example.invalid/tool.bin?os=linux&arch=amd64',
+    )
+    const userinfo = redactOutbound(`https://${live}@cdn.example.invalid/x`)
+    assert.match(userinfo, /https:\/\/(?:\[redacted\]|%5Bredacted%5D)@cdn\.example\.invalid\/x/)
+    assert.equal(userinfo.includes(live), false)
+    assert.equal(redactOutbound('https://user@cdn.example.invalid/x'), 'https://user@cdn.example.invalid/x')
+
+    for (const raw of [
+      `https://cdn.example.invalid/tool.bin#${jwt}`,
+      `https://cdn.example.invalid/tool.bin#${live}`,
+    ]) {
+      const report = grayReport()
+      report.findings[0].evidence.snippet = raw
+      const server = await listen((_req, res, body) => {
+        assert.equal(body.includes(jwt), false)
+        assert.equal(body.includes(live), false)
+        res.setHeader('content-type', 'application/json')
+        res.end(jsonReply([{
+          ruleId: 'supply-example',
+          file: 'SKILL.md',
+          line: 3,
+          en: 'Fragment redacted.',
+          zhTW: '片段已遮罩。',
+        }]))
+      })
+      try {
+        const config = routerFromEnv({
+          ULTRAPROBE_EXPLAIN_API_KEY: SECRET,
+          ULTRAPROBE_EXPLAIN_BASE_URL: server.url,
+          ULTRAPROBE_EXPLAIN_MODEL: 'mock',
+        })
+        const explained = await explainGrayFindings(report, askWithRouter(config, 'mock'), { lang: 'en' })
+        assert.equal(explained.explanations?.status, 'attached')
+      } finally {
+        await server.close()
+      }
+    }
+  })
 })
