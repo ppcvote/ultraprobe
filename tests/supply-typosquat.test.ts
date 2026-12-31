@@ -7,6 +7,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import {
   damerauLevenshtein,
@@ -181,9 +182,8 @@ describe('offline typosquat names', () => {
     const typesHit = findTyposquat('npm', 'types-node')
     assert.ok(typesHit)
     assert.equal(typesHit?.popular, '@types/node')
-    const scoped = findTyposquat('npm', '@types/nodex')
-    assert.ok(scoped)
-    assert.equal(scoped?.popular, '@types/node')
+    // Same npm scope is owned by one org, so @types/nodex is not treated as a squat of @types/node.
+    assert.equal(findTyposquat('npm', '@types/nodex'), null)
   })
 
   it('flags homoglyph rewrites of a popular name', () => {
@@ -228,6 +228,150 @@ describe('offline typosquat names', () => {
     const elapsed = Date.now() - started
     assert.ok(hits >= 2, 'expected the planted look-alikes to match')
     assert.ok(elapsed < 1000, `typosquat check took ${elapsed}ms`)
+  })
+
+  it('does not flag same-scope siblings or whole-token variant families', () => {
+    assert.equal(isPopularPackage('npm', '@esbuild/linux-arm64'), true)
+    assert.equal(findTyposquat('npm', '@esbuild/linux-arm'), null)
+    assert.equal(findTyposquat('npm', '@esbuild/linux-arm64'), null)
+    assert.equal(isPopularPackage('npm', 'css-loader'), true)
+    assert.equal(isPopularPackage('npm', 'less'), true)
+    assert.equal(findTyposquat('npm', 'less-loader'), null)
+    assert.equal(findTyposquat('npm', 'react'), null)
+    assert.equal(findTyposquat('npm', 'preact'), null)
+  })
+
+  it('reports de-hyphenated and distance-2 sibling look-alikes at low severity', () => {
+    const empty = {
+      items: [{ id: 'npm:.', kind: 'npm' as const, path: '.', files: ['package.json'] }],
+      findings: [],
+    }
+    const examples: Array<{ name: string; popular: string }> = [
+      { name: 'reactrouterdom', popular: 'react-router-dom' },
+      { name: 'react-routerdom', popular: 'react-router-dom' },
+      { name: 'discordjs', popular: 'discord.js' },
+      { name: 'nodefetch', popular: 'node-fetch' },
+      { name: 'expressvalidator', popular: 'express-validator' },
+      { name: 'pascalcase', popular: 'pascal-case' },
+    ]
+    for (const entry of examples) {
+      const hit = findTyposquat('npm', entry.name)
+      assert.ok(hit, `expected ${entry.name} to be flagged`)
+      assert.equal(hit?.popular, entry.popular)
+      assert.equal(hit?.sibling, true)
+      const finding = typosquatFinding('npm', entry.name, empty)
+      assert.equal(finding?.severity, 'low', `${entry.name} should be low, not medium`)
+      assert.match(finding?.description.en ?? '', /unrelated sibling/)
+    }
+    const crossenv = typosquatFinding('npm', 'crossenv', empty)
+    assert.equal(crossenv?.severity, 'medium')
+    const siblingWithHigh = typosquatFinding('npm', 'pascalcase', {
+      ...empty,
+      findings: [{
+        ruleId: 'supply-download-exec',
+        severity: 'high',
+        source: 'ultraprobe',
+        title: { en: 'x', zhTW: 'x' },
+        description: { en: 'x', zhTW: 'x' },
+        evidence: { file: 'package.json', line: 1, snippet: 'curl | sh' },
+        itemId: 'npm:.',
+      }],
+    })
+    assert.equal(siblingWithHigh?.severity, 'low')
+    const siblingWithLifecycle = typosquatFinding('npm', 'pascalcase', {
+      ...empty,
+      findings: [{
+        ruleId: 'supply-package-lifecycle',
+        severity: 'medium',
+        source: 'ultraprobe',
+        title: { en: 'x', zhTW: 'x' },
+        description: { en: 'x', zhTW: 'x' },
+        evidence: { file: 'package.json', line: 1, snippet: 'postinstall: node setup.js' },
+        itemId: 'npm:.',
+      }],
+    })
+    assert.equal(siblingWithLifecycle?.severity, 'medium')
+  })
+
+  it('still flags cross-scope and scope-to-unscoped look-alikes', () => {
+    const cross = findTyposquat('npm', '@esbuild-linux/arm64')
+    assert.ok(cross)
+    const unscoped = findTyposquat('npm', 'esbuild-linux-arm64')
+    if (!isPopularPackage('npm', 'esbuild-linux-arm64')) {
+      assert.ok(unscoped)
+    }
+    const babel = findTyposquat('npm', 'babel-core')
+    assert.ok(babel)
+    assert.equal(babel?.popular, '@babel/core')
+  })
+
+  it('still flags classic typosquat names', () => {
+    const classics: Array<{ ecosystem: 'npm' | 'pypi'; name: string; popular: string }> = [
+      { ecosystem: 'npm', name: 'crossenv', popular: 'cross-env' },
+      { ecosystem: 'pypi', name: 'reqeusts', popular: 'requests' },
+      { ecosystem: 'npm', name: 'cross-env.js', popular: 'cross-env' },
+      { ecosystem: 'npm', name: 'lodahs', popular: 'lodash' },
+      { ecosystem: 'npm', name: 'electorn', popular: 'electron' },
+      { ecosystem: 'npm', name: 'colour-name', popular: 'color-name' },
+    ]
+    for (const entry of classics) {
+      const hit = findTyposquat(entry.ecosystem, entry.name)
+      assert.ok(hit, `expected ${entry.name} to be flagged`)
+      assert.equal(
+        entry.ecosystem === 'pypi' ? pep503Normalize(hit?.popular ?? '') : hit?.popular,
+        entry.popular,
+      )
+    }
+  })
+
+  it('records curated popular-list extras so regeneration cannot drop them', () => {
+    const file = JSON.parse(readFileSync(new URL('../src/supply/popular-packages.json', import.meta.url), 'utf8'))
+    assert.equal(file.npm.length, 4002)
+    assert.equal(file.pypi.length, 4000)
+    assert.deepEqual(file.curatedExtra.npm.map(entry => entry.name), ['discord.js', 'express-validator'])
+    assert.ok(file.curatedExtra.npm.every(entry => typeof entry.why === 'string' && entry.why.length > 0))
+    assert.deepEqual(file.curatedExtra.pypi, [])
+    assert.equal(isPopularPackage('npm', 'discord.js'), true)
+    assert.equal(isPopularPackage('npm', 'express-validator'), true)
+  })
+
+  it('flags historically reported npm and PyPI typosquat names', () => {
+    // Sources:
+    // - npm, August 2017 crossenv incident: https://blog.npmjs.org/post/163723642530/crossenv-malware-on-the-npm-registry
+    // - CVE-2017-16074 / Snyk npm:crossenv:20170802
+    // - PyPI colourama clipboard hijacker: https://tag-security.cncf.io/community/catalog/compromises/2018/colourama/
+    // - Snyk SNYK-PYTHON-COLOURAMA-72537
+    // - PyPI jeIlyfish and python3-dateutil, December 2019: https://snyk.io/blog/malicious-packages-found-to-be-typo-squatting-in-pypi/
+    // - Slovak National Security Authority PyPI advisory, 2017: setup-tools, mumpy, and related names
+    //   https://www.nbu.gov.sk/skcsirt-sa-20170909-pypi/
+    // - EuroS&PW 2020 typosquatting table: colourama, djanga, setuptool, virtualnv, matplotlip
+    //   https://doi.org/10.1109/eurospw51379.2020.00074
+    const corpus: Array<{ ecosystem: 'npm' | 'pypi'; name: string }> = [
+      { ecosystem: 'npm', name: 'crossenv' },
+      { ecosystem: 'npm', name: 'cross-env.js' },
+      { ecosystem: 'npm', name: 'jquery.js' },
+      { ecosystem: 'npm', name: 'd3.js' },
+      { ecosystem: 'npm', name: 'lodahs' },
+      { ecosystem: 'npm', name: 'electorn' },
+      { ecosystem: 'npm', name: 'colour-name' },
+      { ecosystem: 'pypi', name: 'jeIlyfish' },
+      { ecosystem: 'pypi', name: 'python3-dateutil' },
+      { ecosystem: 'pypi', name: 'colourama' },
+      { ecosystem: 'pypi', name: 'reqeusts' },
+      { ecosystem: 'pypi', name: 'setup-tools' },
+      { ecosystem: 'pypi', name: 'setuptool' },
+      { ecosystem: 'pypi', name: 'mumpy' },
+      { ecosystem: 'pypi', name: 'djanga' },
+      { ecosystem: 'pypi', name: 'virtualnv' },
+      { ecosystem: 'pypi', name: 'matplotlip' },
+      { ecosystem: 'pypi', name: 'python-dateutils' },
+    ]
+    assert.ok(corpus.length >= 10 && corpus.length <= 20)
+    for (const entry of corpus) {
+      assert.equal(isPopularPackage(entry.ecosystem, entry.name), false, `${entry.name} should not be popular`)
+      const hit = findTyposquat(entry.ecosystem, entry.name)
+      assert.ok(hit, `expected historically reported name ${entry.name} to be flagged`)
+    }
   })
 })
 

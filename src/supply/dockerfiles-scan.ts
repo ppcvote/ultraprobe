@@ -516,12 +516,12 @@ function typosquatFindings(
       if (!hit) continue
       findings.push({
         ruleId: 'supply-package-typosquat',
-        severity: typosquatSeverity([...existing, ...findings]),
+        severity: typosquatSeverity([...existing, ...findings], hit),
         source: 'ultraprobe',
         title: { en: 'Package name looks like a popular package', zhTW: '套件名稱近似熱門套件' },
         description: {
-          en: `${hit.name} looks like popular package ${hit.popular}. UltraProbe compared the name with a bundled offline list and did not query a registry for this check.`,
-          zhTW: `${hit.name} 看起來像熱門套件 ${hit.popular}。UltraProbe 用內建離線清單比對名稱，這項檢查不會查 registry。`,
+          en: `${hit.name} looks like popular package ${hit.popular}.${hit.sibling ? ' This may be an unrelated sibling package.' : ''} UltraProbe compared the name with a bundled offline list and did not query a registry for this check.`,
+          zhTW: `${hit.name} 看起來像熱門套件 ${hit.popular}。${hit.sibling ? '這也可能是不相關的兄弟套件。' : ''}UltraProbe 用內建離線清單比對名稱，這項檢查不會查 registry。`,
         },
         evidence: { file, line: instruction.line, snippet: `${hit.name} ~ ${hit.popular} (${hit.reason})` },
         itemId,

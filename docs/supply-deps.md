@@ -49,7 +49,7 @@ A name that is already on the popular list is never flagged, even when another p
 
 Allowlist a finding with the existing `--baseline` file. There is no separate typosquat config. `--update-baseline` records the fingerprint the same way as other supply findings.
 
-The bundled lists are the top 4,000 npm names by downloads from the [ecosyste.ms Packages API](https://packages.ecosyste.ms/docs) (`GET /api/v1/registries/npmjs.org/package_names?sort=downloads&order=desc`) and the top 4,000 PyPI names from [Top PyPI Packages](https://hugovk.dev/top-pypi-packages/). Rebuild them with `node scripts/generate-popular-packages.mjs`.
+The bundled lists are the top 4,000 npm names by downloads from the [ecosyste.ms Packages API](https://packages.ecosyste.ms/docs) (`GET /api/v1/registries/npmjs.org/package_names?sort=downloads&order=desc`) and the top 4,000 PyPI names from [Top PyPI Packages](https://hugovk.dev/top-pypi-packages/). A small curated extra list is merged after those snapshots and recorded in the JSON `curatedExtra` field. Rebuild them with `node scripts/generate-popular-packages.mjs`.
 
 ## GitHub Action
 
