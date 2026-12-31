@@ -34,7 +34,7 @@ export interface MonthlyReport {
   trend: MonthlyPoint[]
 }
 
-function loadSnapshots(historyDir: string): MonitorSnapshot[] {
+export function loadSnapshots(historyDir: string): MonitorSnapshot[] {
   const files = readdirSync(historyDir).filter(name => name.endsWith('.json')).sort()
   const snaps: MonitorSnapshot[] = []
   for (const name of files) {
@@ -62,7 +62,7 @@ function monthOf(timestamp: string): string {
   return timestamp.slice(0, 7)
 }
 
-function previousMonth(period: string): string | undefined {
+export function previousMonth(period: string): string | undefined {
   const match = /^(\d{4})-(\d{2})$/.exec(period)
   if (!match) return undefined
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 2, 1))

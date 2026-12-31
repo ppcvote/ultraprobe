@@ -9,6 +9,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { buildComplianceReport, detectReportLang, formatComplianceJson, formatComplianceMarkdown } from '../compliance/report.js'
 import { buildMonthlyReport, formatMonthlyHtml, formatMonthlyJson, formatMonthlyMarkdown } from './monthly.js'
+import { buildOwnerReport } from './owner.js'
+import { formatOwnerHtml, formatOwnerMarkdown, loadLogo } from './owner-format.js'
 
 type OptionValue = string | boolean | undefined
 
@@ -33,6 +35,9 @@ function runMonthly(argv: string[]): void {
     format: { type: 'string', default: 'md' },
     out: { type: 'string' },
     period: { type: 'string' },
+    audience: { type: 'string' },
+    'brand-name': { type: 'string' },
+    'brand-logo': { type: 'string' },
   } as const
   const { values } = parseArgs({ args: argv, options, strict: false })
   rejectUnknown(values, options)
@@ -41,7 +46,29 @@ function runMonthly(argv: string[]): void {
   if (!['md', 'markdown', 'html', 'json'].includes(format)) {
     throw new Error(`Invalid --format "${format}": expected md, html, or json.`)
   }
-  const report = buildMonthlyReport(resolve(String(values.history)), lang, typeof values.period === 'string' ? values.period : undefined)
+  if (values.audience !== undefined && values.audience !== 'owner') {
+    throw new Error('Invalid --audience. Use --audience owner or omit it for the standard report.')
+  }
+  const history = resolve(String(values.history))
+  const period = typeof values.period === 'string' ? values.period : undefined
+  if (values.audience === 'owner') {
+    if (format === 'json') throw new Error('--audience owner supports md and html only.')
+    for (const key of ['brand-name', 'brand-logo', 'period'] as const) {
+      const value = values[key]
+      if (value !== undefined && (typeof value !== 'string' || !value.trim() || value.startsWith('--'))) {
+        throw new Error(`Expected a value for --${key}.`)
+      }
+    }
+    const report = buildOwnerReport(history, lang, period)
+    const name = String(values['brand-name'] ?? 'UltraProbe').trim()
+    const logo = values['brand-logo'] ? loadLogo(String(values['brand-logo'])) : undefined
+    const render = format === 'html' ? formatOwnerHtml : formatOwnerMarkdown
+    return writeOut(render(report, name, logo), typeof values.out === 'string' ? values.out : undefined)
+  }
+  if (values['brand-name'] !== undefined || values['brand-logo'] !== undefined) {
+    throw new Error('Brand options require --audience owner.')
+  }
+  const report = buildMonthlyReport(history, lang, period)
   const text = format === 'html' ? formatMonthlyHtml(report) : format === 'json' ? formatMonthlyJson(report) : formatMonthlyMarkdown(report)
   writeOut(text, typeof values.out === 'string' ? values.out : undefined)
 }

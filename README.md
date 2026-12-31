@@ -129,6 +129,8 @@ ultraprobe help                Show help
 
 `ultraprobe monitor init` writes `.github/workflows/ultraprobe-monitor.yml`. `monitor run` stays offline unless you pass `--online` (CISA KEV) or `--online --atr`. Paths listed in `.ultraprobe/monitor.json` (`exclude`) or passed with `--exclude` are skipped. Monitor baseline, history, and output files, including a restored previous baseline, are skipped by default. `report monthly` defaults to Traditional Chinese. `report compliance` is a reference mapping, not certification or legal advice.
 
+For a printable client summary, see the [monthly owner report guide](docs/monthly-owner.md) and the [fictional example](examples/monthly-owner-en.html).
+
 ### Scan Options
 
 | Flag | Short | Description |
