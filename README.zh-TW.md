@@ -93,6 +93,9 @@ CLEAN        skill      SKILL.md
 - 只掃描這次變更新增或改版的套件：[docs/supply-deps.md](./docs/supply-deps.md)。
 - `--deps` 會讀 `pnpm-lock.yaml`（v6/v9）、`yarn.lock`（classic 與 Berry）、`uv.lock`、`poetry.lock` 的確切版本：[docs/supply-deps.md](./docs/supply-deps.md)。
 - GitHub Action 會寫 Markdown job summary（`summary-lang` 為 `en` 或 `zh-TW`），並可選擇貼一則固定 PR 留言（`pr-comment`；需要 `pull-requests: write`；fork PR 與 HTTP 403 會略過；拒絕 `pull_request_target`；只在留言時傳入 token；deps 掃描只跑一次）：[docs/github-action.md](./docs/github-action.md)。
+- MCP 工具 `scan_deps` 執行與 `--deps` 相同的掃描。路徑與 git 根目錄必須落在伺服器根目錄內；以 `-` 開頭的 `base` 會被拒絕；`--offline` 會隱藏這個工具：[docs/mcp-server.md](./docs/mcp-server.md)。
+- GitHub Action 輸入 `scan-rules` 與 `scan-mcp-config` 預設關閉。MCP 稽核只讀儲存庫內的 `.mcp.json`、`.cursor/mcp.json`、`.vscode/mcp.json`。把目錄傳給 `--mcp-config` 時，也只稽核這些專案檔：[docs/github-action.md](./docs/github-action.md)。
+- 後續實測修正：Yarn Berry metadata 10、pnpm 帶 peer 後綴的版本、外掛 `.mcp.json` 的遠端項目、從其他工作目錄使用 `scan_deps --root`，以及兩項誤報修正：[docs/supply-deps.md](./docs/supply-deps.md)。
 - 稽核用戶端已設定的 MCP 伺服器，而且不會啟動那些伺服器：[docs/mcp-config-audit.md](./docs/mcp-config-audit.md)。
 - 用 `ultraprobe supply --rules`、MCP `scan_rules` 或寫入時的 hook 掃描代理指令檔：[docs/rules-scan.md](./docs/rules-scan.md)。
 
