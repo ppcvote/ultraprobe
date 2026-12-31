@@ -29,6 +29,7 @@ import { runOutage } from './outage/cli.js'
 import { runScore } from './score/cli.js'
 import { runBadge } from './badge/cli.js'
 import { runGuard } from './guard/cli.js'
+import { runMcpCli } from './mcp/cli.js'
 
 const OUTPUT_FORMATS: readonly OutputFormat[] = ['table', 'json', 'sarif']
 
@@ -45,6 +46,7 @@ ${cyan('USAGE')}
   ultraprobe score  <results.json...>  Risk score from scan/supply JSON
   ultraprobe badge  <results.json...>  SVG badge + attestation JSON
   ultraprobe guard  <command>    Runtime defense for coding agents
+  ultraprobe mcp    [--root path]  MCP server for coding agents (stdio)
   ultraprobe version             Print version
   ultraprobe help                Show this help
 
@@ -461,6 +463,9 @@ export function run(): void {
       break
     case 'guard':
       handleAsync(runGuard(args.slice(1)))
+      break
+    case 'mcp':
+      handleAsync(runMcpCli(args.slice(1)))
       break
     case 'version':
     case '--version':
