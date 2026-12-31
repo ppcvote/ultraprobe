@@ -39,6 +39,7 @@ import { runBadge } from './badge/cli.js'
 import { runGuard } from './guard/cli.js'
 import { runMcpCli } from './mcp/cli.js'
 import { runHooksCli } from './hooks/cli.js'
+import { runInitCli } from './init/cli.js'
 
 const OUTPUT_FORMATS: readonly OutputFormat[] = ['table', 'json', 'sarif']
 
@@ -60,6 +61,7 @@ ${cyan('USAGE')}
   ultraprobe guard  <command>    Runtime defense for coding agents
   ultraprobe mcp    [--root path] [--offline]  MCP server for coding agents (stdio)
   ultraprobe hooks  <command>    Print or install agent hooks that scan before trust
+  ultraprobe init   [path]       Detect the repo and propose a GitHub workflow
   ultraprobe version             Print version
   ultraprobe help                Show this help
 
@@ -110,6 +112,8 @@ ${cyan('EXAMPLES')}
   ultraprobe supply --mcp-config .cursor/mcp.json --offline
   ultraprobe supply --deps --base origin/main --lang en
   ultraprobe supply --rules --lang en
+  ultraprobe init
+  ultraprobe init --write
   ultraprobe monitor init
   ultraprobe monitor run --out .ultraprobe/current.json
   ultraprobe report monthly --lang zh
@@ -602,6 +606,14 @@ export function run(): void {
       break
     case 'hooks':
       handleAsync(runHooksCli(args.slice(1)))
+      break
+    case 'init':
+      try {
+        runInitCli(args.slice(1))
+      } catch (err) {
+        process.stderr.write(`Error: ${err instanceof Error ? err.message : String(err)}\n`)
+        process.exit(2)
+      }
       break
     case 'version':
     case '--version':
