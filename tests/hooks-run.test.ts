@@ -238,6 +238,8 @@ const PR_TARGET_PINNED = [
   'on:',
   '  pull_request_target:',
   '    types: [opened]',
+  'permissions:',
+  '  contents: read',
   'jobs:',
   '  build:',
   '    runs-on: ubuntu-latest',

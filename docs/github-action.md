@@ -12,7 +12,7 @@ The Markdown is produced by `ultraprobe report action --from <payload.json> --fo
 | `pr-comment` | `false` | On `pull_request`, create or update one sticky comment with the same summary. |
 | `scan-rules` | `false` | Scan agent instruction files in the workspace with `ultraprobe supply --rules`. Offline. |
 | `scan-mcp-config` | `false` | Audit repo-local MCP configs with `ultraprobe supply --mcp-config <workspace> --offline`. Never reads the runner home directory. |
-| `scan-workflows` | `false` | Scan GitHub Actions workflow and composite action `uses:` pins with `ultraprobe supply --workflows`. Offline. On `pull_request`, report only `uses:` lines changed versus the PR base. |
+| `scan-workflows` | `false` | Scan GitHub Actions workflow and composite action files with `ultraprobe supply --workflows`. Offline. On `pull_request`, report only findings that are new versus the PR base. |
 | `baseline` | empty | Path to a findings baseline. Passed through as `--baseline`. Empty still loads `.ultraprobe-baseline.json` when that file is present. On `pull_request`, the action loads this path from the base commit, not from the pull request head. See [baseline.md](./baseline.md). |
 
 Other inputs are listed in the README Action table.
@@ -23,7 +23,7 @@ Other inputs are listed in the README Action table.
 
 `scan-rules` runs `ultraprobe supply --rules` on the workspace. `scan-mcp-config` runs `ultraprobe supply --mcp-config <workspace> --offline` and only considers repo-local files: `.mcp.json`, `.cursor/mcp.json`, and `.vscode/mcp.json`. The action points `HOME`, `USERPROFILE`, `APPDATA`, `XDG_CONFIG_HOME`, and `CLAUDE_CONFIG_DIR` at an empty temporary directory for that scan, then refuses any config path outside the workspace.
 
-`scan-workflows` runs `ultraprobe supply --workflows` on the workspace. On `pull_request`, it passes `--base` with the same compare ref as `scan-deps` (the PR base SHA, or `GITHUB_BASE_REF` when the SHA is missing) so only added or changed `uses:` lines are reported. On other events it scans every discovered `uses:` line. The scan stays offline and never resolves a tag to a commit SHA.
+`scan-workflows` runs `ultraprobe supply --workflows` on the workspace. On `pull_request`, it passes `--base` with the same compare ref as `scan-deps` (the PR base SHA, or `GITHUB_BASE_REF` when the SHA is missing) so only findings that are new versus the PR base are reported. On other events it scans every discovered workflow file. The scan stays offline and never resolves a tag to a commit SHA.
 
 These scans use the existing supply gate `--fail-on high`. A high or critical finding sets the action exit code to `1`. Secret values from MCP configs never appear in the job log, SARIF, job summary, or sticky comment. Those reports name the key and the file only.
 

@@ -153,7 +153,8 @@ describe('workflow uses: findings', () => {
 
   it('treats SHA pins with #v4 or # v4.1.1 comments as clean', () => {
     const report = scanWorkflows(join(ROOT, 'realworld/.github/workflows/sha-hash-comment.yml'))
-    assert.equal(report.findings.length, 0)
+    assert.equal(report.findings.filter(f => f.ruleId === 'supply-workflow-sha-comment').length, 0)
+    assert.equal(report.findings.filter(f => f.ruleId.startsWith('supply-workflow-') && f.ruleId !== 'supply-workflow-permissions-missing').length, 0)
   })
 
   it('resolves YAML anchors and aliases on uses: lines', () => {
