@@ -12,9 +12,13 @@ inputs:
     required: false
     default: ''
   url:
-    description: URL to scan for AI-readiness. This is the only input that sends a network request.
+    description: URL to scan for AI-readiness. This input sends a network request.
     required: false
     default: ''
+  scan-deps:
+    description: On pull_request, scan npm and PyPI packages the change adds or bumps against the PR base. Off by default. Uses the official registries.
+    required: false
+    default: 'false'
   threshold:
     description: Minimum score to pass, 0 to 100. The action fails when the score is below this value.
     required: false
@@ -62,6 +66,8 @@ runs:
         INPUT_URL: ${{ inputs.url }}
         INPUT_THRESHOLD: ${{ inputs.threshold }}
         INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_SCAN_DEPS: ${{ inputs.scan-deps }}
+        PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       run: bash "$ACTION_PATH/.github/actions/scan.sh"
 
     - name: Upload SARIF

@@ -99,12 +99,41 @@ export interface PackageScanInfo {
   integrity: PackageIntegrity
 }
 
+export interface DepsScanSummary {
+  base: string
+  compare: string
+  maxPackages: number
+  scanned: Array<{
+    ecosystem: 'npm' | 'pypi'
+    name: string
+    version: string
+    spec: string
+    findings: number
+    highest: Severity | null
+  }>
+  skipped: Array<{
+    ecosystem: 'npm' | 'pypi'
+    name: string
+    spec: string
+    reason: string
+    file: string
+  }>
+  failed: Array<{
+    ecosystem: 'npm' | 'pypi'
+    name: string
+    spec: string
+    error: string
+  }>
+}
+
 export interface SupplyReport {
   version: string
   timestamp: string
   input: { path: string }
   /** Present when the scan downloaded a published npm or PyPI package. */
   package?: PackageScanInfo
+  /** Present when `--deps` scanned added or bumped packages. */
+  deps?: DepsScanSummary
   items: SupplyItem[]
   findings: SupplyFinding[]
   sources: SourceStatus[]

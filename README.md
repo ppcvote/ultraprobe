@@ -232,7 +232,7 @@ ultraprobe badge scan.json supply.json --out-dir .
 
 ## Supply-chain scan
 
-`ultraprobe supply <path>` reads a skill folder (`SKILL.md` and its scripts), MCP server code or config, or an npm / PyPI package folder. It does not install, import, or execute anything it finds. A path scan is offline and deterministic. `ultraprobe supply npm:<name>[@version]` and `ultraprobe supply pypi:<name>[==version]` download the published archive from the official registry, verify its integrity hash, and scan the extracted files. See [docs/supply-output.md](./docs/supply-output.md).
+`ultraprobe supply <path>` reads a skill folder (`SKILL.md` and its scripts), MCP server code or config, or an npm / PyPI package folder. It does not install, import, or execute anything it finds. A path scan is offline and deterministic. `ultraprobe supply npm:<name>[@version]` and `ultraprobe supply pypi:<name>[==version]` download the published archive from the official registry, verify its integrity hash, and scan the extracted files. `ultraprobe supply --deps` scans only packages a change adds or bumps. See [docs/supply-output.md](./docs/supply-output.md) and [docs/supply-deps.md](./docs/supply-deps.md).
 
 `ultraprobe supply --mcp-config [path]` audits MCP servers listed in Claude Desktop, Claude Code, Cursor, and VS Code config files, without executing those servers. See [docs/mcp-config-audit.md](./docs/mcp-config-audit.md).
 
@@ -672,12 +672,13 @@ jobs:
 |-------|---------|---------|
 | `file` | | Prompt or tool-description file to scan |
 | `prompt` | | Inline prompt text |
-| `url` | | URL to scan. This is the only input that sends a network request |
+| `url` | | URL to scan. This input sends a network request |
+| `scan-deps` | `false` | On `pull_request`, scan packages the change adds or bumps against the PR base |
 | `threshold` | `60` | Minimum score to pass. The action fails below this value |
 | `sarif-file` | `ultraprobe.sarif` | Where the SARIF report is written |
 | `upload-sarif` | `true` | Upload SARIF to GitHub code scanning. Needs `security-events: write` |
 
-Give at least one of `file`, `prompt`, or `url`. The action prints the table report in the job log. Set `upload-sarif: 'false'` when code scanning is unavailable, for example on a private repository without GitHub Code Security. The scan itself stays offline unless you pass `url`.
+Give at least one of `file`, `prompt`, or `url`, or set `scan-deps: 'true'` on a pull request. The action prints the table report in the job log. Set `upload-sarif: 'false'` when code scanning is unavailable, for example on a private repository without GitHub Code Security. The prompt scan stays offline unless you pass `url`. `scan-deps` talks to the official npm and PyPI registries.
 
 > 中文：其他專案可以在自己的 workflow 裡用這個 Action 跑 `ultraprobe scan`，並把 SARIF 上傳到 GitHub code scanning。請釘選 commit SHA 或含有 `action.yml` 的發行標籤。上傳需要 `security-events: write`；沒有 code scanning 時把 `upload-sarif` 設成 `false`。只有傳入 `url` 才會連網。
 

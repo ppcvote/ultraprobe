@@ -33,6 +33,7 @@ const KNOWN = new Set([
   '--out-dir', '--stdout', '--date',
   '--agent', '--mode', '--policy', '--log', '--no-atr', '--write', '--project', '--json',
   '--help', '--version', '--offline',
+  '--deps', '--base', '--max-packages',
   '--no-llm', '--analyzers', '--tools', '--rm', '--yes', '--user',
   '--mcp-config', '--max-servers',
 ])
