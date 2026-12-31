@@ -8,7 +8,7 @@
 import { basename } from 'node:path'
 
 export type DepEcosystem = 'npm' | 'pypi'
-export type DepSkipKind = 'git' | 'file' | 'url' | 'workspace' | 'other'
+export type DepSkipKind = 'git' | 'file' | 'url' | 'workspace' | 'catalog' | 'lockfile' | 'other'
 
 export interface DeclaredDep {
   ecosystem: DepEcosystem
@@ -35,6 +35,8 @@ export function isManifestPath(rel: string): boolean {
     || base === 'package-lock.json'
     || base === 'npm-shrinkwrap.json'
     || base === 'pyproject.toml'
+    || base === 'pnpm-lock.yaml'
+    || base === 'yarn.lock'
   ) return true
   return /^requirements.*\.txt$/i.test(base)
 }
@@ -61,6 +63,7 @@ export function classifyNpmSpec(spec: string): { skip?: DepSkipKind; pinned?: st
   const value = spec.trim()
   if (value === '') return { skip: 'other' }
   const lower = value.toLowerCase()
+  if (lower.startsWith('catalog:')) return { skip: 'catalog' }
   if (lower.startsWith('workspace:')) return { skip: 'workspace' }
   if (lower.startsWith('file:') || lower.startsWith('link:') || lower.startsWith('portal:')) return { skip: 'file' }
   if (
@@ -120,13 +123,23 @@ function parseNpmBlock(file: string, block: unknown, out: DeclaredDep[]): void {
     const classified = classifyNpmSpec(spec)
     addDep(out, {
       ecosystem: 'npm',
-      name,
+      name: npmAliasTarget(spec) ?? name,
       spec,
       pinned: classified.pinned,
       skip: classified.skip,
       file,
     })
   }
+}
+
+function npmAliasTarget(spec: string): string | undefined {
+  const value = spec.trim()
+  if (!value.toLowerCase().startsWith('npm:')) return undefined
+  const rest = value.slice(4)
+  if (!rest) return undefined
+  const at = rest.startsWith('@') ? rest.indexOf('@', 1) : rest.lastIndexOf('@')
+  const target = at > 0 ? rest.slice(0, at) : rest
+  return target || undefined
 }
 
 export function parsePackageJson(file: string, text: string): DeclaredDep[] {
@@ -168,6 +181,11 @@ function classifyLockResolved(resolved: string | undefined, link: boolean): DepS
   return undefined
 }
 
+function isNodeModulesLockPath(pkgPath: string): boolean {
+  const posix = pkgPath.replace(/\\/g, '/')
+  return posix === 'node_modules' || posix.startsWith('node_modules/') || posix.includes('/node_modules/')
+}
+
 function parseLockPackages(file: string, packages: Record<string, unknown>, out: DeclaredDep[]): void {
   for (const [pkgPath, meta] of Object.entries(packages)) {
     if (!pkgPath) continue
@@ -177,7 +195,10 @@ function parseLockPackages(file: string, packages: Record<string, unknown>, out:
     if (!name) continue
     const version = typeof rec.version === 'string' ? rec.version : undefined
     const resolved = typeof rec.resolved === 'string' ? rec.resolved : undefined
-    const skip = classifyLockResolved(resolved, rec.link === true)
+    // Workspace folders such as packages/app are local, even when the lockfile records a name.
+    const skip = !isNodeModulesLockPath(pkgPath)
+      ? 'workspace'
+      : classifyLockResolved(resolved, rec.link === true)
     addDep(out, {
       ecosystem: 'npm',
       name,
@@ -239,7 +260,8 @@ function parseRequirementLine(file: string, raw: string, out: DeclaredDep[]): vo
     }
     return
   }
-  const classified = classifyPypiSpec(line)
+  const requirement = line.split(';')[0]?.trim() ?? line
+  const classified = classifyPypiSpec(requirement)
   const name = classified.name
   if (!name) return
   addDep(out, {
@@ -260,9 +282,9 @@ export function parseRequirements(file: string, text: string): DeclaredDep[] {
 
 function quotedStrings(block: string): string[] {
   const out: string[] = []
-  const re = /["']([^"']+)["']/g
+  const re = /"([^"]*)"|'([^']*)'/g
   let match: RegExpExecArray | null
-  while ((match = re.exec(block))) out.push(match[1])
+  while ((match = re.exec(block))) out.push(match[1] ?? match[2] ?? '')
   return out
 }
 
@@ -339,6 +361,15 @@ export function parseManifest(file: string, text: string): DeclaredDep[] {
   if (base === 'package-lock.json' || base === 'npm-shrinkwrap.json') return parsePackageLock(file, text)
   if (base === 'pyproject.toml') return parsePyproject(file, text)
   if (/^requirements.*\.txt$/i.test(base)) return parseRequirements(file, text)
+  if (base === 'pnpm-lock.yaml' || base === 'yarn.lock') {
+    return [{
+      ecosystem: 'npm',
+      name: base,
+      spec: base,
+      skip: 'lockfile',
+      file,
+    }]
+  }
   return []
 }
 

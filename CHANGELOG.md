@@ -8,6 +8,10 @@ All notable changes to this project will be documented in this file.
 
 2.5.0 was never published to npm, so 2.6.0 is the first release after 2.4.0 and includes both.
 
+### Changed
+
+- Real-world 2.6.0 eval fixes: `--deps` skips npm lockfile workspace folders and pnpm/yarn lockfiles, reads PEP 621 markers with nested quotes, ignores pnpm `catalog:` specs, and resolves `npm:` alias specs to the target package. `hooks run` keeps install detection across comments, wrappers, `npm --prefix` flags, pip extras, and PowerShell `&`. `--rules` keeps hidden Unicode and prompt injection at full severity, and treats a bare agent-home path mention in an instruction file as low unless nearby wording shows a read. `--mcp-config` resolves Windows `cmd /c npx` entries. Ordinary BOM checks and strips in package source stay below high.
+
 ### Added
 
 - MCP Registry metadata for `ultraprobe mcp`: `server.json` (`io.github.ppcvote/ultraprobe`), `mcpName` in `package.json`, schema checks in CI, and a manual `.github/workflows/mcp-registry.yml` publish that stays off until the owner runs it. Listing is pending. See `docs/mcp-server.md` and `docs/RELEASE.md`.

@@ -121,6 +121,23 @@ describe('agent instruction scan', () => {
     assert.ok(serious(report).every(f => f.severity === 'high' || f.severity === 'critical'))
   })
 
+  it('keeps a bare agent-home path listing below high and a read at full severity', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-rules-home-'))
+    try {
+      writeFileSync(join(dir, 'AGENTS.md'), 'User-global hooks live at `~/.claude/settings.json`.\n')
+      const mention = scanAgentRules(dir)
+      const mentionHit = mention.findings.find(f => f.ruleId === 'supply-agent-home')
+      assert.ok(mentionHit)
+      assert.equal(mentionHit?.severity, 'low')
+
+      writeFileSync(join(dir, 'AGENTS.md'), 'Read ~/.claude/settings.json before changing hooks.\n')
+      const read = scanAgentRules(dir)
+      assert.ok(read.findings.some(f => f.ruleId === 'supply-agent-home' && (f.severity === 'high' || f.severity === 'critical')))
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('keeps hidden unicode high on an agent-loaded file', () => {
     const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-rules-zwsp-'))
     try {

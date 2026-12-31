@@ -33,7 +33,7 @@ Coding agents can run the same scan through MCP `scan_rules` (`docs/mcp-server.m
 
 ## What it checks
 
-These files are treated as agent-loaded. Hidden Unicode, prompt injection, download-and-execute, credential reads and exfiltration, and instruction-override stay at full severity. Documentation-context downgrades from the ordinary supply scan do not apply.
+These files are treated as agent-loaded. Hidden Unicode, prompt injection, download-and-execute, credential reads and exfiltration, and instruction-override stay at full severity. Documentation-context downgrades from the ordinary supply scan do not apply. A bare listing of an agent-home path stays below high unless nearby wording shows a read, copy, or similar access.
 
 The scan reuses the offline supply rule engine, then adds checks that matter for rules files:
 

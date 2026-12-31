@@ -18,8 +18,12 @@ const NPM_INSTALL = new Set(['install', 'i', 'add'])
 const NPM_VALUE_FLAGS = new Set([
   '--prefix', '--workspace', '-w', '--omit', '--include', '--install-strategy',
   '--cache', '--registry', '--userconfig', '--globalconfig', '--tag',
-  '--install-links', '--cpu', '--os', '--libc',
+  '--cpu', '--os', '--libc',
 ])
+const NPM_GLOBAL_VALUE_FLAGS = new Set([
+  '--prefix', '--workspace', '-w', '--cache', '--registry', '--userconfig', '--globalconfig',
+])
+const COMMAND_WRAPPERS = new Set(['sudo', 'command', 'time', 'nice', 'nohup', 'env', 'builtin'])
 const PNPM_VALUE_FLAGS = new Set([
   '--dir', '-C', '--filter', '-F', '--workspace-concurrency', '--store-dir',
   '--virtual-store-dir', '--package-import-method', '--reporter',
@@ -97,13 +101,18 @@ function npmTarget(token: string): PackageTarget | null {
     const parsed = parsePackageSpec(spec)
     return { spec: parsed.version ? `npm:${parsed.name}@${parsed.version}` : `npm:${parsed.name}`, ecosystem: 'npm', name: parsed.name }
   } catch {
-    return null
+    try {
+      const parsed = parsePackageSpec(`npm:${name}`)
+      return { spec: `npm:${parsed.name}`, ecosystem: 'npm', name: parsed.name }
+    } catch {
+      return null
+    }
   }
 }
 
 function pypiTarget(token: string): PackageTarget | null {
   if (looksLocalOrUrl(token)) return null
-  const cleaned = token.replace(/\[.*\]$/, '')
+  const cleaned = token.replace(/\[[^\]]*\]/g, '')
   const match = /^([A-Za-z0-9][A-Za-z0-9._-]*)(?:==([A-Za-z0-9._+-]+))?/.exec(cleaned)
   if (!match) return null
   const spec = match[2] ? `pypi:${match[1]}==${match[2]}` : `pypi:${match[1]}`
@@ -150,7 +159,22 @@ function collectPackages(
 function targetsFromArgv(argv: string[]): PackageTarget[] {
   if (argv.length === 0) return []
   let i = 0
+  if (argv[i] === '&') i++
   // Skip env assignments: FOO=bar npm install x
+  while (i < argv.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(argv[i])) i++
+  while (i < argv.length && COMMAND_WRAPPERS.has(basenameCmd(argv[i]))) {
+    const wrapper = basenameCmd(argv[i])
+    i++
+    if (wrapper === 'sudo') {
+      while (i < argv.length && isFlag(argv[i])) {
+        const flag = flagName(argv[i])
+        i++
+        if ((flag === '-u' || flag === '--user' || flag === '-g' || flag === '--group') && i < argv.length && !isFlag(argv[i])) i++
+      }
+    } else if (wrapper === 'env') {
+      while (i < argv.length && (isFlag(argv[i]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(argv[i]))) i++
+    }
+  }
   while (i < argv.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(argv[i])) i++
   if (i >= argv.length) return []
 
@@ -165,9 +189,13 @@ function targetsFromArgv(argv: string[]): PackageTarget[] {
   if (rest.length === 0) return []
 
   if (cmd === 'npm') {
-    const sub = rest[0]
-    if (!NPM_INSTALL.has(sub)) return []
-    return collectPackages(rest, 1, NPM_VALUE_FLAGS, npmTarget, false)
+    let subIdx = 0
+    while (subIdx < rest.length && isFlag(rest[subIdx])) {
+      subIdx = skipFlag(rest, subIdx, NPM_GLOBAL_VALUE_FLAGS) + 1
+    }
+    const sub = rest[subIdx]
+    if (!sub || !NPM_INSTALL.has(sub)) return []
+    return collectPackages(rest, subIdx + 1, NPM_VALUE_FLAGS, npmTarget, false)
   }
   if (cmd === 'pnpm') {
     if (rest[0] !== 'add') return []

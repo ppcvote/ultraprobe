@@ -280,6 +280,10 @@ export function resolveMcpServer(
     return { kind: 'skip', reason: 'docker and other container servers are not scanned' }
   }
 
+  if ((cmd === 'cmd' || cmd === 'cmd.exe') && args[0] && /^\/c$/i.test(args[0]) && args[1]) {
+    return resolveMcpServer({ ...entry, command: args[1], args: args.slice(2) }, options)
+  }
+
   if (cmd === 'npx' || cmd === 'bunx') {
     return resolveNpxLike(args, cmd === 'npx' ? NPX_VALUE_FLAGS : BUNX_VALUE_FLAGS, baseDir, home)
   }

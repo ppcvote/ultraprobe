@@ -229,6 +229,12 @@ function agentHomeReadNearby(text: string, line: number): boolean {
   return DOC_ACCESS.test(current.slice(start, end))
 }
 
+/** Agent-loaded instruction files keep a path mention only when nearby wording shows a read or copy. */
+function agentHomeInstructionNearby(text: string, line: number): boolean {
+  const current = linesOf(text)[line - 1] ?? ''
+  return ACCESS.test(current) || HOME_READ_VERB.test(current) || agentHomeCopyAccess(current)
+}
+
 function agentHomeCopyAccess(line: string): boolean {
   return AGENT_HOME_COPY.test(line) && AGENT_HOME_SECRET.test(line) && /(?:\.claude|\.codex|\.gemini)\b/i.test(line)
 }
@@ -395,6 +401,13 @@ function zwspHidesAscii(sample: string): boolean {
 function csvBomOnly(sample: string): boolean {
   return /\uFEFF/.test(sample)
     && /\b(?:csv|Blob)\b/i.test(sample)
+    && !/[\u200B\u202A-\u202E\u2060-\u2064\u2066-\u2069]/.test(sample)
+}
+
+/** BOM checks, strips, and inserts in parsers or linters are ordinary file handling. */
+function bomHandlingOnly(sample: string): boolean {
+  return /\uFEFF/.test(sample)
+    && /(?:\bBOM\b|byte[- ]order|\bFEFF\b|startsWith|replace|strip|trim|insertTextBeforeRange)/i.test(sample)
     && !/[\u200B\u202A-\u202E\u2060-\u2064\u2066-\u2069]/.test(sample)
 }
 
@@ -834,11 +847,13 @@ export function applyRules(
       let severity = prose && !keepHiddenLive(rule.id) ? downgrade(rule.severity) : rule.severity
       if (messages?.has(ev.line)) severity = 'note'
       if (!agentLoaded && rule.id === 'supply-agent-home' && isDocFile(file) && !agentHomeReadNearby(text, ev.line)) severity = 'low'
+      if (agentLoaded && rule.id === 'supply-agent-home' && isDocFile(file) && !agentHomeInstructionNearby(text, ev.line)) severity = 'low'
       if (rule.id === 'supply-agent-home' && benignInstallMention(text, ev.line)) severity = 'low'
       if (isWorkflow(file) && rule.id === 'supply-privilege-escalation' && !CI_DANGEROUS_SUDO.test(ev.snippet) && (CI_DISK_CLEANUP.test(ev.snippet) || CI_BENIGN_SUDO.test(ev.snippet) || CI_MCP_PUBLISHER_SUDO.test(ev.snippet))) severity = 'low'
       if (isWorkflow(file) && (rule.id === 'supply-download-then-run' || rule.id === 'supply-download-exec') && CI_MCP_PUBLISHER.test(text) && !/\|\s*(?:sudo\s+)?(?:ba)?sh\b/.test(ev.snippet)) severity = 'low'
       if (!agentLoaded && isDocFile(file) && (rule.id === 'supply-ssh-keys' || rule.id === 'supply-cloud-credentials' || rule.id === 'supply-browser-credentials' || rule.id === 'supply-crypto-wallets') && !credentialDocAction(text, ev.line)) severity = 'low'
       if (rule.id === 'supply-persistence' && /(?:completion|yargs|compdef)/i.test(ev.snippet) && /\.bashrc/.test(ev.snippet)) severity = 'low'
+      if (!agentLoaded && rule.id === 'supply-hidden-unicode' && basename(file).toLowerCase() !== 'skill.md' && bomHandlingOnly(linesOf(text)[ev.line - 1] ?? '')) severity = 'low'
       if (!agentLoaded && isTestPath(file) && (rule.id === 'supply-prompt-injection' || rule.id === 'supply-hidden-unicode')) severity = 'note'
       if (!agentLoaded && documentationContext(file, text, ev.line, rule.id, options.referenced === true)) severity = 'low'
       findings.push({

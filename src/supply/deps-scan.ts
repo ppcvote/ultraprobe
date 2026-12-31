@@ -77,6 +77,8 @@ function skipReason(dep: DeclaredDep): string | null {
   if (dep.skip === 'file') return 'file dependency'
   if (dep.skip === 'url') return 'url dependency'
   if (dep.skip === 'workspace') return 'workspace dependency'
+  if (dep.skip === 'catalog') return 'catalog dependency'
+  if (dep.skip === 'lockfile') return 'unsupported lockfile'
   if (dep.skip) return `${dep.skip} dependency`
   return null
 }
