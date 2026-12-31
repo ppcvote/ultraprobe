@@ -100,6 +100,8 @@ ultraprobe scan --url https://example.com
 
 你可以看[老闆版月報範例](examples/monthly-owner-zh.html)，或照[月報指南](docs/monthly-owner.md)產生可列印的公司月報。
 
+用 `ultraprobe outage example.com` 比較你和外地的連線、查看路由變動，並檢查網站、DNS 和信箱是否共用網路。查詢會把公開網域送到 Globalping。這項檢查無法阻擋攻擊。請看[診斷與月報使用說明](docs/outage.zh-TW.md)和[虛構範例](examples/outage.txt)。
+
 ## 結束碼
 
 | 指令 | `0` | `1` | `2` |

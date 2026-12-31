@@ -3,6 +3,9 @@ import { diffFindings } from '../monitor/diff.js'
 import { SEVERITY_RANK, type NormalizedFinding } from '../monitor/types.js'
 import { loadSnapshots, previousMonth } from './monthly.js'
 import { actionFor } from './owner-actions.js'
+import { recommendations } from '../outage/health.js'
+import { publicName } from '../outage/network.js'
+import type { Outage } from '../outage/cli.js'
 
 function counts(findings: NormalizedFinding[]) {
   return {
@@ -51,7 +54,24 @@ function summary(zh: boolean, findings?: NormalizedFinding[]): string {
     : `${subject} review at the next routine check.`
 }
 
-export function buildOwnerReport(history: string, lang: ReportLang, requested?: string) {
+function connectivity(raw: unknown, period: string, zh: boolean) {
+  if (raw === undefined) return
+  const check = raw as Outage
+  if (check?.kind !== 'ultraprobe-outage' || typeof check.domain !== 'string' || !publicName(check.domain)
+    || typeof check.checkedAt !== 'string' || !Number.isFinite(Date.parse(check.checkedAt))
+    || new Date(check.checkedAt).toISOString() !== check.checkedAt
+    || !['shared', 'distributed', 'unknown'].includes(check.health?.concentration)
+    || !['review', 'clear', 'unknown', 'unverified'].includes(check.health?.exposure)) {
+    throw new Error('Invalid --outage file. Use ultraprobe outage --json.')
+  }
+  if (check.checkedAt.slice(0, 7) !== period) throw new Error('--outage check must match the report month (UTC).')
+  return {
+    title: zh ? '連線體質' : 'Connectivity health',
+    lines: [check.domain + ' · ' + check.checkedAt, ...recommendations(check.health, zh)],
+  }
+}
+
+export function buildOwnerReport(history: string, lang: ReportLang, requested?: string, outage?: unknown) {
   const zh = lang === 'zh'
   const snapshots = loadSnapshots(history)
   const period = requested ?? snapshots.at(-1)?.timestamp.slice(0, 7) ?? new Date().toISOString().slice(0, 7)
@@ -83,6 +103,7 @@ export function buildOwnerReport(history: string, lang: ReportLang, requested?: 
   })
   return {
     zh, period, actions, rows, resolved: diff?.resolved ?? [],
+    connectivity: connectivity(outage, period, zh),
     current: current?.timestamp, previous: previous?.timestamp,
     title: zh ? 'AI 安全月報' : 'Monthly AI security report',
     summary: summary(zh, current?.findings),

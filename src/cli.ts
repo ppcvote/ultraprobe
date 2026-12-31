@@ -25,6 +25,7 @@ import { detectLang, formatSupplyJson, formatSupplySarif, formatSupplyTable } fr
 import { askWithRouter, explainGrayFindings, routerFromEnv } from './supply/explain.js'
 import { runMonitorCli } from './monitor/cli.js'
 import { runReportCli } from './report/cli.js'
+import { runOutage } from './outage/cli.js'
 import { runScore } from './score/cli.js'
 import { runBadge } from './badge/cli.js'
 import { runGuard } from './guard/cli.js'
@@ -40,6 +41,7 @@ ${cyan('USAGE')}
   ultraprobe supply <path> [options]  Scan skills, MCP servers, and packages
   ultraprobe monitor [init|run|diff|issue]  Rescan, diff a baseline, write a workflow
   ultraprobe report monthly|compliance      Monthly or compliance mapping report
+  ultraprobe outage <domain-or-url> [--json] [--out file]  Public site, DNS and routing checks
   ultraprobe score  <results.json...>  Risk score from scan/supply JSON
   ultraprobe badge  <results.json...>  SVG badge + attestation JSON
   ultraprobe guard  <command>    Runtime defense for coding agents
@@ -83,6 +85,8 @@ ${cyan('EXAMPLES')}
   ultraprobe monitor init
   ultraprobe monitor run --out .ultraprobe/current.json
   ultraprobe report monthly --lang zh
+  ultraprobe outage example.com --json --out outage.json
+  ultraprobe report monthly --audience owner --outage outage.json
   ultraprobe report monthly --audience owner --lang en --format html --out monthly.html
                             [--brand-name <name>] [--brand-logo <image>]
   ultraprobe report compliance --from scan.json --format json
@@ -431,6 +435,9 @@ export function run(): void {
       break
     case 'monitor':
       handleAsync(runMonitorCli(args.slice(1)))
+      break
+    case 'outage':
+      handleAsync(runOutage(args.slice(1)))
       break
     case 'report':
       try {

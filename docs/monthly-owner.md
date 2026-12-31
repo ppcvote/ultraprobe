@@ -23,3 +23,5 @@ The comparison considers critical findings first, then high findings, then the t
 Review the findings and file paths before sharing. This automated draft needs human review. It provides no certification or guarantee of complete detection.
 
 Omit `--audience owner` and branding flags for the standard report, including JSON output.
+
+For an optional Connectivity health section, [save an outage check](outage.md) and pass `--outage outage.json` with `--audience owner`. Use a check from the same project and UTC month. The report stays offline and omits the section without this option.

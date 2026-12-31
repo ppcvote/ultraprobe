@@ -36,6 +36,7 @@ function runMonthly(argv: string[]): void {
     out: { type: 'string' },
     period: { type: 'string' },
     audience: { type: 'string' },
+    outage: { type: 'string' },
     'brand-name': { type: 'string' },
     'brand-logo': { type: 'string' },
   } as const
@@ -53,18 +54,20 @@ function runMonthly(argv: string[]): void {
   const period = typeof values.period === 'string' ? values.period : undefined
   if (values.audience === 'owner') {
     if (format === 'json') throw new Error('--audience owner supports md and html only.')
-    for (const key of ['brand-name', 'brand-logo', 'period'] as const) {
+    for (const key of ['brand-name', 'brand-logo', 'period', 'outage'] as const) {
       const value = values[key]
       if (value !== undefined && (typeof value !== 'string' || !value.trim() || value.startsWith('--'))) {
         throw new Error(`Expected a value for --${key}.`)
       }
     }
-    const report = buildOwnerReport(history, lang, period)
+    const outage = values.outage ? JSON.parse(readFileSync(String(values.outage), 'utf8').replace(/^\uFEFF/, '')) : undefined
+    const report = buildOwnerReport(history, lang, period, outage)
     const name = String(values['brand-name'] ?? 'UltraProbe').trim()
     const logo = values['brand-logo'] ? loadLogo(String(values['brand-logo'])) : undefined
     const render = format === 'html' ? formatOwnerHtml : formatOwnerMarkdown
     return writeOut(render(report, name, logo), typeof values.out === 'string' ? values.out : undefined)
   }
+  if (values.outage !== undefined) throw new Error('--outage requires --audience owner.')
   if (values['brand-name'] !== undefined || values['brand-logo'] !== undefined) {
     throw new Error('Brand options require --audience owner.')
   }
