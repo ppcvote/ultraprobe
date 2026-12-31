@@ -26,9 +26,37 @@ scan_cli() {
 }
 
 baseline_args=()
-if [[ -n "$baseline" ]]; then
-  baseline_args=(--baseline "$baseline")
-fi
+baseline_changed=0
+baseline_added=0
+baseline_from_base=0
+
+safe_baseline_path() {
+  local path="$1"
+  path="${path//\\//}"
+  if [[ -z "$path" || "$path" == -* || "$path" == /* || "$path" == [A-Za-z]:* ]]; then
+    return 1
+  fi
+  local IFS='/'
+  local part
+  for part in $path; do
+    if [[ -z "$part" || "$part" == "." || "$part" == ".." ]]; then
+      return 1
+    fi
+  done
+  printf '%s' "$path"
+}
+
+ensure_base_commit() {
+  local sha="$1"
+  if [[ -z "$sha" || "$sha" == -* ]]; then
+    return 1
+  fi
+  if git -C "$workspace" cat-file -e "${sha}^{commit}" >/dev/null 2>&1; then
+    return 0
+  fi
+  git -C "$workspace" fetch --no-tags origin --end-of-options "$sha" >/dev/null 2>&1 || return 1
+  git -C "$workspace" cat-file -e "${sha}^{commit}" >/dev/null 2>&1
+}
 
 write_outputs() {
   echo "sarif-file=${sarif_file}" >> "$GITHUB_OUTPUT"
@@ -54,6 +82,69 @@ fi
 
 workdir="$(mktemp -d)"
 trap 'rm -rf "$workdir"' EXIT
+
+# On pull_request, never trust the head copy of the baseline. Load the base
+# commit instead, and pass that temp file so the CLI cannot auto-load the head.
+if [[ -n "${PR_BASE_SHA:-}" ]]; then
+  baseline_from_base=1
+  baseline_rel="${baseline:-.ultraprobe-baseline.json}"
+  if ! baseline_rel="$(safe_baseline_path "$baseline_rel")"; then
+    echo "UltraProbe Action: baseline path must be a relative path inside the workspace." >&2
+    write_outputs 2
+    exit 0
+  fi
+  if [[ "${PR_BASE_SHA}" == -* ]]; then
+    echo "UltraProbe Action: pull request base SHA is invalid." >&2
+    write_outputs 2
+    exit 0
+  fi
+  if ! ensure_base_commit "$PR_BASE_SHA"; then
+    echo "UltraProbe Action: cannot read the pull request base commit for the baseline." >&2
+    write_outputs 2
+    exit 0
+  fi
+  baseline_temp_dir="${RUNNER_TEMP:-$workdir}"
+  mkdir -p "$baseline_temp_dir"
+  baseline_temp="${baseline_temp_dir}/ultraprobe-base-baseline.json"
+  if git -C "$workspace" show --end-of-options "${PR_BASE_SHA}:${baseline_rel}" > "$baseline_temp" 2>/dev/null; then
+    :
+  else
+    printf '%s\n' '{"kind":"ultraprobe-baseline","version":1,"findings":[]}' > "$baseline_temp"
+  fi
+  baseline="$baseline_temp"
+  BASE_BASELINE="$baseline_temp" HEAD_BASELINE="${workspace}/${baseline_rel}" \
+    env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
+      import { existsSync, readFileSync } from "node:fs"
+      const readEntries = (path) => {
+        if (!path || !existsSync(path)) return null
+        try {
+          const raw = JSON.parse(readFileSync(path, "utf8"))
+          return Array.isArray(raw?.findings) ? raw.findings : []
+        } catch {
+          return []
+        }
+      }
+      const keyOf = (entry) => `${entry?.ruleId ?? ""}\0${entry?.path ?? ""}\0${entry?.fingerprint ?? ""}`
+      const base = readEntries(process.env.BASE_BASELINE) ?? []
+      const headPath = process.env.HEAD_BASELINE
+      const head = existsSync(headPath) ? (readEntries(headPath) ?? []) : null
+      if (head === null) {
+        process.stdout.write(base.length > 0 ? "1 0" : "0 0")
+        process.exit(0)
+      }
+      const baseKeys = new Set(base.map(keyOf))
+      const added = head.filter(entry => !baseKeys.has(keyOf(entry))).length
+      const changed = added > 0 || head.length !== base.length || JSON.stringify(head) !== JSON.stringify(base)
+      process.stdout.write(`${changed ? 1 : 0} ${added}`)
+    ' > "${workdir}/baseline-diff.txt" || true
+  if [[ -s "${workdir}/baseline-diff.txt" ]]; then
+    read -r baseline_changed baseline_added < "${workdir}/baseline-diff.txt" || true
+  fi
+fi
+
+if [[ -n "$baseline" ]]; then
+  baseline_args=(--baseline "$baseline")
+fi
 prompt_json="${workdir}/prompt.json"
 deps_json="${workdir}/deps.json"
 rules_json="${workdir}/rules.json"
@@ -122,6 +213,8 @@ if [[ "$missing_input" -eq 0 && "$run_prompt_scan" -eq 1 ]]; then
   prompt_ran=1
   args=(scan -t "$threshold")
   if [[ -n "$baseline" ]]; then
+    args+=(--baseline "$baseline")
+  elif [[ "$baseline_from_base" -eq 1 ]]; then
     args+=(--baseline "$baseline")
   fi
   if [[ -n "$file" ]]; then
@@ -375,6 +468,9 @@ RULES_RAN="$rules_ran" \
 RULES_ERROR="$rules_error" \
 MCP_RAN="$mcp_ran" \
 MCP_ERROR="$mcp_error" \
+BASELINE_FROM_BASE="$baseline_from_base" \
+BASELINE_CHANGED="$baseline_changed" \
+BASELINE_ADDED="$baseline_added" \
 env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
   import { existsSync, readFileSync, writeFileSync } from "node:fs"
   const readJson = (path) => {
@@ -397,6 +493,9 @@ env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
     mcpRan: process.env.MCP_RAN === "1",
     mcpError: process.env.MCP_ERROR === "1",
     mcp: readJson(process.env.MCP_JSON),
+    baselineFromBase: process.env.BASELINE_FROM_BASE === "1",
+    baselineChanged: process.env.BASELINE_CHANGED === "1",
+    baselineAdded: Number(process.env.BASELINE_ADDED || 0),
   }
   writeFileSync(process.env.PAYLOAD_JSON, JSON.stringify(payload))
 '

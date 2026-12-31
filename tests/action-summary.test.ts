@@ -105,6 +105,16 @@ describe('action summary markdown', () => {
     assert.doesNotMatch(md, /curl \| bash/)
   })
 
+  it('notes when a pull request changed the baseline file', () => {
+    const md = formatActionSummaryMarkdown(baseInput({
+      baselineFromBase: true,
+      baselineChanged: true,
+      baselineAdded: 2,
+    }))
+    assert.match(md, /Baseline file changed in this PR; the base-branch copy was used/)
+    assert.match(md, /2 baseline entries added in this PR/)
+  })
+
   it('renders a passing prompt scan', () => {
     const md = formatActionSummaryMarkdown(baseInput({
       prompt: promptReport({ score: 90, grade: 'A', pass: true, defense: { ...promptReport().defense, coverage: '28/28', undefended: [] } }),

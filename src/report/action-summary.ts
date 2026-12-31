@@ -63,6 +63,9 @@ export interface ActionSummaryInput {
   mcpRan?: boolean
   mcpError?: boolean
   mcp?: McpConfigAuditReport | null
+  baselineFromBase?: boolean
+  baselineChanged?: boolean
+  baselineAdded?: number
 }
 
 const COPY = {
@@ -103,6 +106,8 @@ const COPY = {
     footer: 'This summary is a scan signal, not a certification. Full results are in the SARIF report.',
     truncated: 'Summary truncated. More detail is in SARIF.',
     threshold: 'threshold',
+    baselineChanged: 'Baseline file changed in this PR; the base-branch copy was used',
+    baselineAdded: (n: number) => `${n} baseline ${n === 1 ? 'entry' : 'entries'} added in this PR.`,
   },
   'zh-TW': {
     heading: 'UltraProbe',
@@ -141,6 +146,8 @@ const COPY = {
     footer: '這份摘要是掃描訊號，不是安全認證。完整結果在 SARIF 報告。',
     truncated: '摘要已截斷。其餘細節見 SARIF。',
     threshold: '門檻',
+    baselineChanged: '這個 PR 改了基準檔；掃描使用的是目標分支上的版本',
+    baselineAdded: (n: number) => `這個 PR 新增了 ${n} 筆基準項目。`,
   },
 } as const
 
@@ -251,6 +258,9 @@ export function parseActionSummaryInput(raw: unknown): ActionSummaryInput {
     mcpRan: data.mcpRan === true,
     mcpError: data.mcpError === true,
     mcp: asMcpReport(data.mcp),
+    baselineFromBase: data.baselineFromBase === true,
+    baselineChanged: data.baselineChanged === true,
+    baselineAdded: typeof data.baselineAdded === 'number' && data.baselineAdded >= 0 ? data.baselineAdded : 0,
   }
 }
 
@@ -392,6 +402,13 @@ function mcpSection(input: ActionSummaryInput, lang: ActionSummaryLang): string[
   return lines
 }
 
+function baselineSection(input: ActionSummaryInput, lang: ActionSummaryLang): string[] {
+  if (!input.baselineFromBase || !input.baselineChanged) return []
+  const t = COPY[lang]
+  const added = typeof input.baselineAdded === 'number' ? input.baselineAdded : 0
+  return [t.baselineChanged, t.baselineAdded(added), '']
+}
+
 export function formatActionSummaryMarkdown(input: ActionSummaryInput, lang: ActionSummaryLang = 'en'): string {
   const t = COPY[lang]
   const lines = [
@@ -403,6 +420,7 @@ export function formatActionSummaryMarkdown(input: ActionSummaryInput, lang: Act
     ...depsSection(input, lang),
     ...rulesSection(input, lang),
     ...mcpSection(input, lang),
+    ...baselineSection(input, lang),
     t.footer,
     '',
   ]

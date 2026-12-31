@@ -68,6 +68,12 @@ Example entry:
 
 The composite action accepts `baseline` (path, default empty). When the input is set, the action passes `--baseline` to the prompt scan and to `supply --deps`, `--rules`, and `--mcp-config`. When the input is empty, the CLI still loads `.ultraprobe-baseline.json` if that file is in the workspace.
 
+On `pull_request`, and on any event where the pull request base SHA is set, the action does **not** read the baseline from the pull request head. A pull request could otherwise add fingerprints for the findings it introduces. The action loads the baseline from the base commit with `git show`, writes that copy to a temporary file, and passes the temporary file as `--baseline`. The path must be a plain relative path inside the workspace: it must not start with `-`, and it must not contain `..`. If the file does not exist on the base commit, the scan runs with no baseline. The head copy is never used on those events.
+
+If the pull request changes the baseline file, the job summary and the sticky comment say that the baseline file changed and that the base-branch copy was used, and they list how many entries the pull request added.
+
+On `push` and other events without a pull request base SHA, the action keeps the workspace file.
+
 ## MCP tools
 
 `scan_prompt`, `scan_supply`, `scan_rules`, `audit_mcp_config`, `scan_package`, and `scan_deps` accept an optional `baseline` path inside the allowed root. They only read the file. They never write or update it. `update_baseline` is refused.
@@ -91,4 +97,4 @@ ultraprobe supply ./my-skill --fail-on high --lang zh-TW
 
 嚴重（critical）發現必須在該筆加上非空的 `reason` 才能列入基準；否則會警告，而且閘門仍失敗。基準檔只寫指紋、規則 id、路徑與鍵名，不寫密鑰值或個資原文。
 
-GitHub Action 的 `baseline` 輸入預設為空；有填時會傳給掃描。MCP 工具只能讀基準檔，不能寫入。
+GitHub Action 的 `baseline` 輸入預設為空；有填時會傳給掃描。在 `pull_request` 上，Action 只讀目標 commit 的基準檔，不讀 PR 開頭那一份，避免 PR 自己把新發現寫進基準。若這個 PR 改了基準檔，job summary 會註明已改用目標分支版本，並列出新增了幾筆。`push` 等沒有 PR base SHA 的事件仍讀工作區檔案。MCP 工具只能讀基準檔，不能寫入。

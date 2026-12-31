@@ -702,7 +702,7 @@ jobs:
 | `scan-deps` | `false` | On `pull_request`, scan packages the change adds or bumps against the PR base |
 | `scan-rules` | `false` | Scan agent instruction files in the workspace. Offline |
 | `scan-mcp-config` | `false` | Audit repo-local MCP configs offline. Never reads the runner home directory |
-| `baseline` | | Path to a findings baseline file. Empty uses `.ultraprobe-baseline.json` when present |
+| `baseline` | | Path to a findings baseline file. Empty uses `.ultraprobe-baseline.json` when present. On `pull_request`, the base-commit copy is used |
 | `threshold` | `60` | Minimum score to pass. The action fails below this value |
 | `sarif-file` | `ultraprobe.sarif` | Where the SARIF report is written |
 | `upload-sarif` | `true` | Upload SARIF to GitHub code scanning. Needs `security-events: write` |

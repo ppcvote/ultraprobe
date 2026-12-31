@@ -189,7 +189,7 @@ ultraprobe scan --url https://example.com
 
 ## GitHub Action
 
-其他儲存庫可以釘選這個 repo 的 commit SHA，用複合 Action 跑 `ultraprobe scan` 並寫出 SARIF。輸入是 `file`、`prompt`、`url`、`scan-deps`、`scan-rules`、`scan-mcp-config`、`threshold`、`sarif-file`、`upload-sarif`、`summary-lang`、`pr-comment`、`baseline`。至少給 `file`、`prompt` 或 `url` 其中一個，或在 pull request 上把 `scan-deps` 設成 `true`，或開啟 `scan-rules` / `scan-mcp-config`。`scan-rules` 與 `scan-mcp-config` 預設關閉。MCP 稽核只看儲存庫內設定，不讀 runner 家目錄。上傳 SARIF 需要 `security-events: write`。沒有 code scanning 時把 `upload-sarif` 設成 `false`。只有傳入 `url` 才會連網。Action 會把摘要寫進 job summary；`pr-comment` 需要 `pull-requests: write`。說明見 [docs/github-action.md](./docs/github-action.md)。
+其他儲存庫可以釘選這個 repo 的 commit SHA，用複合 Action 跑 `ultraprobe scan` 並寫出 SARIF。輸入是 `file`、`prompt`、`url`、`scan-deps`、`scan-rules`、`scan-mcp-config`、`threshold`、`sarif-file`、`upload-sarif`、`summary-lang`、`pr-comment`、`baseline`。在 `pull_request` 上，`baseline` 只讀目標 commit 的基準檔，不讀 PR 開頭那一份。至少給 `file`、`prompt` 或 `url` 其中一個，或在 pull request 上把 `scan-deps` 設成 `true`，或開啟 `scan-rules` / `scan-mcp-config`。`scan-rules` 與 `scan-mcp-config` 預設關閉。MCP 稽核只看儲存庫內設定，不讀 runner 家目錄。上傳 SARIF 需要 `security-events: write`。沒有 code scanning 時把 `upload-sarif` 設成 `false`。只有傳入 `url` 才會連網。Action 會把摘要寫進 job summary；`pr-comment` 需要 `pull-requests: write`。說明見 [docs/github-action.md](./docs/github-action.md)。
 
 這份原始碼是 **2.6.0**。npm 目前仍是 2.4.0。推上 `v2.6.0` tag 之後，`npx ultraprobe@latest` 才會裝到 2.6.0。
 

@@ -12,7 +12,7 @@ The Markdown is produced by `ultraprobe report action --from <payload.json> --fo
 | `pr-comment` | `false` | On `pull_request`, create or update one sticky comment with the same summary. |
 | `scan-rules` | `false` | Scan agent instruction files in the workspace with `ultraprobe supply --rules`. Offline. |
 | `scan-mcp-config` | `false` | Audit repo-local MCP configs with `ultraprobe supply --mcp-config <workspace> --offline`. Never reads the runner home directory. |
-| `baseline` | empty | Path to a findings baseline. Passed through as `--baseline`. Empty still loads `.ultraprobe-baseline.json` when that file is present. See [baseline.md](./baseline.md). |
+| `baseline` | empty | Path to a findings baseline. Passed through as `--baseline`. Empty still loads `.ultraprobe-baseline.json` when that file is present. On `pull_request`, the action loads this path from the base commit, not from the pull request head. See [baseline.md](./baseline.md). |
 
 Other inputs are listed in the README Action table.
 
@@ -23,6 +23,8 @@ Other inputs are listed in the README Action table.
 `scan-rules` runs `ultraprobe supply --rules` on the workspace. `scan-mcp-config` runs `ultraprobe supply --mcp-config <workspace> --offline` and only considers repo-local files: `.mcp.json`, `.cursor/mcp.json`, and `.vscode/mcp.json`. The action points `HOME`, `USERPROFILE`, `APPDATA`, `XDG_CONFIG_HOME`, and `CLAUDE_CONFIG_DIR` at an empty temporary directory for that scan, then refuses any config path outside the workspace.
 
 Both scans use the existing supply gate `--fail-on high`. A high or critical finding sets the action exit code to `1`. Secret values from MCP configs never appear in the job log, SARIF, job summary, or sticky comment. Those reports name the key and the file only.
+
+On `pull_request`, `baseline` is read from the base commit. The head copy is ignored, so a pull request cannot suppress the findings it introduces by editing `.ultraprobe-baseline.json`. If that file changed, the summary says the base-branch copy was used and how many entries were added.
 
 When the prompt scan did not run, the extra SARIF reports are copied or merged into `sarif-file`. Each extra scan also writes a sidecar file next to it (`*-rules.sarif`, `*-mcp-config.sarif`, `*-deps.sarif`).
 
@@ -89,4 +91,4 @@ This summary is a scan signal, not a certification. Full results are in the SARI
 
 Action 每次都會把 Markdown 摘要寫進 job summary。`summary-lang` 可設 `zh-TW`。`pr-comment` 預設關閉；在 `pull_request` 上要留言時，workflow 需要 `pull-requests: write`。來自 fork 的 PR 若 token 唯讀或 API 回 403，會略過留言且不讓工作失敗。不要為了留言改用 `pull_request_target`。
 
-`scan-rules` 與 `scan-mcp-config` 預設關閉。開啟後各跑一次 JSON，再從該 JSON 產出表格與 SARIF。規則掃描看工作區的代理指令檔。MCP 稽核只看儲存庫內的 `.mcp.json`、`.cursor/mcp.json`、`.vscode/mcp.json`，不會讀 runner 家目錄。兩者都沿用 `--fail-on high`。MCP 密鑰只寫鍵名與檔案，不寫出值。`baseline` 可指向發現基準檔；空白時若工作區有 `.ultraprobe-baseline.json` 仍會讀取。
+`scan-rules` 與 `scan-mcp-config` 預設關閉。開啟後各跑一次 JSON，再從該 JSON 產出表格與 SARIF。規則掃描看工作區的代理指令檔。MCP 稽核只看儲存庫內的 `.mcp.json`、`.cursor/mcp.json`、`.vscode/mcp.json`，不會讀 runner 家目錄。兩者都沿用 `--fail-on high`。MCP 密鑰只寫鍵名與檔案，不寫出值。`baseline` 可指向發現基準檔；空白時若工作區有 `.ultraprobe-baseline.json` 仍會讀取。在 `pull_request` 上只讀目標 commit 的基準檔，不讀 PR 開頭那一份。

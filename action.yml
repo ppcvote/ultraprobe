@@ -48,7 +48,7 @@ inputs:
     required: false
     default: 'false'
   baseline:
-    description: Path to a findings baseline file, relative to the workspace. Empty uses .ultraprobe-baseline.json when that file is present.
+    description: Path to a findings baseline file, relative to the workspace. Empty uses .ultraprobe-baseline.json when that file is present. On pull_request, the base-commit copy is used.
     required: false
     default: ''
 
