@@ -41,6 +41,7 @@ export function loadSnapshots(historyDir: string): MonitorSnapshot[] {
     const path = join(historyDir, name)
     if (!statSync(path).isFile()) continue
     const raw = JSON.parse(readFileSync(path, 'utf-8')) as unknown
+    if ((raw as { kind?: string } | null)?.kind === 'ultraprobe-outage') continue
     if (raw && typeof raw === 'object' && (raw as MonitorSnapshot).kind === 'ultraprobe-monitor') {
       snaps.push(raw as MonitorSnapshot)
     } else {

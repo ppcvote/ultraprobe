@@ -1,0 +1,37 @@
+{
+  "now": "2026-11-15T12:00:00.000Z",
+  "dns": {
+    "example.com": { "A": ["192.0.2.10"], "AAAA": [], "MX": ["mail.example.com"], "NS": ["ns.example.com"], "TXT": [] },
+    "mail.example.com": { "A": ["192.0.2.20"], "AAAA": [] },
+    "ns.example.com": { "A": ["192.0.2.30"], "AAAA": [] }
+  },
+  "limits": { "rateLimit": { "measurements": { "create": { "remaining": 2 } } } },
+  "created": { "id": "abc123", "probesCount": 2 },
+  "finished": {
+    "status": "finished",
+    "results": [
+      { "probe": { "country": "JP" }, "result": { "status": "failed", "failureSource": "target" } },
+      { "probe": { "country": "US" }, "result": { "status": "failed", "failureSource": "target" } }
+    ]
+  },
+  "network-info": { "prefix": "192.0.2.0/24", "asns": ["64496"] },
+  "as-overview": { "holder": "Example Network" },
+  "routing-status": {
+    "query_time": "2026-11-15T08:00:00",
+    "visibility": {
+      "v4": { "ris_peers_seeing": 99, "total_ris_peers": 100 },
+      "v6": { "ris_peers_seeing": 8, "total_ris_peers": 10 }
+    }
+  },
+  "bgp-state": { "bgp_state": [
+    { "source_id": "peer1", "target_prefix": "192.0.2.0/24", "path": [64498,64497] }
+  ] },
+  "bgp-updates": {
+    "query_starttime": "2026-11-14T12:00:00",
+    "query_endtime": "2026-11-15T11:55:00",
+    "updates": [
+      { "type": "W", "timestamp": "2026-11-15T11:29:00", "attrs": { "source_id": "peer1", "target_prefix": "192.0.2.0/24" } },
+      { "type": "A", "timestamp": "2026-11-15T11:30:00", "attrs": { "source_id": "peer1", "target_prefix": "192.0.2.0/24", "path": [64498,64496], "community": ["65535:666"] } }
+    ]
+  }
+}

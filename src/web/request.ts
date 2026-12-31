@@ -71,6 +71,8 @@ class RequestError extends Error {}
 export const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308])
 
 export interface GetOptions {
+  /** Stop the single GET as soon as the server responds. */
+  headersOnly?: boolean
   headers: Record<string, string>
   signal: AbortSignal
   /** Start of the error message when the target is off limits. */
@@ -84,7 +86,7 @@ export interface GetResult {
   body: string
 }
 
-export async function getPublic(url: URL, { headers, signal, blocked }: GetOptions): Promise<GetResult> {
+export async function getPublic(url: URL, { headers, signal, blocked, headersOnly }: GetOptions): Promise<GetResult> {
   const { dns, http, https, zlib, guard } = await (nodeModules ??= loadNode())
   const { hostname } = url
 
@@ -125,7 +127,7 @@ export async function getPublic(url: URL, { headers, signal, blocked }: GetOptio
     const status = res.statusCode ?? 0
     const { location, 'content-encoding': encoding = '' } = res.headers
 
-    if (REDIRECT_STATUSES.has(status)) {
+    if (headersOnly || REDIRECT_STATUSES.has(status)) {
       res.destroy()
       // Node reads headers as Latin-1; a Location may hold raw UTF-8.
       return { status, location: location && Buffer.from(location, 'latin1').toString('utf8'), body: '' }

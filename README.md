@@ -131,6 +131,8 @@ ultraprobe help                Show help
 
 For a printable client summary, see the [monthly owner report guide](docs/monthly-owner.md) and the [fictional example](examples/monthly-owner-en.html).
 
+Run `ultraprobe outage example.com` to compare local and international reachability, review routing changes and check shared network dependencies. The check shares the public hostname with Globalping. It cannot block attacks. See the [outage guide and JSON handoff](docs/outage.md) and [fictional output](examples/outage.txt).
+
 ### Scan Options
 
 | Flag | Short | Description |

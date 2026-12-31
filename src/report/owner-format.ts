@@ -64,7 +64,12 @@ export function formatOwnerMarkdown(r: OwnerReport, brand: string, logo?: string
       `- ${zh ? '初查' : 'Initial review'} · ${a.time}`,
       `- ${zh ? '相關項目' : 'Related findings'} · ${a.count}`, '')
   }
-  lines.push(r.actions.length ? r.estimate : r.next, '', `> ${r.disclaimer}`, '', '---', '', `## ${r.appendix}`, '')
+  lines.push(r.actions.length ? r.estimate : r.next, '')
+  if (r.connectivity) {
+    lines.push('## ' + r.connectivity.title, '')
+    for (const line of r.connectivity.lines) lines.push(md(line), '')
+  }
+  lines.push(`> ${r.disclaimer}`, '', '---', '', `## ${r.appendix}`, '')
   const { notes, groups } = appendix(r)
   for (const note of notes) lines.push(md(note), '')
   for (const group of groups) {
@@ -114,7 +119,9 @@ export function formatOwnerHtml(r: OwnerReport, brand: string, logo?: string): s
   ${actions ? `<ol>${actions}
   </ol>
   <p class="small">${r.estimate}</p>` : `<p>${r.next}</p>`}
-  <footer>${r.disclaimer}</footer>
+  ${r.connectivity ? `<h2>${r.connectivity.title}</h2>
+  ${r.connectivity.lines.map(line => `<p>${html(line)}</p>`).join('\n  ')}
+  ` : ''}<footer>${r.disclaimer}</footer>
 </section>
 <section class="appendix">
   <h2>${r.appendix}</h2>
