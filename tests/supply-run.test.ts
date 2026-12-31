@@ -92,11 +92,13 @@ describe('Windows shim launch', () => {
 
       const payload = `a&echo pwned>"${dirMarker}"`
       const result = spawnRunner(shim, ['scan', payload])
-      spawnRunner(shim, ['scan', 'a&echo pwned>x.txt'])
       assert.equal(result.code, 0, result.stderr)
+      assert.deepEqual(JSON.parse(readFileSync(log, 'utf8')), ['scan', payload])
+      const relative = spawnRunner(shim, ['scan', 'a&echo pwned>x.txt'])
+      assert.equal(relative.code, 0, relative.stderr)
+      assert.deepEqual(JSON.parse(readFileSync(log, 'utf8')), ['scan', 'a&echo pwned>x.txt'])
       assert.equal(existsSync(dirMarker), false)
       assert.equal(existsSync(cwdMarker), false)
-      assert.deepEqual(JSON.parse(readFileSync(log, 'utf8')), ['scan', payload])
     } finally {
       removeIfPresent(dirMarker)
       removeIfPresent(cwdMarker)
