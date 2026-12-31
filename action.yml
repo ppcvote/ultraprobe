@@ -27,6 +27,10 @@ inputs:
     description: Audit repo-local MCP client configs with ultraprobe supply --mcp-config --offline. Never reads the runner home directory. Off by default.
     required: false
     default: 'false'
+  scan-workflows:
+    description: Scan GitHub Actions workflow and composite action uses: pins with ultraprobe supply --workflows. On pull_request, report only uses: lines changed versus the PR base. Off by default. Offline.
+    required: false
+    default: 'false'
   threshold:
     description: Minimum score to pass, 0 to 100. The action fails when the score is below this value.
     required: false
@@ -89,6 +93,7 @@ runs:
         INPUT_SCAN_DEPS: ${{ inputs.scan-deps }}
         INPUT_SCAN_RULES: ${{ inputs.scan-rules }}
         INPUT_SCAN_MCP_CONFIG: ${{ inputs.scan-mcp-config }}
+        INPUT_SCAN_WORKFLOWS: ${{ inputs.scan-workflows }}
         INPUT_SUMMARY_LANG: ${{ inputs.summary-lang }}
         INPUT_PR_COMMENT: ${{ inputs.pr-comment }}
         INPUT_BASELINE: ${{ inputs.baseline }}

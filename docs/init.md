@@ -40,11 +40,12 @@ The generated file uses the composite Action in this repository:
 - `scan-deps: 'true'` when a lockfile exists
 - `scan-rules: 'true'` when an instruction file exists
 - `scan-mcp-config: 'true'` when a repo-local MCP config exists
+- `scan-workflows: 'true'` when a `.github/workflows` file exists
 - `pr-comment: 'false'`
 - `summary-lang` follows `--lang`
 - Job permissions: `contents: read`, `actions: read`, `security-events: write`
 
-When the repository has no lockfile, instruction file, or repo-local MCP config, init still enables `scan-rules` so the Action has a valid input. `scan-deps` talks to the official npm and PyPI registries on `pull_request`. The rules and MCP scans stay offline.
+When the repository has no lockfile, instruction file, repo-local MCP config, or workflow file, init still enables `scan-rules` so the Action has a valid input. `scan-deps` talks to the official npm and PyPI registries on `pull_request`. The rules, MCP, and workflow scans stay offline.
 
 Give the workflow a review before you commit it. Pin a full commit SHA later if you want a stricter supply-chain pin than the major tag.
 
@@ -91,6 +92,6 @@ ultraprobe init --hooks claude-code
 
 偵測範圍只限目標儲存庫：代理指令檔、儲存庫內的 `.mcp.json` / `.cursor/mcp.json` / `.vscode/mcp.json`、npm 與 PyPI 清單和鎖定檔，以及既有的 `.github/workflows`。不會讀家目錄裡的 MCP 設定。
 
-產生的 workflow 會釘選 `ppcvote/ultraprobe@v2`。有鎖定檔才把 `scan-deps` 設成 `true`，有指令檔才開啟 `scan-rules`，有儲存庫內 MCP 設定才開啟 `scan-mcp-config`。`pr-comment` 預設 `false`。權限只給 `contents: read`、`actions: read`、`security-events: write`。
+產生的 workflow 會釘選 `ppcvote/ultraprobe@v2`。有鎖定檔才把 `scan-deps` 設成 `true`，有指令檔才開啟 `scan-rules`，有儲存庫內 MCP 設定才開啟 `scan-mcp-config`，有 `.github/workflows` 檔才開啟 `scan-workflows`。試跑輸出會寫明是否開啟 `scan-workflows`。`pr-comment` 預設 `false`。權限只給 `contents: read`、`actions: read`、`security-events: write`。台灣使用時可加上 `--lang zh-TW`。
 
 `--hooks` 要另外指定。Claude Code 會交給既有的 `ultraprobe hooks install --project`。Codex 與 Cursor 會印出既有的 `hooks print` 片段。沒有 `--hooks` 時，init 不會改 hook 設定，也不會寫到目標儲存庫以外的路徑。

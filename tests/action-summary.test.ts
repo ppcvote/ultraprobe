@@ -397,6 +397,10 @@ describe('saved JSON render and token isolation', () => {
     assert.equal([...scan.matchAll(/supply --rules/g)].length, 1)
     assert.match(scan, /supply --mcp-config "\$workspace_native" --offline --lang en --fail-on high "\$\{baseline_args\[@\]\}" -o json/)
     assert.equal([...scan.matchAll(/supply --mcp-config/g)].length, 1)
+    assert.match(action, /scan-workflows:[\s\S]*?default: 'false'/)
+    assert.match(scan, /supply --workflows "\$workspace" --lang en --fail-on high/)
+    assert.equal([...scan.matchAll(/supply --workflows/g)].length, 1)
+    assert.match(scan, /workflows_args\+=\(--base "\$compare_ref"\)/)
     assert.match(scan, /HOME="\$mcp_home"/)
     assert.match(scan, /USERPROFILE="\$mcp_home"/)
     assert.match(scan, /CLAUDE_CONFIG_DIR="\$mcp_home"/)
@@ -466,6 +470,37 @@ describe('action summary rules and MCP sections', () => {
     assert.match(md, /AGENTS\.md/)
     assert.match(md, /\.cursor\/mcp\.json/)
     assert.doesNotMatch(md, new RegExp(secret))
+    assert.doesNotMatch(md, /### Prompt scan/)
+  })
+
+  it('renders workflow pin high findings', () => {
+    const md = formatActionSummaryMarkdown(baseInput({
+      promptRan: false,
+      prompt: null,
+      workflowsRan: true,
+      workflows: {
+        version: '2.6.0',
+        timestamp: '2026-12-31T00:00:00.000Z',
+        input: { path: '.' },
+        workflows: { files: 1 },
+        items: [],
+        findings: [
+          finding({
+            ruleId: 'supply-workflow-branch',
+            severity: 'high',
+            title: { en: 'Action pin uses a branch name', zhTW: 'Action 釘選使用分支名稱' },
+            itemId: 'workflow:.github/workflows/ci.yml',
+            evidence: { file: '.github/workflows/ci.yml', line: 8, snippet: 'uses: actions/checkout@main' },
+          }),
+        ],
+        sources: [{ source: 'ultraprobe', status: 'ran' }],
+        verdicts: [],
+        summary: { items: 1, findings: 1, dangerous: 1, highest: 'high' },
+      },
+    }))
+    assert.match(md, /### Workflow pin scan/)
+    assert.match(md, /supply-workflow-branch/)
+    assert.match(md, /\.github\/workflows\/ci\.yml/)
     assert.doesNotMatch(md, /### Prompt scan/)
   })
 })

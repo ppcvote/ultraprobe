@@ -95,6 +95,7 @@ describe('init detection', () => {
       assert.equal(plan.inputs['scan-deps'], true)
       assert.equal(plan.inputs['scan-rules'], true)
       assert.equal(plan.inputs['scan-mcp-config'], true)
+      assert.equal(plan.inputs['scan-workflows'], true)
       assert.equal(plan.inputs['pr-comment'], false)
       assert.equal(plan.actionRef, 'ppcvote/ultraprobe@v2')
     } finally {
@@ -108,9 +109,38 @@ describe('init detection', () => {
       writeFileSync(join(dir, 'package.json'), `${JSON.stringify({ name: 'demo' })}\n`)
       const plan = planInit({ path: dir, lang: 'en' })
       assert.equal(plan.inputs['scan-deps'], false)
+      assert.equal(plan.inputs['scan-workflows'], false)
       assert.equal(plan.detected.manifests.includes('package.json'), true)
     } finally {
       rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('sets scan-workflows only when .github/workflows files exist', () => {
+    const withWorkflows = tempRepo()
+    const withoutWorkflows = tempRepo()
+    try {
+      mkdirSync(join(withWorkflows, '.github', 'workflows'), { recursive: true })
+      writeFileSync(join(withWorkflows, '.github', 'workflows', 'ci.yml'), 'name: CI\non: push\n')
+      const enabled = planInit({ path: withWorkflows, lang: 'en' })
+      assert.equal(enabled.inputs['scan-workflows'], true)
+      assert.equal(enabled.inputs['scan-rules'], false)
+      assert.match(enabled.files[0]?.content ?? '', /scan-workflows: 'true'/)
+      const dryEn = spawnTs('./run-cli.ts', ['init', withWorkflows, '--lang', 'en'])
+      assert.equal(dryEn.code, 0, dryEn.err)
+      assert.match(dryEn.out, /scan-workflows is enabled/)
+      const dryZh = spawnTs('./run-cli.ts', ['init', withWorkflows, '--lang', 'zh-TW'])
+      assert.equal(dryZh.code, 0, dryZh.err)
+      assert.match(dryZh.out, /因此開啟 scan-workflows/)
+
+      writeFileSync(join(withoutWorkflows, 'README.md'), 'hello\n')
+      const disabled = planInit({ path: withoutWorkflows, lang: 'en' })
+      assert.equal(disabled.inputs['scan-workflows'], false)
+      assert.equal(disabled.inputs['scan-rules'], true)
+      assert.match(disabled.files[0]?.content ?? '', /scan-workflows: 'false'/)
+    } finally {
+      rmSync(withWorkflows, { recursive: true, force: true })
+      rmSync(withoutWorkflows, { recursive: true, force: true })
     }
   })
 })
@@ -127,6 +157,8 @@ describe('init dry-run and writes', () => {
       assert.match(result.out, /Would write \.github\/workflows\/ultraprobe\.yml/)
       assert.match(result.out, /uses: ppcvote\/ultraprobe@v2/)
       assert.match(result.out, /scan-deps: 'true'/)
+      assert.match(result.out, /scan-workflows: 'true'/)
+      assert.match(result.out, /scan-workflows is enabled/)
       assert.match(result.out, /pr-comment: 'false'/)
       assert.deepEqual(listRel(dir), before)
       assert.equal(existsSync(join(dir, '.github', 'workflows', 'ultraprobe.yml')), false)
@@ -184,7 +216,7 @@ describe('init workflow YAML', () => {
       for (const name of parsed.inputs) {
         assert.ok(allowed.has(name), `generated input ${name} is not in action.yml`)
       }
-      assert.deepEqual(parsed.inputs, ['scan-deps', 'scan-rules', 'scan-mcp-config', 'pr-comment', 'summary-lang'])
+      assert.deepEqual(parsed.inputs, ['scan-deps', 'scan-rules', 'scan-mcp-config', 'scan-workflows', 'pr-comment', 'summary-lang'])
       assert.equal(parsed.uses, 'ppcvote/ultraprobe@v2')
       assert.deepEqual(parsed.permissions, ['contents', 'actions', 'security-events'])
       assert.match(yaml, /summary-lang: zh-TW/)
@@ -220,6 +252,7 @@ describe('init CLI flags', () => {
       assert.equal(result.code, 0, result.err)
       assert.match(result.out, /試跑/)
       assert.match(result.out, /將寫入/)
+      assert.match(result.out, /scan-workflows: 'false'/)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
