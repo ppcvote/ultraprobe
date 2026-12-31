@@ -134,6 +134,28 @@ function readServer(
   }
 }
 
+function looksLikeServerEntry(value: unknown): boolean {
+  const rec = asRecord(value)
+  if (!rec) return false
+  return typeof rec.command === 'string'
+    || Array.isArray(rec.command)
+    || typeof rec.url === 'string'
+    || typeof rec.type === 'string'
+}
+
+/** Claude Code plugin `.mcp.json` files may list servers as top-level keys. */
+function flatPluginServers(root: Record<string, unknown>): Record<string, unknown> | null {
+  const reserved = new Set(['$schema', 'inputs', 'projects', 'mcpServers', 'servers'])
+  const out: Record<string, unknown> = {}
+  let count = 0
+  for (const [key, value] of Object.entries(root)) {
+    if (reserved.has(key) || !looksLikeServerEntry(value)) return null
+    out[key] = value
+    count++
+  }
+  return count > 0 ? out : null
+}
+
 function collectServers(
   map: unknown,
   file: string,
@@ -192,6 +214,11 @@ export function parseMcpConfigDocument(
 
   if (root.servers !== undefined) {
     servers.push(...collectServers(root.servers, file, client === 'unknown' ? 'vscode' : client, 'workspace'))
+  }
+
+  if (servers.length === 0 && root.mcpServers === undefined && root.servers === undefined) {
+    const flat = flatPluginServers(root)
+    if (flat) servers.push(...collectServers(flat, file, client === 'unknown' ? 'claude-code' : client, 'file'))
   }
 
   const projects = asRecord(root.projects)

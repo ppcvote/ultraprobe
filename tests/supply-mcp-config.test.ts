@@ -282,6 +282,18 @@ describe('MCP config parsing', () => {
     const stripped = stripJsonc('{ "a": "http://x", /* c */ "b": 1, }')
     assert.deepEqual(JSON.parse(stripped), { a: 'http://x', b: 1 })
   })
+
+  it('reads a Claude Code plugin .mcp.json with top-level server keys', () => {
+    const parsed = parseMcpConfigDocument(
+      JSON.stringify({
+        'plugin-docs': { type: 'http', url: 'https://mcp.example.invalid/mcp' },
+      }),
+      '/tmp/plugin/.mcp.json',
+    )
+    assert.equal(parsed.servers.length, 1)
+    assert.equal(parsed.servers[0]?.name, 'plugin-docs')
+    assert.equal(parsed.servers[0]?.url, 'https://mcp.example.invalid/mcp')
+  })
 })
 
 describe('MCP server resolution', () => {

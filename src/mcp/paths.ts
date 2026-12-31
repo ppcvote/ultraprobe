@@ -63,7 +63,17 @@ export function resolveInsideRoot(inputPath: string, rootReal: string, cwd: stri
   }
   if (inputPath.includes('\0')) throw new McpPathError('Path contains a NUL byte.')
 
-  const unresolved = isAbsolute(inputPath) ? resolve(inputPath) : resolve(cwd, inputPath)
+  // Relative paths follow cwd when the process started inside the allowed root.
+  // `--root` from another working directory still resolves `.` against that root.
+  let base = cwd
+  if (!isAbsolute(inputPath)) {
+    try {
+      if (!insideRoot(rootReal, realpathSync(cwd))) base = rootReal
+    } catch {
+      base = rootReal
+    }
+  }
+  const unresolved = isAbsolute(inputPath) ? resolve(inputPath) : resolve(base, inputPath)
   if (!existsSync(unresolved)) throw new McpPathError(`Path not found: ${inputPath}`)
 
   let real: string
