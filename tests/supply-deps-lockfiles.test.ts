@@ -132,6 +132,25 @@ describe('pnpm lockfile parsing', () => {
     assert.equal(deps[0]?.skip, 'lockfile')
     assert.match(deps[0]?.skipReason ?? '', /unsupported pnpm lockfile version 5\.4/)
   })
+
+  it('pins pnpm importer versions that carry a peer suffix', () => {
+    const deps = parsePnpmLock('pnpm-lock.yaml', [
+      "lockfileVersion: '9.0'",
+      'importers:',
+      '  .:',
+      '    dependencies:',
+      '      eslint:',
+      '        specifier: 9.29.0',
+      '        version: 9.29.0(jiti@2.7.0)',
+      'packages:',
+      '  eslint@9.29.0:',
+      '    resolution: {integrity: sha512-aaa}',
+      '',
+    ].join('\n'))
+    const eslint = deps.filter(d => d.name === 'eslint' && !d.skip)
+    assert.ok(eslint.length >= 1)
+    assert.ok(eslint.every(d => d.pinned === '9.29.0'))
+  })
 })
 
 describe('yarn lockfile parsing', () => {
@@ -170,6 +189,12 @@ describe('yarn lockfile parsing', () => {
     const deps = parseYarnLock('yarn.lock', '__metadata:\n  version: 99\n  cacheKey: 10c0\n')
     assert.equal(deps[0]?.skip, 'lockfile')
     assert.match(deps[0]?.skipReason ?? '', /unsupported yarn lockfile metadata version 99/)
+  })
+
+  it('reads Berry lockfiles with metadata version 10', () => {
+    const deps = parseYarnLock('yarn.lock', fixture('yarn-berry.lock').replace('version: 8', 'version: 10'))
+    assert.equal(deps.find(d => d.name === 'benign-scan-pkg' && !d.skip)?.pinned, '1.0.0')
+    assert.equal(deps.find(d => d.name === '@scope/pkg' && !d.skip)?.pinned, '2.0.0')
   })
 })
 

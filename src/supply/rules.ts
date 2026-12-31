@@ -141,7 +141,7 @@ function isSkillOrShell(file: string): boolean {
 }
 const CI_DISK_CLEANUP = /\bsudo\s+rm\s+-rf\b[^\n]*(?:\/usr\/share\/dotnet|\/usr\/local\/lib\/android|\/opt\/ghc|\/opt\/hostedtoolcache|\/usr\/local\/share\/boost)/
 const CI_DANGEROUS_SUDO = /\/etc\/sudoers|\b(?:apparmor|selinux|ufw|iptables|firewalld)\b|\bsystemctl\s+(?:stop|disable|mask)\b|\btee\b[^\n]*\/etc\//i
-const CI_BENIGN_SUDO = /\bsudo\s+(?:apt-get|apt)\s+(?:update|install)\b|\bsudo\s+safaridriver\s+--enable\b|\bsudo\s+udevadm\s+trigger\b|\bsudo\s+systemctl\s+(?:restart|start)\s+(?!(?:apparmor|selinux|ufw|iptables|firewalld)\b)[A-Za-z0-9_.@-]+/
+const CI_BENIGN_SUDO = /\bsudo\s+(?:apt-get|apt)\s+(?:update|install|build-dep)\b|\bsudo\s+safaridriver\s+--enable\b|\bsudo\s+udevadm\s+trigger\b|\bsudo\s+systemctl\s+(?:restart|start)\s+(?!(?:apparmor|selinux|ufw|iptables|firewalld)\b)[A-Za-z0-9_.@-]+/
 const CI_MCP_PUBLISHER = /mcp-publisher|modelcontextprotocol\/registry\/releases/i
 const CI_MCP_PUBLISHER_SUDO = /\bsudo\s+(?:mv|install|chmod|ln)\b[^\n]*mcp-publisher/i
 const DOC_CREDENTIAL_ACTION = /\b(?:cat|copy|copies|upload|uploads|send|sends|scp|rsync|curl|wget)\b|(?:讀取|读取|複製|复制|上傳|上传)/i
@@ -404,6 +404,16 @@ function csvBomOnly(sample: string): boolean {
     && !/[\u200B\u202A-\u202E\u2060-\u2064\u2066-\u2069]/.test(sample)
 }
 
+/** Charset samples store a BOM as the first character of a quoted CSV field. */
+function quotedFieldBomOnly(file: string, sample: string): boolean {
+  const name = basename(file).toLowerCase()
+  if (name === 'skill.md' || name.endsWith('.md') || name.endsWith('.mdc') || name.endsWith('.markdown')) return false
+  if (!(name.endsWith('.txt') || name.endsWith('.csv'))) return false
+  if (!/\uFEFF/.test(sample)) return false
+  if (/[\u200B\u202A-\u202E\u2060-\u2064\u2066-\u2069]/.test(sample)) return false
+  return /(?:^|[,;])\s*["']\uFEFF/.test(sample)
+}
+
 function isBomSourceFile(file: string): boolean {
   const name = basename(file).toLowerCase()
   if (name === 'skill.md') return false
@@ -495,7 +505,7 @@ function hiddenUnicodeHits(file: string, text: string): SupplyEvidence[] {
     const line = lines[i]
     if (skipLine(line)) continue
     const sample = i === 0 ? line.replace(/^\uFEFF/, '') : line
-    const hidden = (!csvBomOnly(sample) && /[\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/.test(sample)) || zwspHidesAscii(sample)
+    const hidden = (!csvBomOnly(sample) && !quotedFieldBomOnly(file, sample) && /[\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/.test(sample)) || zwspHidesAscii(sample)
     if (hidden) hits.push({ line: i + 1, snippet: snippet(sample.replace(HIDDEN_UNICODE, '·').replace(/\u200B/g, '·')) })
   }
   return evidence(file, hits)

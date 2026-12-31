@@ -39,7 +39,7 @@ With no path, UltraProbe looks for these documented locations and skips a file t
 | Cursor, user | `~/.cursor/mcp.json` | same |
 | VS Code, workspace | `.vscode/mcp.json` (`servers` object) | [VS Code MCP configuration](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) |
 
-Claude Desktop, Claude Code, and Cursor entries live under `mcpServers`. Each stdio entry uses `command`, `args`, and optional `env`. Remote entries use `url` (and `headers`). VS Code workspace files use a top-level `servers` object with `type`, `command` or `url`. JSONC comments are accepted.
+Claude Desktop, Claude Code, and Cursor entries live under `mcpServers`. Each stdio entry uses `command`, `args`, and optional `env`. Remote entries use `url` (and `headers`). VS Code workspace files use a top-level `servers` object with `type`, `command` or `url`. A Claude Code plugin `.mcp.json` may list those same server objects as top-level keys. JSONC comments are accepted.
 
 ## What is scanned
 

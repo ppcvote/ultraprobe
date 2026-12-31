@@ -14,7 +14,7 @@ Coding agents can run the same scan through MCP `scan_deps` (`docs/mcp-server.md
 
 - `package.json`, `package-lock.json`, `npm-shrinkwrap.json`
 - `pnpm-lock.yaml` (lockfile versions 6 and 9: `importers` and `packages`)
-- `yarn.lock` (classic v1, and Berry v2+ files with `__metadata`)
+- `yarn.lock` (classic v1, and Berry files with `__metadata` versions 4 through 10)
 - `requirements*.txt`, `pyproject.toml`, `uv.lock`, `poetry.lock`
 
 A lockfile pin wins over a `package.json`, `pyproject.toml`, or `requirements*.txt` range. Transitive lockfile packages stay in the inventory. Without `--base`, the working tree is compared with `HEAD`. With `--base <git-ref>`, the comparison uses the merge base of `HEAD` and that ref. A `--base` value that starts with `-` is a usage error. If the checkout is too shallow for `git merge-base`, UltraProbe compares against the fetched base commit instead.

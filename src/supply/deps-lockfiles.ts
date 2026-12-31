@@ -183,9 +183,16 @@ function splitNpmNameVersion(key: string): { name: string; version: string } | n
   return { name: value.slice(0, at), version: value.slice(at + 1) }
 }
 
+function stripPeerSuffix(value: string): string {
+  const peer = value.indexOf('(')
+  if (peer <= 0) return value
+  return value.slice(0, peer)
+}
+
 function pinnedNpm(version: string | undefined): string | undefined {
   if (!version) return undefined
-  return EXACT_NPM.test(version) ? version : undefined
+  const bare = stripPeerSuffix(version)
+  return EXACT_NPM.test(bare) ? bare : undefined
 }
 
 function pushNpm(
@@ -196,14 +203,16 @@ function pushNpm(
   version: string | undefined,
   skip: DepSkipKind | undefined,
 ): void {
-  const aliasFromSpec = npmAliasTarget(spec)
-  const aliasFromVersion = version ? (npmAliasTarget(version) ?? importerAlias(version)) : undefined
+  const bareSpec = stripPeerSuffix(spec)
+  const bareVersion = version ? stripPeerSuffix(version) : undefined
+  const aliasFromSpec = npmAliasTarget(bareSpec)
+  const aliasFromVersion = bareVersion ? (npmAliasTarget(bareVersion) ?? importerAlias(bareVersion)) : undefined
   const alias = aliasFromSpec ?? aliasFromVersion
   const resolvedName = alias?.name ?? name
-  const resolvedVersion = (aliasFromVersion?.version && EXACT_NPM.test(aliasFromVersion.version) ? aliasFromVersion.version : undefined)
-    || (version && EXACT_NPM.test(version) ? version : undefined)
-    || (aliasFromSpec?.version && EXACT_NPM.test(aliasFromSpec.version) ? aliasFromSpec.version : undefined)
-    || version
+  const resolvedVersion = (aliasFromVersion?.version && EXACT_NPM.test(stripPeerSuffix(aliasFromVersion.version)) ? stripPeerSuffix(aliasFromVersion.version) : undefined)
+    || (bareVersion && EXACT_NPM.test(bareVersion) ? bareVersion : undefined)
+    || (aliasFromSpec?.version && EXACT_NPM.test(stripPeerSuffix(aliasFromSpec.version)) ? stripPeerSuffix(aliasFromSpec.version) : undefined)
+    || bareVersion
     || aliasFromSpec?.version
   const sourceSkip = skip
     ?? classifyNpmSource(spec)
@@ -480,7 +489,8 @@ function berryProtocolSkip(protocol: string): DepSkipKind | undefined {
 function parseYarnBerry(file: string, text: string): DeclaredDep[] {
   const meta = parseYarnBerryVersion(text)
   if (meta === null) return skipLockfile(file, 'npm', 'malformed yarn lockfile')
-  if (meta < 4 || meta > 8) {
+  // Yarn 4.14+ writes metadata 9 and 10. Those bumps change install defaults, not entry shape.
+  if (meta < 4 || meta > 10) {
     return skipLockfile(file, 'npm', `unsupported yarn lockfile metadata version ${meta}`)
   }
 

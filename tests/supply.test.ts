@@ -307,6 +307,8 @@ describe('supply false positives and safety', () => {
     assert.ok(asciiZwsp.some(f => f.ruleId === 'supply-hidden-unicode' && (f.severity === 'high' || f.severity === 'critical')))
     const csvBom = applyRules('item', 'export.js', `return new Blob(['${String.fromCharCode(0xFEFF)}', csv], { type: 'text/csv' })\n`)
     assert.equal(csvBom.filter(f => f.ruleId === 'supply-hidden-unicode' && (f.severity === 'high' || f.severity === 'critical')).length, 0)
+    const sampleBom = applyRules('item', 'data/sample-polish.txt', `"${String.fromCharCode(0xFEFF)}REF.-2";"POLISH"\n`)
+    assert.equal(sampleBom.filter(f => f.ruleId === 'supply-hidden-unicode' && (f.severity === 'high' || f.severity === 'critical')).length, 0)
     const bom = String.fromCharCode(0xFEFF)
     const parserCases = [
       ['jsonc-to-toml.ts', `const text = source.startsWith("${bom}") ? source.slice(1) : source;\n`],
@@ -332,6 +334,8 @@ describe('supply false positives and safety', () => {
     assert.ok(loadedBom.some(f => f.ruleId === 'supply-hidden-unicode' && (f.severity === 'high' || f.severity === 'critical')))
     const skillLoad = applyRules('item', 'SKILL.md', 'load_dotenv()\n')
     assert.ok(skillLoad.some(f => f.ruleId === 'supply-dotenv' && f.severity === 'high'))
+    const ciBuildDep = applyRules('item', '.github/workflows/python-nightly.yml', 'sudo apt-get build-dep -y python3\n')
+    assert.equal(ciBuildDep.filter(f => f.ruleId === 'supply-privilege-escalation' && (f.severity === 'high' || f.severity === 'critical')).length, 0)
 
     for (const rule of SUPPLY_RULES) {
       const rel = RULE_FIXTURES[rule.id]

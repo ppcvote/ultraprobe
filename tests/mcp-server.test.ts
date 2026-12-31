@@ -682,6 +682,30 @@ describe('ultraprobe mcp scan_deps', () => {
     }
   })
 
+  it('resolves scan_deps . against --root when the process cwd is elsewhere', async () => {
+    const dir = makeRepo()
+    const elsewhere = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-deps-cwd-'))
+    try {
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'app', version: '1.0.0' }))
+      commitAll(dir, 'base')
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({
+        name: 'app',
+        version: '1.0.0',
+        dependencies: { 'benign-scan-pkg': '1.0.0' },
+      }))
+      const http = mockHttp(npmRoute('benign-scan-pkg', '1.0.0', BENIGN_TGZ), [])
+      const result = await scanDepsTool(
+        { path: '.' },
+        { rootReal: resolveAllowedRoot(dir), cwd: elsewhere, registryHttp: http },
+      )
+      const report = result.structured as { deps: { scanned: Array<{ name: string }> } }
+      assert.equal(report.deps.scanned[0]?.name, 'benign-scan-pkg')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+      rmSync(elsewhere, { recursive: true, force: true })
+    }
+  })
+
   it('scans an added package through a mocked registry and never returns a fixture secret', async () => {
     const dir = makeRepo()
     try {
