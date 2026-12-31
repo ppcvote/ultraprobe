@@ -56,6 +56,7 @@ CLEAN        skill      SKILL.md
 - 把已存的 scan 或 supply JSON 計分：[docs/scoring.md](./docs/scoring.md)
 - 供應鏈 JSON 與 SARIF 欄位：[docs/supply-output.md](./docs/supply-output.md)
 - 只掃描變更新增或改版的套件：[docs/supply-deps.md](./docs/supply-deps.md)
+- 掃描 GitHub Actions 工作流程的 `uses:` 釘選（台灣用法見該頁繁中說明）：[docs/workflows-scan.md](./docs/workflows-scan.md)
 - GitHub Action 的 job summary 與 PR 留言：[docs/github-action.md](./docs/github-action.md)
 - 稽核用戶端設定裡的 MCP 伺服器：[docs/mcp-config-audit.md](./docs/mcp-config-audit.md)
 - 讓代理在信任之前先跑掃描的 hook：[docs/agent-hooks.md](./docs/agent-hooks.md)
@@ -100,6 +101,7 @@ CLEAN        skill      SKILL.md
 - 後續實測修正：Yarn Berry metadata 10、pnpm 帶 peer 後綴的版本、外掛 `.mcp.json` 的遠端項目、從其他工作目錄使用 `scan_deps --root`，以及兩項誤報修正：[docs/supply-deps.md](./docs/supply-deps.md)。
 - 稽核用戶端已設定的 MCP 伺服器，而且不會啟動那些伺服器：[docs/mcp-config-audit.md](./docs/mcp-config-audit.md)。
 - 用 `ultraprobe supply --rules`、MCP `scan_rules` 或寫入時的 hook 掃描代理指令檔：[docs/rules-scan.md](./docs/rules-scan.md)。
+- 用 `ultraprobe supply --workflows` 與 MCP `scan_workflows` 掃描 GitHub Actions 的 `uses:` 釘選：[docs/workflows-scan.md](./docs/workflows-scan.md)。
 - `ultraprobe init [path]` 會偵測儲存庫並提出 `.github/workflows/ultraprobe.yml`。預設只試跑；加上 `--write` 才寫入；沒有 `--force` 不會覆寫（會先備份）：[docs/init.md](./docs/init.md)。
 
 ## 安裝
@@ -130,6 +132,7 @@ ultraprobe supply ./my-skill --external
 ultraprobe supply npm:left-pad
 ultraprobe supply pypi:requests
 ultraprobe supply --deps --base origin/main --lang zh-TW
+ultraprobe supply --workflows --lang zh-TW
 ultraprobe monitor init
 ultraprobe monitor run --out .ultraprobe/current.json
 ultraprobe report monthly --lang zh
@@ -154,6 +157,7 @@ ultraprobe scan --url https://example.com
 | `supply` | 技能、MCP、套件資料夾，或 `npm:` / `pypi:` 已發佈套件 | `--output` / `-o`、`--lang`、`--fail-on`、`--external`、`--fail-on-adapter-error`、`--explain`、`--model`、`--deps`、`--base`、`--max-packages`、`--offline`、`--baseline`、`--update-baseline` |
 | `supply --mcp-config` | 稽核用戶端設定裡的 MCP 伺服器，不執行那些指令 | `--offline`、`--max-servers`、`--output` / `-o`、`--lang`、`--fail-on`、`--baseline`、`--update-baseline` |
 | `supply --rules` | 在代理聽從之前掃描 `AGENTS.md` 等指令檔 | `--output` / `-o`、`--lang`、`--fail-on`、`--baseline`、`--update-baseline` |
+| `supply --workflows` | 掃描 GitHub Actions 工作流程與 composite action 的 `uses:` 釘選 | `--output` / `-o`、`--lang`、`--fail-on`、`--base`、`--baseline`、`--update-baseline` |
 | `monitor init` | 寫入監控 workflow | `--dir`、`--force` |
 | `monitor run` | 重掃並可寫出快照 | `--root`、`--baseline`、`--out`、`--from`、`--online`、`--atr`、`--history`、`--exclude` |
 | `monitor diff` | 比對兩份報告 | `--baseline`、`--current` |

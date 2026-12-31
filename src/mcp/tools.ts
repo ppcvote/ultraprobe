@@ -1,6 +1,6 @@
 /**
  * ultraprobe mcp — read-only scan tools.
- * Prompt defense, offline supply scan, rules scan, MCP config audit,
+ * Prompt defense, offline supply scan, rules scan, workflow pin scan, MCP config audit,
  * published-package scan, dependency-diff scan, and risk score.
  * No --explain, no external adapters, no execution of scanned content.
  * scan_package and scan_deps use the network. audit_mcp_config downloads packages only
@@ -10,7 +10,7 @@
  */
 
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
-import { isAbsolute, resolve } from 'node:path'
+import { dirname, isAbsolute, resolve } from 'node:path'
 import { scanDefense } from '../core/defense.js'
 import { computeScore } from '../score/formula.js'
 import { ingestJson } from '../score/ingest.js'
@@ -18,6 +18,7 @@ import { sha256Hex } from '../score/hash.js'
 import { scanSupply } from '../supply/scan.js'
 import { scanPublishedPackage } from '../supply/package-scan.js'
 import { scanAgentRules } from '../supply/rules-scan.js'
+import { scanWorkflows } from '../supply/workflows-scan.js'
 import { redactSecrets } from '../supply/rules.js'
 import { assertSafeGitRef, runGit } from '../supply/deps-git.js'
 import { scanDependencyDiff, type DepsSupplyReport } from '../supply/deps-scan.js'
@@ -132,6 +133,12 @@ function rulesSummary(report: SupplyReport): string {
   return `Rules scan: ${files} instruction file(s), ${report.summary.findings} finding(s), highest ${highest}, dangerous ${report.summary.dangerous}.`
 }
 
+function workflowsSummary(report: SupplyReport): string {
+  const highest = report.summary.highest ?? 'none'
+  const files = report.workflows?.files ?? report.summary.items
+  return `Workflow scan: ${files} workflow file(s), ${report.summary.findings} finding(s), highest ${highest}, dangerous ${report.summary.dangerous}.`
+}
+
 function auditSummary(report: McpConfigAuditReport): string {
   const highest = report.summary.highest ?? 'none'
   return `MCP config audit: ${report.summary.servers} server(s), scanned ${report.summary.scanned}, skipped ${report.summary.skipped}, ${report.summary.findings} finding(s), highest ${highest}.`
@@ -240,16 +247,16 @@ export function scanPromptTool(args: unknown, ctx?: McpToolContext): McpToolSucc
   return { summary: promptSummary(result), structured: result as unknown as Record<string, unknown> }
 }
 
-function assertGitRootInsideAllowed(cwd: string, ctx: McpToolContext): void {
+function assertGitRootInsideAllowed(cwd: string, ctx: McpToolContext, tool = 'scan_deps'): void {
   const inside = runGit(cwd, ['rev-parse', '--is-inside-work-tree'])
   if (inside.code !== 0 || inside.stdout.trim() !== 'true') {
-    throw new McpToolError('scan_deps needs a git repository inside the allowed root.')
+    throw new McpToolError(`${tool} needs a git repository inside the allowed root.`)
   }
   // --show-cdup stays relative, so Windows short names and slash styles from
   // --show-toplevel cannot make a repo root look like it sits outside --root.
   const cdup = runGit(cwd, ['rev-parse', '--show-cdup'])
   if (cdup.code !== 0) {
-    throw new McpToolError('scan_deps needs a git repository inside the allowed root.')
+    throw new McpToolError(`${tool} needs a git repository inside the allowed root.`)
   }
   const rel = cdup.stdout.trim()
   let gitRoot: string
@@ -368,6 +375,47 @@ export function scanRulesTool(args: unknown, ctx: McpToolContext): McpToolSucces
   }
   const report = applyMcpSupplyBaseline(scanAgentRules(real), rec, ctx)
   return { summary: rulesSummary(report), structured: report as unknown as Record<string, unknown> }
+}
+
+export function scanWorkflowsTool(args: unknown, ctx: McpToolContext): McpToolSuccess {
+  const rec = asRecord(args) ?? {}
+  const path = rec.path === undefined ? '.' : rec.path
+  if (typeof path !== 'string') {
+    throw new McpToolError('scan_workflows "path" must be a string when it is set.')
+  }
+  if (rec.base !== undefined && typeof rec.base !== 'string') {
+    throw new McpToolError('scan_workflows "base" must be a string when it is set.')
+  }
+  if (typeof rec.base === 'string') {
+    try {
+      assertSafeGitRef(rec.base)
+    } catch (err) {
+      throw new McpToolError(err instanceof Error ? err.message : String(err))
+    }
+  }
+  let real: string
+  try {
+    real = resolveInsideRoot(path, ctx.rootReal, ctx.cwd)
+    assertScanLimits(real)
+  } catch (err) {
+    throw new McpToolError(err instanceof Error ? err.message : String(err))
+  }
+  if (typeof rec.base === 'string') {
+    try {
+      const st = statSync(real)
+      assertGitRootInsideAllowed(st.isDirectory() ? real : dirname(real), ctx, 'scan_workflows')
+    } catch (err) {
+      throw new McpToolError(err instanceof Error ? err.message : String(err))
+    }
+  }
+  try {
+    const report = applyMcpSupplyBaseline(scanWorkflows(real, {
+      base: typeof rec.base === 'string' ? rec.base : undefined,
+    }), rec, ctx)
+    return { summary: workflowsSummary(report), structured: report as unknown as Record<string, unknown> }
+  } catch (err) {
+    throw new McpToolError(err instanceof Error ? err.message : String(err))
+  }
 }
 
 export async function auditMcpConfigTool(args: unknown, ctx: McpToolContext): Promise<McpToolSuccess> {

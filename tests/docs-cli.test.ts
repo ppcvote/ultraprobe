@@ -37,6 +37,7 @@ const KNOWN = new Set([
   '--no-llm', '--analyzers', '--tools', '--rm', '--yes', '--user',
   '--mcp-config', '--max-servers',
   '--rules',
+  '--workflows',
   '--hooks',
   '--update-baseline',
 ])

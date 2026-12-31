@@ -30,10 +30,10 @@ export function runGit(cwd: string, args: string[]): GitRun {
   }
 }
 
-export function assertGitRepo(cwd: string): void {
+export function assertGitRepo(cwd: string, command = '--deps'): void {
   const result = runGit(cwd, ['rev-parse', '--is-inside-work-tree'])
   if (result.code !== 0 || result.stdout.trim() !== 'true') {
-    throw new Error('ultraprobe supply --deps needs a git repository.')
+    throw new Error(`ultraprobe supply ${command} needs a git repository.`)
   }
 }
 
@@ -44,11 +44,11 @@ export function assertSafeGitRef(base: string): void {
   }
 }
 
-export function resolveCompareRefs(cwd: string, base?: string): { baseRef: string; compareLabel: string } {
-  assertGitRepo(cwd)
+export function resolveCompareRefs(cwd: string, base?: string, command = '--deps'): { baseRef: string; compareLabel: string } {
+  assertGitRepo(cwd, command)
   if (!base) {
     const head = runGit(cwd, ['rev-parse', '--verify', '--end-of-options', 'HEAD'])
-    if (head.code !== 0) throw new Error('ultraprobe supply --deps needs a HEAD commit to compare against.')
+    if (head.code !== 0) throw new Error(`ultraprobe supply ${command} needs a HEAD commit to compare against.`)
     return { baseRef: 'HEAD', compareLabel: 'working tree' }
   }
   assertSafeGitRef(base)
