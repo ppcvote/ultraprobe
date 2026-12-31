@@ -98,6 +98,8 @@ ultraprobe scan --url https://example.com
 
 輸出格式：`scan` 與 `supply` 可用文字表格、JSON、SARIF。`score` 可用表格或 JSON。`monitor` 快照是 JSON。
 
+你可以看[老闆版月報範例](examples/monthly-owner-zh.html)，或照[月報指南](docs/monthly-owner.md)產生可列印的公司月報。
+
 ## 結束碼
 
 | 指令 | `0` | `1` | `2` |

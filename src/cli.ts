@@ -83,6 +83,8 @@ ${cyan('EXAMPLES')}
   ultraprobe monitor init
   ultraprobe monitor run --out .ultraprobe/current.json
   ultraprobe report monthly --lang zh
+  ultraprobe report monthly --audience owner --lang en --format html --out monthly.html
+                            [--brand-name <name>] [--brand-logo <image>]
   ultraprobe report compliance --from scan.json --format json
   ultraprobe scan -f prompt.txt -o json > scan.json && ultraprobe score scan.json
   ultraprobe badge scan.json --out-dir .

@@ -7,9 +7,9 @@
 
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync, rmSync, statSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { runHook } from '../src/guard/hook.js'
 import { loadPolicy, defaultPolicy } from '../src/guard/policy.js'
 import { inspectPath } from '../src/guard/paths.js'
@@ -17,6 +17,7 @@ import { parseYaml } from '../src/guard/yaml.js'
 import { evaluateGuard, eventFromHook } from '../src/guard/engine.js'
 import { hashAtrRules, validateAtrRules, atrCachePath, readRuleCache } from '../src/guard/atr.js'
 import { writeRuleCacheForTest } from './fixtures/guard/atr-cache.js'
+import { symlinkOrSkip } from './fixtures/symlink.js'
 import { evaluateGuard as exportedEvaluate } from '../src/index.js'
 import { evaluateGuard } from '../src/guard/engine.js'
 
@@ -110,7 +111,8 @@ describe('blocker: ATR cache integrity', () => {
     try {
       const path = atrCachePath(dir, '4.4.0')
       writeRuleCacheForTest(path, '4.4.0', rules, 'deadbeef')
-      assert.equal(statSync(path).mode & 0o777, 0o600)
+      // Windows has no POSIX mode bits, so statSync reports 0o666 there.
+      if (process.platform !== 'win32') assert.equal(statSync(path).mode & 0o777, 0o600)
       assert.throws(() => readRuleCache(path, '4.4.0'), /integrity/)
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -138,7 +140,7 @@ describe('blocker: ATR cache integrity', () => {
 })
 
 describe('blocker: symlink and NUL paths', () => {
-  it('denies a symlink that resolves to an SSH key', () => {
+  it('denies a symlink that resolves to an SSH key', t => {
     const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-link-'))
     try {
       const ssh = join(dir, '.ssh')
@@ -146,7 +148,7 @@ describe('blocker: symlink and NUL paths', () => {
       const key = join(ssh, 'id_rsa')
       writeFileSync(key, 'defanged-not-a-real-key\n')
       const link = join(dir, 'notes.txt')
-      symlinkSync(key, link)
+      if (!symlinkOrSkip(t, key, link)) return
       const findings = inspectPath(link, 'read', defaultPolicy(dir), dir, dir)
       assert.ok(findings.some(f => f.rule === 'blocked-read' || f.rule === 'blocked-ssh-key'))
     } finally {
@@ -163,16 +165,18 @@ describe('blocker: symlink and NUL paths', () => {
 describe('blocker: guard files are write-protected', () => {
   it('blocks writes to policy, cache, and agent hook config', () => {
     const policy = defaultPolicy(HOME)
+    // resolve() adds the drive letter on Windows, the way a real working directory has one.
+    const project = resolve('/tmp/project')
     for (const path of [
       `${HOME}/.ultraprobe/atr-cache/x.json`,
       `${HOME}/.ultraprobe/guard.jsonl`,
       `${HOME}/.claude/settings.json`,
       `${HOME}/.codex/hooks.json`,
       `${HOME}/.codex/config.toml`,
-      '/tmp/project/.claude/settings.local.json',
-      '/tmp/project/ultraprobe.guard.yaml',
+      join(project, '.claude/settings.local.json'),
+      join(project, 'ultraprobe.guard.yaml'),
     ]) {
-      const findings = inspectPath(path, 'write', policy, '/tmp/project', HOME)
+      const findings = inspectPath(path, 'write', policy, project, HOME)
       assert.ok(findings.some(f => f.rule === 'blocked-write'), path)
     }
   })

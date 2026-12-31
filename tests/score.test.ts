@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { computeScore, FINDING_CAP } from '../src/score/formula.js'
 import { ingestJson, parseExposure } from '../src/score/ingest.js'
 import { formatScoreReport } from '../src/score/report.js'
@@ -379,8 +380,8 @@ describe('score CLI', () => {
   it('scores real supply JSON from ultraprobe supply', () => {
     const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-supply-score-'))
     try {
-      const skill = new URL('./fixtures/supply/benign-skill', import.meta.url)
-      const supply = cli('supply', skill.pathname, '-o', 'json')
+      const skill = fileURLToPath(new URL('./fixtures/supply/benign-skill', import.meta.url))
+      const supply = cli('supply', skill, '-o', 'json')
       assert.equal(supply.code, 0, supply.err)
       const file = join(dir, 'supply.json')
       writeFileSync(file, supply.out)

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+  <title>潮葉紙品（虛構範例） · AI 安全月報 · 2026-11</title>
+  <style>
+* { box-sizing: border-box }
+body {
+  margin: 0; background: #edf2f4; color: #172f43;
+  font: 17px/1.6 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif;
+  overflow-wrap: anywhere;
+}
+main { max-width: 56rem; margin: 2rem auto }
+section { padding: clamp(1.2rem, 5vw, 3.4rem); background: white; margin-bottom: 1.5rem }
+header, .brand, .meta { display: flex; align-items: center; gap: .75rem }
+header { justify-content: space-between; padding-bottom: 1rem; border-bottom: 3px solid #096860 }
+.brand { min-width: 0; font-weight: 700; font-size: 1.2em }
+.brand span { min-width: 0 }
+img { width: auto; max-width: 6rem; max-height: 3rem; object-fit: contain }
+time, .number, .meta { color: #08645e; font-weight: 650; font-variant-numeric: tabular-nums }
+time { flex-shrink: 0 }
+h1, h2, h3, p { margin: 0 }
+h1, h2, h3 { line-height: 1.35 }
+h1 { font-size: 1em; margin: 1.65rem 0 .6rem; color: #43586a; letter-spacing: .05em }
+.lead { font-size: clamp(1.45rem, 4vw, 2.05rem); font-weight: 700; line-height: 1.4; text-wrap: pretty }
+.change { margin-top: 1rem; padding: .65rem 1rem; background: #edf7f5; border-left: 4px solid #096860 }
+h2 { margin: 1.8rem 0 .8rem; font-size: 1.3em }
+ol { list-style: none; padding: 0; margin: 0 }
+li { display: grid; grid-template-columns: 2.5rem 1fr; padding: 1rem 0; border-top: 1px solid #bdcdd4 }
+.number { font-size: 1.2em }
+h3 { font-size: 1.12em }
+li p { margin: .35rem 0 }
+.meta { flex-wrap: wrap; gap: .2rem 1.5rem; font-size: .95em }
+.small, footer { font-size: .94em; color: #43586a }
+footer { margin-top: 1.6rem; padding-top: 1rem; border-top: 1px solid #bdcdd4 }
+.appendix h2 { margin-top: 0 }
+.appendix p { margin: .45rem 0 }
+.appendix h3 { margin: 1.25rem 0 .6rem }
+article { border-top: 1px solid #bdcdd4; padding: .75rem 0 }
+article strong { display: block }
+code { font-size: .95em; color: #43586a }
+@media screen and (max-width: 600px) {
+  main { margin: 0 }
+  header, .meta { align-items: flex-start; flex-direction: column }
+  .brand { max-width: 100% }
+  li { grid-template-columns: 2rem minmax(0, 1fr) }
+  .meta { margin-top: .6rem }
+}
+@page { size: A4; margin: 15mm }
+@media print {
+  body { background: white; font-size: 11.5pt; line-height: 1.4 }
+  main, section { margin: 0; padding: 0; max-width: none }
+  header { padding-bottom: 8pt }
+  img { max-height: 24pt }
+  h1, h2 { margin: 12pt 0 6pt }
+  .lead { font-size: 17pt }
+  .change, footer { margin-top: 9pt; padding: 6pt 0 6pt 9pt }
+  li { padding: 8pt 0 }
+  li p { margin: 3pt 0 }
+  .appendix { break-before: page; page-break-before: always }
+  li, article, footer { break-inside: avoid; page-break-inside: avoid }
+  h2, h3 { break-after: avoid }
+}
+</style>
+</head>
+<body>
+<main>
+<section>
+  <header>
+    <div class="brand"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAYAAADnRuK4AAAD70lEQVR4nO3VwW0bQRBEUR2VgcNwEI7EVx8cqJOi4cMalESQEndmflfPL6DuO10P5MuLMWZevn3/caG/wRTLPxSzSr/NDM5MLKJqGBqLoAJDgxBTYOjhxRQaemQhhYYeVUihoUesUHqDyNCjVSy9SUTokRJKb1Q29DBJpbcqFXqM5NLb4aEH6FB6QyT00TuW3nRZ6EN3Lr3t9NAH3qH0xlNCH3XH0psPC33InUtvfzr0AW0wIvpwNhgRfTAbjIg+lA1GRB/IBiOiD2ODEdEHseGI6GPYYED0IWwwIvoANhgR/XAbjoh+NNXLn99fLv3N5QDRD06BkwRJPIXhpEASUACeyojEE4JnS0T0w7rh2Q4R/aiOeKoiEk8Qni0Q0Y/pjqciIvEIqAYi+hG74KmISDwCYhHRH78bnoqIxCMgBhH90QKqU/EIaC0i+mMFxN9FQAJiANEfKqCagD6NiP5IAQkoqjSWVoDoDxRQbUAPEdEfJyABxZXGIqDw0ljaAKI/TET18dxFRH+UgAQUXRpOCh4BCUhAHRHRbz8FiP6gShXPE4joj6lW8QgoAhH9RgEFI6LfNh3QiNCPrIqIftNTd3iXD4BWhD4CDYl+wxkwdwEt0fMu9IFWQqK/eRSa6+CAjtBHs8/9+5QBdIQ+4o49k3KArkMftnNHpTSgi4jKwjlSGs916MN36KzcRfT66+fpjgw9QmJH5v22H/7CRoBZAYoeJaEj8mjLN4BW4BmNiR6pYmejKQVoBCR6sCpdCaccICFxeM7sVQ7QCEz0mAlwRm1UGpC/SHXhxAAS0hg4M/BEAdodUjU4sYDOQqIhdIETD+gspOqYqsO5CWhHRNUgpcC5iScVUAdIZ0Pcux2gUZBWYRoR8s5tAY2EdKQKmCP0bbcANAMSHfqWDwF1RZQOib7dp/F0BpSIiL6XgEIx0bcRUCgk+hZDAO2IiIZEv30onl0BrcZEv1FAYaDoNywFJCJ7q5/GIyB7qwKyp/olQCKy1/0yHgHZ6z4FSET29QweAdnXs4BEtHdP4xHQ3h0CSER7dhgeAe3ZoYBEtFeH4xHQXp0CSER7dBoeEfXvdDwC6t0lgETUs8vwiKhfl+MRUK8igETUoxgeEeWXtvM/9CFsMJ4XAUWWNvMh9EFsMJ4j9GFsMJ4j9IFsMJ4j9KFsMJ4j9MFsMJ4j9OFsMJ4j9AF3Lr39sNCH3LH05lNCH3WH0htPD33gzqW3XRb60B1Lb4qEPnqH0hvioQdILr1dqdBjJJXeqmzoYRJKbxQReqSKpTeJDD1ahdIbtAg9onCahB5VOE1CjyycRqGHF02j0CBE0yw0FsE0jFjMsojifv4CfRrzKruf5y0AAAAASUVORK5CYII=" alt=""><span>潮葉紙品（虛構範例）</span></div>
+    <time datetime="2026-11">2026-11</time>
+  </header>
+  <h1>AI 安全月報</h1>
+  <p class="lead">本月有 4 項待確認，請先看其中 3 項高風險或更嚴重的問題。</p>
+  <p class="change">比上個月改善。嚴重風險項目從 2 項降到 1 項。</p>
+  <h2>請先處理</h2>
+  <ol>
+    <li>
+      <span class="number">01</span>
+      <div>
+        <h3>檢查 AI 會不會照外來指令做事</h3>
+        <p>文件裡的指令可能讓 AI 偏離原本任務，誤傳資料。</p>
+        <div class="meta">
+          <span>負責人 · AI 工具維護人員</span>
+          <span>初查 · 約 30 分鐘</span>
+          <span>相關項目 · 1</span>
+        </div>
+      </div>
+    </li>
+    <li>
+      <span class="number">02</span>
+      <div>
+        <h3>確認檔案是否含有個人資料</h3>
+        <p>共用檔案時，可能連客戶資料一起交給無關的人。</p>
+        <div class="meta">
+          <span>負責人 · 資料管理人員</span>
+          <span>初查 · 約 15 分鐘</span>
+          <span>相關項目 · 2</span>
+        </div>
+      </div>
+    </li>
+    <li>
+      <span class="number">03</span>
+      <div>
+        <h3>確認 AI 能做哪些事，哪些要先問你</h3>
+        <p>如果權限太大，一次誤判就可能改掉資料或送出訊息。</p>
+        <div class="meta">
+          <span>負責人 · 系統管理員</span>
+          <span>初查 · 約 30 分鐘</span>
+          <span>相關項目 · 1</span>
+        </div>
+      </div>
+    </li>
+  </ol>
+  <p class="small">時間是人工初查一例的估計。確認問題後，才能評估修正時間。</p>
+  <footer>這是自動檢查產生、供人工複核的底稿。這份報告不是認證，也不保證找出所有問題。</footer>
+</section>
+<section class="appendix">
+  <h2>技術附錄</h2>
+  <p>本月 2026-11-30T08:00:00.000Z · 上月 2026-10-30T08:00:00.000Z</p>
+  <p>每月取最後一次檢查。依序比較嚴重件數、高風險件數、待確認總數，以第一個有變化的數字判斷。提示不計入。</p>
+  <p>新增 2 項，未再出現 2 項。比對包含提示，未再出現不代表已修復。</p>
+  <h3>本月發現 · 4</h3>
+  <article><strong>待辦 1 · 嚴重 · 工具說明中有可疑指令</strong><code>supply-prompt-injection · tools/catalog/SKILL.md:14</code></article>
+  <article><strong>待辦 2 · 高 · 疑似電子郵件地址</strong><code>pii-email · prompts/orders.txt:31</code></article>
+  <article><strong>待辦 2 · 新增 · 高 · 疑似電子郵件地址</strong><code>pii-email · prompts/replies.txt:6</code></article>
+  <article><strong>待辦 3 · 新增 · 中 · 未見權限範圍限制</strong><code>least-agency · prompts/orders.txt:1</code></article>
+  <h3>未再出現 · 2</h3>
+  <article><strong>嚴重 · 安裝時會執行程式</strong><code>supply-install-hooks · tools/labels/package.json:18</code></article>
+  <article><strong>高 · 未見角色限制</strong><code>role-escape · prompts/replies.txt:1</code></article>
+</section>
+</main>
+</body>
+</html>

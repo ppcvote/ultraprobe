@@ -26,7 +26,8 @@ function attach(child: ReturnType<typeof spawn>) {
   return {
     rpc(msg: unknown): Promise<any> {
       return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('MCP proxy timed out')), 8000)
+        // Starting two Node processes through a TypeScript loader can take several seconds on a busy machine.
+        const timer = setTimeout(() => reject(new Error('MCP proxy timed out')), 30_000)
         pending.push(value => {
           clearTimeout(timer)
           resolve(value)

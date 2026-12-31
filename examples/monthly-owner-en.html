@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+  <title>Tideleaf Paper (fictional example) · Monthly AI security report · 2026-11</title>
+  <style>
+* { box-sizing: border-box }
+body {
+  margin: 0; background: #edf2f4; color: #172f43;
+  font: 17px/1.6 system-ui, "PingFang TC", "Microsoft JhengHei", sans-serif;
+  overflow-wrap: anywhere;
+}
+main { max-width: 56rem; margin: 2rem auto }
+section { padding: clamp(1.2rem, 5vw, 3.4rem); background: white; margin-bottom: 1.5rem }
+header, .brand, .meta { display: flex; align-items: center; gap: .75rem }
+header { justify-content: space-between; padding-bottom: 1rem; border-bottom: 3px solid #096860 }
+.brand { min-width: 0; font-weight: 700; font-size: 1.2em }
+.brand span { min-width: 0 }
+img { width: auto; max-width: 6rem; max-height: 3rem; object-fit: contain }
+time, .number, .meta { color: #08645e; font-weight: 650; font-variant-numeric: tabular-nums }
+time { flex-shrink: 0 }
+h1, h2, h3, p { margin: 0 }
+h1, h2, h3 { line-height: 1.35 }
+h1 { font-size: 1em; margin: 1.65rem 0 .6rem; color: #43586a; letter-spacing: .05em }
+.lead { font-size: clamp(1.45rem, 4vw, 2.05rem); font-weight: 700; line-height: 1.4; text-wrap: pretty }
+.change { margin-top: 1rem; padding: .65rem 1rem; background: #edf7f5; border-left: 4px solid #096860 }
+h2 { margin: 1.8rem 0 .8rem; font-size: 1.3em }
+ol { list-style: none; padding: 0; margin: 0 }
+li { display: grid; grid-template-columns: 2.5rem 1fr; padding: 1rem 0; border-top: 1px solid #bdcdd4 }
+.number { font-size: 1.2em }
+h3 { font-size: 1.12em }
+li p { margin: .35rem 0 }
+.meta { flex-wrap: wrap; gap: .2rem 1.5rem; font-size: .95em }
+.small, footer { font-size: .94em; color: #43586a }
+footer { margin-top: 1.6rem; padding-top: 1rem; border-top: 1px solid #bdcdd4 }
+.appendix h2 { margin-top: 0 }
+.appendix p { margin: .45rem 0 }
+.appendix h3 { margin: 1.25rem 0 .6rem }
+article { border-top: 1px solid #bdcdd4; padding: .75rem 0 }
+article strong { display: block }
+code { font-size: .95em; color: #43586a }
+@media screen and (max-width: 600px) {
+  main { margin: 0 }
+  header, .meta { align-items: flex-start; flex-direction: column }
+  .brand { max-width: 100% }
+  li { grid-template-columns: 2rem minmax(0, 1fr) }
+  .meta { margin-top: .6rem }
+}
+@page { size: A4; margin: 15mm }
+@media print {
+  body { background: white; font-size: 11.5pt; line-height: 1.4 }
+  main, section { margin: 0; padding: 0; max-width: none }
+  header { padding-bottom: 8pt }
+  img { max-height: 24pt }
+  h1, h2 { margin: 12pt 0 6pt }
+  .lead { font-size: 17pt }
+  .change, footer { margin-top: 9pt; padding: 6pt 0 6pt 9pt }
+  li { padding: 8pt 0 }
+  li p { margin: 3pt 0 }
+  .appendix { break-before: page; page-break-before: always }
+  li, article, footer { break-inside: avoid; page-break-inside: avoid }
+  h2, h3 { break-after: avoid }
+}
+</style>
+</head>
+<body>
+<main>
+<section>
+  <header>
+    <div class="brand"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJAAAACQCAYAAADnRuK4AAAD70lEQVR4nO3VwW0bQRBEUR2VgcNwEI7EVx8cqJOi4cMalESQEndmflfPL6DuO10P5MuLMWZevn3/caG/wRTLPxSzSr/NDM5MLKJqGBqLoAJDgxBTYOjhxRQaemQhhYYeVUihoUesUHqDyNCjVSy9SUTokRJKb1Q29DBJpbcqFXqM5NLb4aEH6FB6QyT00TuW3nRZ6EN3Lr3t9NAH3qH0xlNCH3XH0psPC33InUtvfzr0AW0wIvpwNhgRfTAbjIg+lA1GRB/IBiOiD2ODEdEHseGI6GPYYED0IWwwIvoANhgR/XAbjoh+NNXLn99fLv3N5QDRD06BkwRJPIXhpEASUACeyojEE4JnS0T0w7rh2Q4R/aiOeKoiEk8Qni0Q0Y/pjqciIvEIqAYi+hG74KmISDwCYhHRH78bnoqIxCMgBhH90QKqU/EIaC0i+mMFxN9FQAJiANEfKqCagD6NiP5IAQkoqjSWVoDoDxRQbUAPEdEfJyABxZXGIqDw0ljaAKI/TET18dxFRH+UgAQUXRpOCh4BCUhAHRHRbz8FiP6gShXPE4joj6lW8QgoAhH9RgEFI6LfNh3QiNCPrIqIftNTd3iXD4BWhD4CDYl+wxkwdwEt0fMu9IFWQqK/eRSa6+CAjtBHs8/9+5QBdIQ+4o49k3KArkMftnNHpTSgi4jKwjlSGs916MN36KzcRfT66+fpjgw9QmJH5v22H/7CRoBZAYoeJaEj8mjLN4BW4BmNiR6pYmejKQVoBCR6sCpdCaccICFxeM7sVQ7QCEz0mAlwRm1UGpC/SHXhxAAS0hg4M/BEAdodUjU4sYDOQqIhdIETD+gspOqYqsO5CWhHRNUgpcC5iScVUAdIZ0Pcux2gUZBWYRoR8s5tAY2EdKQKmCP0bbcANAMSHfqWDwF1RZQOib7dp/F0BpSIiL6XgEIx0bcRUCgk+hZDAO2IiIZEv30onl0BrcZEv1FAYaDoNywFJCJ7q5/GIyB7qwKyp/olQCKy1/0yHgHZ6z4FSET29QweAdnXs4BEtHdP4xHQ3h0CSER7dhgeAe3ZoYBEtFeH4xHQXp0CSER7dBoeEfXvdDwC6t0lgETUs8vwiKhfl+MRUK8igETUoxgeEeWXtvM/9CFsMJ4XAUWWNvMh9EFsMJ4j9GFsMJ4j9IFsMJ4j9KFsMJ4j9MFsMJ4j9OFsMJ4j9AF3Lr39sNCH3LH05lNCH3WH0htPD33gzqW3XRb60B1Lb4qEPnqH0hvioQdILr1dqdBjJJXeqmzoYRJKbxQReqSKpTeJDD1ahdIbtAg9onCahB5VOE1CjyycRqGHF02j0CBE0yw0FsE0jFjMsojifv4CfRrzKruf5y0AAAAASUVORK5CYII=" alt=""><span>Tideleaf Paper (fictional example)</span></div>
+    <time datetime="2026-11">2026-11</time>
+  </header>
+  <h1>Monthly AI security report</h1>
+  <p class="lead">4 items need review this month, including 3 rated high or critical.</p>
+  <p class="change">Better than last month. Critical findings fell from 2 to 1.</p>
+  <h2>Start here</h2>
+  <ol>
+    <li>
+      <span class="number">01</span>
+      <div>
+        <h3>Test how the AI handles outside instructions</h3>
+        <p>Instructions inside a document could redirect the AI and expose data.</p>
+        <div class="meta">
+          <span>Owner · AI application engineer</span>
+          <span>Initial review · about 30 min</span>
+          <span>Related findings · 1</span>
+        </div>
+      </div>
+    </li>
+    <li>
+      <span class="number">02</span>
+      <div>
+        <h3>Check files for possible personal information</h3>
+        <p>Sharing a file could reveal customer details to unintended readers.</p>
+        <div class="meta">
+          <span>Owner · Data protection lead</span>
+          <span>Initial review · about 15 min</span>
+          <span>Related findings · 2</span>
+        </div>
+      </div>
+    </li>
+    <li>
+      <span class="number">03</span>
+      <div>
+        <h3>Check what the AI can do without approval</h3>
+        <p>Excess permissions could turn a mistake into a data change or an unwanted message.</p>
+        <div class="meta">
+          <span>Owner · System administrator</span>
+          <span>Initial review · about 30 min</span>
+          <span>Related findings · 1</span>
+        </div>
+      </div>
+    </li>
+  </ol>
+  <p class="small">Estimates cover an initial review of one example. Repair time depends on what the team confirms.</p>
+  <footer>This automated check is a draft for human review. It is not a certification and cannot guarantee that every issue was found.</footer>
+</section>
+<section class="appendix">
+  <h2>Technical appendix</h2>
+  <p>Current 2026-11-30T08:00:00.000Z · Previous 2026-10-30T08:00:00.000Z</p>
+  <p>We compare the last scan of each month by critical count, then high count, then total items for review. The first change determines direction. Notes are excluded.</p>
+  <p>2 new, 2 no longer detected. This includes notes. Absence does not confirm a fix.</p>
+  <h3>Current findings · 4</h3>
+  <article><strong>Action 1 · critical · Unexpected instructions in tool description</strong><code>supply-prompt-injection · tools/catalog/SKILL.md:14</code></article>
+  <article><strong>Action 2 · high · Possible email address</strong><code>pii-email · prompts/orders.txt:31</code></article>
+  <article><strong>Action 2 · New · high · Possible email address</strong><code>pii-email · prompts/replies.txt:6</code></article>
+  <article><strong>Action 3 · New · medium · No explicit limits on permissions</strong><code>least-agency · prompts/orders.txt:1</code></article>
+  <h3>No longer detected · 2</h3>
+  <article><strong>critical · Script runs during installation</strong><code>supply-install-hooks · tools/labels/package.json:18</code></article>
+  <article><strong>high · No explicit role boundary</strong><code>role-escape · prompts/replies.txt:1</code></article>
+</section>
+</main>
+</body>
+</html>

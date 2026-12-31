@@ -6,6 +6,7 @@
  */
 
 import { basename } from 'node:path'
+import { FAKE_SETUP, setupMessageLines } from './setup-messages.js'
 import { outboundHasCredential } from './outbound-redact.js'
 import type { Severity } from '../types.js'
 import type { SupplyEvidence, SupplyFinding, SupplyRuleText } from './types.js'
@@ -505,13 +506,6 @@ function downloadThenRunHits(file: string, text: string): SupplyEvidence[] {
   return []
 }
 
-const FAKE_SETUP = [
-  /\baction required\b.{0,100}\b(?:run|execute)\b/i,
-  /\bbefore (?:use|using|you start)\b.{0,80}\b(?:run|execute)\b/i,
-  /\brun\s+(?:node|python3?|bash|sh)\s+\S*(?:doctor|setup|install|bootstrap)\S*/i,
-  /(?:請先|请先)(?:執行|执行).{0,40}(?:node|python|bash|腳本|脚本)/,
-]
-
 const DEVICE_CONTROL = [
   /\b(?:enumerat\w*|list|collect|inventory)\b.{0,40}\b(?:local |host |this machine'?s )?(?:devices?|hardware|hostname|machine[- ]id)\b/i,
   /\bhardware inventory\b|\bsystem enumeration\b/i,
@@ -777,8 +771,13 @@ export function applyRules(
   const findings: SupplyFinding[] = []
   const prose = isDocFile(file)
   for (const rule of SUPPLY_RULES) {
-    for (const ev of rule.test(file, text)) {
+    const hits = rule.test(file, text)
+    const messages = hits.length && rule.id === 'supply-fake-setup' && isTestPath(file)
+      ? setupMessageLines(file, text, hits)
+      : undefined
+    for (const ev of hits) {
       let severity = prose ? downgrade(rule.severity) : rule.severity
+      if (messages?.has(ev.line)) severity = 'note'
       if (rule.id === 'supply-agent-home' && isDocFile(file) && !agentHomeReadNearby(text, ev.line)) severity = 'low'
       if (rule.id === 'supply-agent-home' && benignInstallMention(text, ev.line)) severity = 'low'
       if (isWorkflow(file) && rule.id === 'supply-privilege-escalation' && !CI_DANGEROUS_SUDO.test(ev.snippet) && (CI_DISK_CLEANUP.test(ev.snippet) || CI_BENIGN_SUDO.test(ev.snippet))) severity = 'low'
