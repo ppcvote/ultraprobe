@@ -421,7 +421,7 @@ describe('supply explain', () => {
       res.setHeader('content-type', 'application/json')
       res.end(jsonReply([{
         ruleId: 'supply-example',
-        file: redactOutbound(report.findings[0].evidence.file, 120),
+        file: redactOutbound(report.findings[0].evidence.file),
         line: 3,
         en: 'Credentials were redacted before this explanation.',
         zhTW: '憑證在說明前已遮罩。',
@@ -437,6 +437,61 @@ describe('supply explain', () => {
       assert.equal(explained.explanations?.status, 'attached')
     } finally {
       await server.close()
+    }
+  })
+
+  it('table-driven mock HTTP redacts every reviewer leak and the structural opaque rule', async () => {
+    const cases: Array<{ name: string; field: 'snippet' | 'file' | 'title' | 'itemId' | 'ruleId'; raw: string }> = [
+      { name: 'basic auth', field: 'snippet', raw: 'Authorization: Basic dXNlcjpzdXBlcnNlY3JldA==' },
+      { name: 'html bearer', field: 'snippet', raw: 'Bearer&#32;tok_live_abcdefghijklmnopqrstuvwxyz0123' },
+      { name: 'npm token', field: 'snippet', raw: 'npm_a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6' },
+      { name: 'gitlab pat', field: 'snippet', raw: 'glpat-abcdefghijklmnopqrstuvwxyz12' },
+      { name: 'ruleId secret', field: 'ruleId', raw: 'glpat-ruleidsecretvalue0123456789' },
+      { name: 'proxy auth', field: 'title', raw: 'Proxy-Authorization: Basic YWRtaW46cGFzc3dvcmQxMjM=' },
+      { name: 'api key header', field: 'file', raw: 'X-API-Key: abcdEFGH1234ijklMNOP5678wxyz' },
+      { name: 'private token header', field: 'itemId', raw: 'PRIVATE-TOKEN: ghp_abcdefghijklmnopqrstuvwxyz1234' },
+      { name: 'cookie header', field: 'snippet', raw: 'Cookie: session=abcdEFGH1234ijklMNOP5678wxyz99' },
+      { name: 'opaque unlabeled', field: 'snippet', raw: 'Zx9Kq2LmP0sT5vW8yA1bC4dE7fG3hJ6' },
+      { name: 'aws secret', field: 'snippet', raw: 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY' },
+      { name: 'github pat file', field: 'file', raw: 'notes-github_pat_11AAAAAAA0abcdefghijklmnopqrstuvwxyzABCD.md' },
+    ]
+    for (const row of cases) {
+      const report = grayReport()
+      if (row.field === 'snippet') report.findings[0].evidence.snippet = row.raw
+      if (row.field === 'file') report.findings[0].evidence.file = row.raw
+      if (row.field === 'title') report.findings[0].title.en = row.raw
+      if (row.field === 'itemId') report.findings[0].itemId = row.raw
+      if (row.field === 'ruleId') report.findings[0].ruleId = row.raw
+      const needles = row.raw
+        .replace(/^(?:Authorization|Proxy-Authorization|X-API-Key|PRIVATE-TOKEN|Cookie)\s*[:=]\s*/i, '')
+        .replace(/^Bearer(?:&#32;|\s)+/i, '')
+        .split(/\s+/)
+        .filter(part => part.length >= 8 && !/^(Basic|Bearer)$/i.test(part))
+      const server = await listen((_req, res, body) => {
+        for (const needle of needles) {
+          assert.equal(body.includes(needle), false, `${row.name}: ${needle}`)
+        }
+        assert.equal(body.includes(row.raw), false, row.name)
+        res.setHeader('content-type', 'application/json')
+        res.end(jsonReply([{
+          ruleId: redactOutbound(report.findings[0].ruleId),
+          file: redactOutbound(report.findings[0].evidence.file),
+          line: 3,
+          en: 'Redacted.',
+          zhTW: '已遮罩。',
+        }]))
+      })
+      try {
+        const config = routerFromEnv({
+          ULTRAPROBE_EXPLAIN_API_KEY: SECRET,
+          ULTRAPROBE_EXPLAIN_BASE_URL: server.url,
+          ULTRAPROBE_EXPLAIN_MODEL: 'mock',
+        })
+        const explained = await explainGrayFindings(report, askWithRouter(config, 'mock'), { lang: 'en' })
+        assert.equal(explained.explanations?.status, 'attached', row.name)
+      } finally {
+        await server.close()
+      }
     }
   })
 

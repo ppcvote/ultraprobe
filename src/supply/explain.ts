@@ -9,7 +9,7 @@
 
 import { routeRequest } from '../router/router.js'
 import type { ProviderConfig, RouterConfig } from '../types.js'
-import { redactOutbound, sanitizeExplanationText } from './outbound-redact.js'
+import { redactOutbound, redactOutboundValue, sanitizeExplanationText } from './outbound-redact.js'
 import type {
   SupplyExplanationItem,
   SupplyExplanations,
@@ -72,16 +72,26 @@ export function scanOutcomeSnapshot(report: SupplyReport): string {
 }
 
 function outboundFinding(finding: SupplyFinding, report: SupplyReport) {
-  return {
-    itemId: redactOutbound(finding.itemId, 120),
+  return redactOutboundValue({
+    itemId: finding.itemId,
     ruleId: finding.ruleId,
     severity: finding.severity,
     source: finding.source,
-    file: redactOutbound(finding.evidence.file, 120),
+    file: finding.evidence.file,
     line: finding.evidence.line,
-    snippet: redactOutbound(finding.evidence.snippet),
-    title: redactOutbound(finding.title.en, 120),
+    snippet: finding.evidence.snippet,
+    title: finding.title.en,
     disagreed: disagreed(report, finding),
+  }) as {
+    itemId: string
+    ruleId: string
+    severity: string
+    source: string
+    file: string
+    line: number
+    snippet: string
+    title: string
+    disagreed: boolean
   }
 }
 
@@ -187,8 +197,9 @@ function parseItems(parsed: unknown, report: SupplyReport): SupplyExplanationIte
       if (!row || typeof row !== 'object') return false
       const rec = row as Record<string, unknown>
       const file = typeof rec.file === 'string' ? rec.file : ''
-      return rec.ruleId === finding.ruleId
-        && (file === finding.evidence.file || file === redactOutbound(finding.evidence.file, 120))
+      const ruleId = typeof rec.ruleId === 'string' ? rec.ruleId : ''
+      return (ruleId === finding.ruleId || ruleId === redactOutbound(finding.ruleId))
+        && (file === finding.evidence.file || file === redactOutbound(finding.evidence.file))
         && Number(rec.line) === finding.evidence.line
     })
     if (!match) continue

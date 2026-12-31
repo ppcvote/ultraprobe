@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- **`ultraprobe supply --explain`** still uses the existing provider router (`explainGrayFindings`, `askWithRouter`, `routerFromEnv`). Outbound `file`, `title`, `itemId`, and snippet fields go through one shared redactor and a size cap. The prompt drops whole findings at the 6,000-character cap. On timeout or provider error the scan result stays the same and the skip note records only a status such as `HTTP 401`, `timeout`, or `network error`.
+- **`ultraprobe supply --explain`** still uses the existing provider router (`explainGrayFindings`, `askWithRouter`, `routerFromEnv`). Every outbound field is normalized, then default-deny redacted: credential headers, known token prefixes, and opaque 20+ character tokens. Secret redaction runs before PII substitution. The prompt drops whole findings at the 6,000-character cap. On timeout or provider error the scan result stays the same and the skip note records only a status such as `HTTP 401`, `timeout`, or `network error`.
 - Explanations are merged after verdicts are final onto a separate `explanations` field, with English and Traditional Chinese text. Table output follows `--lang`. The model cannot change a verdict, drop a finding, or lower a severity.
 - Custom explain providers may take the model from `ULTRAPROBE_EXPLAIN_MODEL` when `--model` is omitted.
 
