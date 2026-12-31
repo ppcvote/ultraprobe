@@ -249,19 +249,30 @@ if [[ "$missing_input" -eq 0 && "$scan_mcp_config" == "true" ]]; then
   mcp_sarif="${sarif_file%.sarif}-mcp-config.sarif"
   isolated_home="${workdir}/mcp-home"
   mkdir -p "$isolated_home" "${isolated_home}/.config" "${isolated_home}/AppData/Roaming"
+  mcp_home="$isolated_home"
+  mcp_appdata="${isolated_home}/AppData/Roaming"
+  mcp_xdg="${isolated_home}/.config"
+  workspace_native="$workspace"
+  # Node on Windows ignores Git Bash paths in USERPROFILE/HOME, so convert them.
+  if command -v cygpath >/dev/null 2>&1; then
+    mcp_home="$(cygpath -w "$isolated_home")"
+    mcp_appdata="$(cygpath -w "${isolated_home}/AppData/Roaming")"
+    mcp_xdg="$(cygpath -w "${isolated_home}/.config")"
+    workspace_native="$(cygpath -w "$workspace")"
+  fi
   # Discover only repo-local configs. Override every home-related variable the
   # CLI uses so the runner home directory is never read.
   set +e
   (
     cd "$workspace"
     env -u GITHUB_TOKEN -u GH_TOKEN \
-      HOME="$isolated_home" \
-      USERPROFILE="$isolated_home" \
+      HOME="$mcp_home" \
+      USERPROFILE="$mcp_home" \
       HOMEDRIVE="" \
       HOMEPATH="" \
-      APPDATA="${isolated_home}/AppData/Roaming" \
-      XDG_CONFIG_HOME="${isolated_home}/.config" \
-      CLAUDE_CONFIG_DIR="$isolated_home" \
+      APPDATA="$mcp_appdata" \
+      XDG_CONFIG_HOME="$mcp_xdg" \
+      CLAUDE_CONFIG_DIR="$mcp_home" \
       "${cli[@]}" supply --mcp-config --offline --lang en --fail-on high -o json
   ) > "$mcp_json"
   mcp_json_status=$?
@@ -270,19 +281,26 @@ if [[ "$missing_input" -eq 0 && "$scan_mcp_config" == "true" ]]; then
   mcp_exit=2
   if [[ -s "$mcp_json" ]]; then
     set +e
-    WORKSPACE="$workspace" MCP_JSON="$mcp_json" env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
-      import { readFileSync } from "node:fs"
+    WORKSPACE="$workspace_native" MCP_JSON="$mcp_json" env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
+      import { readFileSync, realpathSync } from "node:fs"
       import { isAbsolute, relative, resolve } from "node:path"
-      const workspace = resolve(process.env.WORKSPACE)
+      const realOrResolved = (path) => {
+        try { return realpathSync(path) } catch { return resolve(path) }
+      }
+      const inside = (root, target) => {
+        const rel = relative(root, target)
+        if (rel === "") return true
+        if (isAbsolute(rel)) return false
+        const norm = rel.replace(/\\/g, "/")
+        return norm !== ".." && !norm.startsWith("../")
+      }
+      const workspace = realOrResolved(process.env.WORKSPACE)
       const report = JSON.parse(readFileSync(process.env.MCP_JSON, "utf8"))
       const outside = []
       for (const config of report.configs ?? []) {
         if (!config || typeof config.path !== "string") continue
-        const target = resolve(config.path)
-        const rel = relative(workspace, target)
-        const escaped = rel === "" || rel.startsWith("..") || isAbsolute(rel)
-        const winEscaped = process.platform === "win32" && (rel === "" || rel.toLowerCase().startsWith("..") || isAbsolute(rel))
-        if (escaped || winEscaped) outside.push(target)
+        const target = realOrResolved(config.path)
+        if (!inside(workspace, target)) outside.push(target)
       }
       if (outside.length) {
         console.error("UltraProbe Action: scan-mcp-config refused a config outside the workspace.")

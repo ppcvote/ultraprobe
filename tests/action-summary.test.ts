@@ -386,9 +386,10 @@ describe('saved JSON render and token isolation', () => {
     assert.equal([...scan.matchAll(/supply --rules/g)].length, 1)
     assert.match(scan, /supply --mcp-config --offline --lang en --fail-on high -o json/)
     assert.equal([...scan.matchAll(/supply --mcp-config/g)].length, 1)
-    assert.match(scan, /HOME="\$isolated_home"/)
-    assert.match(scan, /USERPROFILE="\$isolated_home"/)
-    assert.match(scan, /CLAUDE_CONFIG_DIR="\$isolated_home"/)
+    assert.match(scan, /HOME="\$mcp_home"/)
+    assert.match(scan, /USERPROFILE="\$mcp_home"/)
+    assert.match(scan, /CLAUDE_CONFIG_DIR="\$mcp_home"/)
+    assert.match(scan, /cygpath -w/)
   })
 })
 
