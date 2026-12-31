@@ -7,6 +7,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import {
   damerauLevenshtein,
@@ -321,6 +322,17 @@ describe('offline typosquat names', () => {
         entry.popular,
       )
     }
+  })
+
+  it('records curated popular-list extras so regeneration cannot drop them', () => {
+    const file = JSON.parse(readFileSync(new URL('../src/supply/popular-packages.json', import.meta.url), 'utf8'))
+    assert.equal(file.npm.length, 4002)
+    assert.equal(file.pypi.length, 4000)
+    assert.deepEqual(file.curatedExtra.npm.map(entry => entry.name), ['discord.js', 'express-validator'])
+    assert.ok(file.curatedExtra.npm.every(entry => typeof entry.why === 'string' && entry.why.length > 0))
+    assert.deepEqual(file.curatedExtra.pypi, [])
+    assert.equal(isPopularPackage('npm', 'discord.js'), true)
+    assert.equal(isPopularPackage('npm', 'express-validator'), true)
   })
 
   it('flags historically reported npm and PyPI typosquat names', () => {
