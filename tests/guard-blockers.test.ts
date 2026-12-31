@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { runHook } from '../src/guard/hook.js'
 import { loadPolicy, defaultPolicy } from '../src/guard/policy.js'
-import { inspectPath } from '../src/guard/paths.js'
+import { extractPaths, inspectPath } from '../src/guard/paths.js'
 import { parseYaml } from '../src/guard/yaml.js'
 import { evaluateGuard, eventFromHook } from '../src/guard/engine.js'
 import { hashAtrRules, validateAtrRules, atrCachePath, readRuleCache } from '../src/guard/atr.js'
@@ -159,6 +159,19 @@ describe('blocker: symlink and NUL paths', () => {
   it('denies a path that contains a NUL byte', () => {
     const findings = inspectPath('safe.txt\0~/.ssh/id_rsa', 'read', defaultPolicy(HOME), '/tmp', HOME)
     assert.ok(findings.some(f => f.rule === 'blocked-nul'))
+  })
+
+  it('extracts a Windows drive path that uses backslashes', () => {
+    assert.deepEqual(extractPaths('type C:\\Users\\me\\.ssh\\id_rsa'), ['C:\\Users\\me\\.ssh\\id_rsa'])
+    assert.deepEqual(extractPaths('type C:/Users/me/.ssh/id_rsa'), ['C:/Users/me/.ssh/id_rsa'])
+    assert.ok(extractPaths('cat ~/.ssh/id_rsa').includes('~/.ssh/id_rsa'))
+  })
+
+  it('treats Windows credential paths as case-insensitive', () => {
+    if (process.platform !== 'win32') return
+    const home = 'C:\\Users\\Me'
+    const findings = inspectPath('c:\\users\\me\\.ssh\\id_rsa', 'read', defaultPolicy(home), home, home)
+    assert.ok(findings.some(f => f.rule === 'blocked-read' || f.rule === 'blocked-ssh-key'))
   })
 })
 

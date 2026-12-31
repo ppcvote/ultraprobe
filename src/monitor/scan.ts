@@ -6,7 +6,7 @@
  */
 
 import { lstatSync, readFileSync, realpathSync } from 'node:fs'
-import { join, relative, resolve, sep } from 'node:path'
+import { isAbsolute, join, relative, sep } from 'node:path'
 import { scanDefense } from '../core/defense.js'
 import { detectPii } from '../core/pii.js'
 import { scanSupply } from '../supply/scan.js'
@@ -55,7 +55,8 @@ function assertInsideRoot(root: string, rel: string): string {
   const rootReal = realpathSync(root)
   const real = realpathSync(full)
   const outside = relative(rootReal, real)
-  if (outside.startsWith(`..${sep}`) || outside === '..' || resolve(rootReal, outside).startsWith(`..${sep}`)) {
+  // On Windows, a path on another drive is returned as an absolute path, not `..\`.
+  if (outside === '..' || outside.startsWith(`..${sep}`) || isAbsolute(outside)) {
     throw new Error(`Refusing to read ${rel}: path resolves outside the scan root`)
   }
   return full

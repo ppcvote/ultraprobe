@@ -23,8 +23,13 @@ export function normalizePath(input: string, cwd: string, home: string): string 
 }
 
 function under(path: string, root: string): boolean {
-  const a = path.replace(/\\/g, '/').replace(/\/+$/, '')
-  const b = root.replace(/\\/g, '/').replace(/\/+$/, '')
+  let a = path.replace(/\\/g, '/').replace(/\/+$/, '')
+  let b = root.replace(/\\/g, '/').replace(/\/+$/, '')
+  // Windows paths are case-insensitive; keep POSIX comparison exact.
+  if (process.platform === 'win32') {
+    a = a.toLowerCase()
+    b = b.toLowerCase()
+  }
   return a === b || a.startsWith(`${b}/`)
 }
 
@@ -126,7 +131,8 @@ function inspectNormalizedPath(
   return findings
 }
 
-const PATH_TOKEN = /(?:~|\/|\.{1,2}\/|[A-Za-z]:[\\/])[^\s'"\\]+|[^\s'"]*\.env(?:\.[A-Za-z0-9_-]+)?/g
+// Allow `\` so Windows paths such as C:\Users\me\.ssh\id_rsa stay one token.
+const PATH_TOKEN = /(?:~|\/|\.{1,2}\/|[A-Za-z]:[\\/])[^\s'"]+|[^\s'"]*\.env(?:\.[A-Za-z0-9_-]+)?/g
 
 /** Pull path-like tokens out of a shell command or free text. */
 export function extractPaths(text: string): string[] {

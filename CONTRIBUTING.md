@@ -12,7 +12,7 @@ npm run build # TypeScript → dist/
 npm test      # starts the CLI repeatedly, so allow ~30 seconds
 ```
 
-GitHub Actions runs the same install, build, typecheck, and test steps on Node.js 22, 24, and 26 for every push and pull request. See `.github/workflows/ci.yml`.
+GitHub Actions runs the same install, build, typecheck, and test steps on Node.js 22, 24, and 26 for every push and pull request, and repeats build plus the same tests on Windows with Node.js 22. The Windows job also reruns the tests with symlink creation denied, matching a non-admin desktop. See `.github/workflows/ci.yml`.
 
 ## Architecture
 
