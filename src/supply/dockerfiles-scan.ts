@@ -149,6 +149,11 @@ function isArgSubstituted(image: string): boolean {
   return /\$\{?[A-Za-z_]/.test(image)
 }
 
+/** Makefile/template placeholders such as FROM BASEIMAGE are not image names. */
+function isTemplateImagePlaceholder(image: string): boolean {
+  return /^[A-Z][A-Z0-9_]*$/.test(image)
+}
+
 function userName(args: string): string {
   const token = args.trim().split(/\s+/)[0] ?? ''
   return token.split(':')[0] ?? token
@@ -276,7 +281,7 @@ function instructionFindings(
   if (instruction.keyword === 'FROM') {
     const { image } = fromImage(instruction)
     if (!image) return findings
-    if (isArgSubstituted(image)) {
+    if (isArgSubstituted(image) || isTemplateImagePlaceholder(image)) {
       findings.push(finding(
         'supply-dockerfile-from-unresolved',
         'low',
@@ -286,8 +291,8 @@ function instructionFindings(
         snippet,
         { en: 'FROM image is unresolved', zhTW: 'FROM 映像無法解析' },
         {
-          en: 'This FROM line uses an ARG or variable. The scan cannot prove a digest pin from the file text.',
-          zhTW: '這行 FROM 使用 ARG 或變數。這次掃描無法從檔案文字證明已釘 digest。',
+          en: 'This FROM line uses an ARG, variable, or template placeholder. The scan cannot prove a digest pin from the file text.',
+          zhTW: '這行 FROM 使用 ARG、變數或範本佔位名稱。這次掃描無法從檔案文字證明已釘 digest。',
         },
       ))
       return findings

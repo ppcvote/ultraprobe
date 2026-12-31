@@ -416,9 +416,11 @@ function parseJobs(text: string): { preamble: string; jobs: ParsedJob[] } {
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i]!
     if (blockIndent !== null) {
-      if (current) current.lines.push(raw)
-      else preamble.push(raw)
-      if (raw.trim() === '' || indentOf(raw) > blockIndent) continue
+      if (raw.trim() === '' || indentOf(raw) > blockIndent) {
+        if (current) current.lines.push(raw)
+        else preamble.push(raw)
+        continue
+      }
       blockIndent = null
     }
     const trimmed = raw.trim()
@@ -485,6 +487,12 @@ function parseJob(id: string, line: number, jobLines: string[]): ParsedJob {
       }
       if (/^steps:\s*(?:#.*)?$/.test(trimmed)) {
         steps = parseSteps(jobLines, i + 1, jobLines.length, indent + 2)
+        for (const step of steps) {
+          step.line = line + step.line - 1
+          step.runLine = line + step.runLine - 1
+          step.scriptLine = line + step.scriptLine - 1
+          step.checkoutRefLine = line + step.checkoutRefLine - 1
+        }
       }
     }
   }
@@ -598,6 +606,31 @@ function untrustedCheckoutStep(step: ParsedStep): boolean {
   return untrustedCheckout(step) || untrustedCheckoutRun(step.run)
 }
 
+const PULL_REQUEST_HEAD_REF = /github\.event\.pull_request\.head\.(?:sha|ref|repo)\b|github\.head_ref\b/
+const WORKFLOW_RUN_HEAD_REF = /github\.event\.workflow_run\.head(?:_sha|_branch|_commit|_repository)?\b|refs\/pull\//
+
+/**
+ * pull_request plus workflow_run is a common cache/comment pattern.
+ * Checking out github.event.pull_request.head.* on that mix is the unprivileged
+ * pull_request path. A workflow_run-only job, or a checkout of the workflow_run
+ * head, stays privileged.
+ */
+function privilegedUntrustedCheckout(triggers: Set<string>, step: ParsedStep): boolean {
+  if (![...triggers].some(name => UNTRUSTED_CHECKOUT_TRIGGERS.has(name))) return false
+  const commentOrTarget = triggers.has('pull_request_target')
+    || triggers.has('issue_comment')
+    || triggers.has('pull_request_review_comment')
+  if (commentOrTarget) return untrustedCheckoutStep(step)
+  if (!triggers.has('workflow_run')) return false
+  if (untrustedCheckoutRun(step.run)) return true
+  if (!untrustedCheckout(step)) return false
+  if (!triggers.has('pull_request')) return true
+  const ref = `${step.checkoutRef ?? ''} ${step.checkoutRepo ?? ''}`
+  if (WORKFLOW_RUN_HEAD_REF.test(ref)) return true
+  if (PULL_REQUEST_HEAD_REF.test(ref)) return false
+  return true
+}
+
 function checkoutSnippet(step: ParsedStep, lines: string[]): { line: number; snippet: string } {
   if (untrustedCheckout(step)) {
     return { line: step.checkoutRefLine, snippet: snippetOf(lines[step.checkoutRefLine - 1] ?? step.raw) }
@@ -680,7 +713,14 @@ export function findingsForHardening(input: HardenFindingInput): SupplyFinding[]
           pendingFetch = true
           continue
         }
-        if (!checkout && (untrustedCheckoutStep(step) || (pendingFetch && gitCheckoutRun(step.run)))) {
+        const privilegedCheckout = privilegedUntrustedCheckout(parsed.triggers, step)
+          || (pendingFetch && gitCheckoutRun(step.run) && (
+            parsed.triggers.has('pull_request_target')
+            || parsed.triggers.has('issue_comment')
+            || parsed.triggers.has('pull_request_review_comment')
+            || parsed.triggers.has('workflow_run')
+          ))
+        if (!checkout && privilegedCheckout) {
           checkout = step
           pendingFetch = false
           if (!isBuildStep(step)) continue

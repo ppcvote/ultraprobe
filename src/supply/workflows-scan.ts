@@ -214,9 +214,11 @@ function splitJobs(text: string): { workflowWrite: boolean; jobs: JobSlice[]; pr
 
   for (const raw of lines) {
     if (blockIndent !== null) {
-      if (current) current.lines.push(raw)
-      else preamble.push(raw)
-      if (raw.trim() === '' || indentOf(raw) > blockIndent) continue
+      if (raw.trim() === '' || indentOf(raw) > blockIndent) {
+        if (current) current.lines.push(raw)
+        else preamble.push(raw)
+        continue
+      }
       blockIndent = null
     }
     const trimmed = raw.trim()
