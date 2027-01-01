@@ -32,6 +32,8 @@ Init reads names and paths in the target repository only:
 | Lockfiles | `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `uv.lock`, `poetry.lock` |
 | Existing workflows | `.github/workflows/*.yml` and `*.yaml` |
 | Dockerfiles | `Dockerfile`, `Dockerfile.*`, `*.Dockerfile`, `Containerfile` |
+| Pre-commit files | `.pre-commit-config.yaml`, `.pre-commit-config.yml`, `.pre-commit-hooks.yaml`, `.pre-commit-hooks.yml` |
+| Package-manager configs | `.npmrc`, `.yarnrc`, `.yarnrc.yml`, `pip.conf`, `pip.ini`, `.pypirc`, `uv.toml`, `poetry.toml`, `pyproject.toml` |
 
 ## Proposed workflow
 
@@ -43,11 +45,13 @@ The generated file uses the composite Action in this repository:
 - `scan-mcp-config: 'true'` when a repo-local MCP config exists
 - `scan-workflows: 'true'` when a `.github/workflows` file exists
 - `scan-dockerfiles: 'true'` when a Dockerfile or Containerfile exists
+- `scan-precommit: 'true'` when a pre-commit config or hooks file exists
+- `scan-pkgconfig: 'true'` when a supported package-manager config file exists
 - `pr-comment: 'false'`
 - `summary-lang` follows `--lang`
 - Job permissions: `contents: read`, `actions: read`, `security-events: write`
 
-When the repository has no lockfile, instruction file, repo-local MCP config, workflow file, or Dockerfile, init still enables `scan-rules` so the Action has a valid input. `scan-deps` talks to the official npm and PyPI registries on `pull_request`. The rules, MCP, workflow, and Dockerfile scans stay offline.
+When the repository has no lockfile, instruction file, repo-local MCP config, workflow file, Dockerfile, pre-commit config, or package-manager config, init still enables `scan-rules` so the Action has a valid input. `scan-deps` talks to the official npm and PyPI registries on `pull_request`. The rules, MCP, workflow, Dockerfile, pre-commit, and package-manager config scans stay offline.
 
 Give the workflow a review before you commit it. Pin a full commit SHA later if you want a stricter supply-chain pin than the major tag.
 
@@ -92,8 +96,8 @@ ultraprobe init --hooks claude-code
 
 預設只試跑，把將寫入的內容完整印出。加上 `--write` 才會寫入 `.github/workflows/ultraprobe.yml`。若檔案已存在，必須再加 `--force` 才會覆寫，而且會先備份成 `ultraprobe.yml.ultraprobe-bak`。
 
-偵測範圍只限目標儲存庫：代理指令檔、儲存庫內的 `.mcp.json` / `.cursor/mcp.json` / `.vscode/mcp.json`、npm 與 PyPI 清單和鎖定檔、既有的 `.github/workflows`，以及 Dockerfile / Containerfile。不會讀家目錄裡的 MCP 設定。
+偵測範圍只限目標儲存庫：代理指令檔、儲存庫內的 `.mcp.json` / `.cursor/mcp.json` / `.vscode/mcp.json`、npm 與 PyPI 清單和鎖定檔、既有的 `.github/workflows`、Dockerfile / Containerfile、pre-commit 設定，以及套件管理設定檔（`.npmrc`、`.yarnrc`、`.yarnrc.yml`、`pip.conf`、`pip.ini`、`.pypirc`、`uv.toml`、`poetry.toml`、`pyproject.toml`）。不會讀家目錄裡的 MCP 設定。
 
-產生的 workflow 會釘選 `ppcvote/ultraprobe@v2`。有鎖定檔才把 `scan-deps` 設成 `true`，有指令檔才開啟 `scan-rules`，有儲存庫內 MCP 設定才開啟 `scan-mcp-config`，有 `.github/workflows` 檔才開啟 `scan-workflows`，有 Dockerfile 才開啟 `scan-dockerfiles`。試跑輸出會寫明是否開啟 `scan-workflows` 與 `scan-dockerfiles`。`pr-comment` 預設 `false`。權限只給 `contents: read`、`actions: read`、`security-events: write`。台灣使用時可加上 `--lang zh-TW`。
+產生的 workflow 會釘選 `ppcvote/ultraprobe@v2`。有鎖定檔才把 `scan-deps` 設成 `true`，有指令檔才開啟 `scan-rules`，有儲存庫內 MCP 設定才開啟 `scan-mcp-config`，有 `.github/workflows` 檔才開啟 `scan-workflows`，有 Dockerfile 才開啟 `scan-dockerfiles`，有 pre-commit 設定才開啟 `scan-precommit`，有套件管理設定檔才開啟 `scan-pkgconfig`。試跑輸出會寫明是否開啟 `scan-workflows`、`scan-dockerfiles`、`scan-precommit` 與 `scan-pkgconfig`。`pr-comment` 預設 `false`。權限只給 `contents: read`、`actions: read`、`security-events: write`。台灣使用時可加上 `--lang zh-TW`。
 
 `--hooks` 要另外指定。Claude Code 會交給既有的 `ultraprobe hooks install --project`。Codex 與 Cursor 會印出既有的 `hooks print` 片段。沒有 `--hooks` 時，init 不會改 hook 設定，也不會寫到目標儲存庫以外的路徑。

@@ -35,6 +35,14 @@ inputs:
     description: 'Scan Dockerfile and Containerfile supply-chain risks with ultraprobe supply --dockerfiles. On pull_request, report only instructions changed versus the PR base. Off by default. Offline.'
     required: false
     default: 'false'
+  scan-precommit:
+    description: 'Scan pre-commit config pins and local hooks with ultraprobe supply --precommit. On pull_request, report only findings that are new versus the PR base. Off by default. Offline.'
+    required: false
+    default: 'false'
+  scan-pkgconfig:
+    description: 'Scan committed package-manager config files with ultraprobe supply --pkgconfig. On pull_request, report only findings that are new versus the PR base. Off by default. Offline.'
+    required: false
+    default: 'false'
   threshold:
     description: Minimum score to pass, 0 to 100. The action fails when the score is below this value.
     required: false
@@ -99,6 +107,8 @@ runs:
         INPUT_SCAN_MCP_CONFIG: ${{ inputs.scan-mcp-config }}
         INPUT_SCAN_WORKFLOWS: ${{ inputs.scan-workflows }}
         INPUT_SCAN_DOCKERFILES: ${{ inputs.scan-dockerfiles }}
+        INPUT_SCAN_PRECOMMIT: ${{ inputs.scan-precommit }}
+        INPUT_SCAN_PKGCONFIG: ${{ inputs.scan-pkgconfig }}
         INPUT_SUMMARY_LANG: ${{ inputs.summary-lang }}
         INPUT_PR_COMMENT: ${{ inputs.pr-comment }}
         INPUT_BASELINE: ${{ inputs.baseline }}

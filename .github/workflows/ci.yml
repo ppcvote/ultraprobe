@@ -153,13 +153,15 @@ jobs:
       - name: Gate step failed as expected
         run: test "${{ steps.gate.outcome }}" = "failure"
 
-      - name: scan-rules, scan-mcp-config, scan-workflows, and scan-dockerfiles default to false
+      - name: scan-rules, scan-mcp-config, scan-workflows, scan-dockerfiles, scan-precommit, and scan-pkgconfig default to false
         run: |
           set -euo pipefail
           grep -A3 'scan-rules:' action.yml | grep -F "default: 'false'"
           grep -A3 'scan-mcp-config:' action.yml | grep -F "default: 'false'"
           grep -A3 'scan-workflows:' action.yml | grep -F "default: 'false'"
           grep -A3 'scan-dockerfiles:' action.yml | grep -F "default: 'false'"
+          grep -A3 'scan-precommit:' action.yml | grep -F "default: 'false'"
+          grep -A3 'scan-pkgconfig:' action.yml | grep -F "default: 'false'"
 
   action-supply:
     name: GitHub Action rules and MCP

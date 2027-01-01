@@ -69,6 +69,8 @@ describe('init detection', () => {
       assert.ok(detected.manifests.includes('pyproject.toml'))
       assert.deepEqual(detected.lockfiles, ['package-lock.json'])
       assert.deepEqual(detected.workflows, ['.github/workflows/ci.yml'])
+      assert.deepEqual(detected.pkgconfigFiles, ['pyproject.toml'])
+      assert.deepEqual(detected.precommitFiles, [])
       assert.equal(detected.existingWorkflow, false)
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -97,6 +99,8 @@ describe('init detection', () => {
       assert.equal(plan.inputs['scan-mcp-config'], true)
       assert.equal(plan.inputs['scan-workflows'], true)
       assert.equal(plan.inputs['scan-dockerfiles'], false)
+      assert.equal(plan.inputs['scan-precommit'], false)
+      assert.equal(plan.inputs['scan-pkgconfig'], true)
       assert.equal(plan.inputs['pr-comment'], false)
       assert.equal(plan.actionRef, 'ppcvote/ultraprobe@v2')
     } finally {
@@ -112,6 +116,8 @@ describe('init detection', () => {
       assert.equal(plan.inputs['scan-deps'], false)
       assert.equal(plan.inputs['scan-workflows'], false)
       assert.equal(plan.inputs['scan-dockerfiles'], false)
+      assert.equal(plan.inputs['scan-precommit'], false)
+      assert.equal(plan.inputs['scan-pkgconfig'], false)
       assert.equal(plan.detected.manifests.includes('package.json'), true)
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -170,6 +176,61 @@ describe('init detection', () => {
     } finally {
       rmSync(withDockerfile, { recursive: true, force: true })
       rmSync(withoutDockerfile, { recursive: true, force: true })
+    }
+  })
+
+  it('sets scan-precommit only when a pre-commit config exists', () => {
+    const withPrecommit = tempRepo()
+    const withoutPrecommit = tempRepo()
+    try {
+      writeFileSync(join(withPrecommit, '.pre-commit-config.yaml'), 'repos: []\n')
+      const enabled = planInit({ path: withPrecommit, lang: 'en' })
+      assert.equal(enabled.inputs['scan-precommit'], true)
+      assert.equal(enabled.inputs['scan-rules'], false)
+      assert.match(enabled.files[0]?.content ?? '', /scan-precommit: 'true'/)
+      const dryEn = spawnTs('./run-cli.ts', ['init', withPrecommit, '--lang', 'en'])
+      assert.equal(dryEn.code, 0, dryEn.err)
+      assert.match(dryEn.out, /scan-precommit is enabled/)
+      const dryZh = spawnTs('./run-cli.ts', ['init', withPrecommit, '--lang', 'zh-TW'])
+      assert.equal(dryZh.code, 0, dryZh.err)
+      assert.match(dryZh.out, /因此開啟 scan-precommit/)
+
+      writeFileSync(join(withoutPrecommit, 'README.md'), 'hello\n')
+      const disabled = planInit({ path: withoutPrecommit, lang: 'en' })
+      assert.equal(disabled.inputs['scan-precommit'], false)
+      assert.equal(disabled.inputs['scan-rules'], true)
+      assert.match(disabled.files[0]?.content ?? '', /scan-precommit: 'false'/)
+    } finally {
+      rmSync(withPrecommit, { recursive: true, force: true })
+      rmSync(withoutPrecommit, { recursive: true, force: true })
+    }
+  })
+
+  it('sets scan-pkgconfig only when a supported package-manager config exists', () => {
+    const withNpmrc = tempRepo()
+    const withoutPkgconfig = tempRepo()
+    try {
+      writeFileSync(join(withNpmrc, '.npmrc'), 'registry=https://registry.npmjs.org/\n')
+      const enabled = planInit({ path: withNpmrc, lang: 'en' })
+      assert.equal(enabled.inputs['scan-pkgconfig'], true)
+      assert.equal(enabled.inputs['scan-rules'], false)
+      assert.deepEqual(enabled.detected.pkgconfigFiles, ['.npmrc'])
+      assert.match(enabled.files[0]?.content ?? '', /scan-pkgconfig: 'true'/)
+      const dryEn = spawnTs('./run-cli.ts', ['init', withNpmrc, '--lang', 'en'])
+      assert.equal(dryEn.code, 0, dryEn.err)
+      assert.match(dryEn.out, /scan-pkgconfig is enabled/)
+      const dryZh = spawnTs('./run-cli.ts', ['init', withNpmrc, '--lang', 'zh-TW'])
+      assert.equal(dryZh.code, 0, dryZh.err)
+      assert.match(dryZh.out, /因此開啟 scan-pkgconfig/)
+
+      writeFileSync(join(withoutPkgconfig, 'README.md'), 'hello\n')
+      const disabled = planInit({ path: withoutPkgconfig, lang: 'en' })
+      assert.equal(disabled.inputs['scan-pkgconfig'], false)
+      assert.equal(disabled.inputs['scan-rules'], true)
+      assert.match(disabled.files[0]?.content ?? '', /scan-pkgconfig: 'false'/)
+    } finally {
+      rmSync(withNpmrc, { recursive: true, force: true })
+      rmSync(withoutPkgconfig, { recursive: true, force: true })
     }
   })
 })
@@ -245,7 +306,7 @@ describe('init workflow YAML', () => {
       for (const name of parsed.inputs) {
         assert.ok(allowed.has(name), `generated input ${name} is not in action.yml`)
       }
-      assert.deepEqual(parsed.inputs, ['scan-deps', 'scan-rules', 'scan-mcp-config', 'scan-workflows', 'scan-dockerfiles', 'pr-comment', 'summary-lang'])
+      assert.deepEqual(parsed.inputs, ['scan-deps', 'scan-rules', 'scan-mcp-config', 'scan-workflows', 'scan-dockerfiles', 'scan-precommit', 'scan-pkgconfig', 'pr-comment', 'summary-lang'])
       assert.equal(parsed.uses, 'ppcvote/ultraprobe@v2')
       assert.deepEqual(parsed.permissions, ['contents', 'actions', 'security-events'])
       assert.match(yaml, /summary-lang: zh-TW/)

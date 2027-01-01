@@ -13,6 +13,8 @@ scan_rules="${INPUT_SCAN_RULES:-false}"
 scan_mcp_config="${INPUT_SCAN_MCP_CONFIG:-false}"
 scan_workflows="${INPUT_SCAN_WORKFLOWS:-false}"
 scan_dockerfiles="${INPUT_SCAN_DOCKERFILES:-false}"
+scan_precommit="${INPUT_SCAN_PRECOMMIT:-false}"
+scan_pkgconfig="${INPUT_SCAN_PKGCONFIG:-false}"
 summary_lang="${INPUT_SUMMARY_LANG:-en}"
 pr_comment="${INPUT_PR_COMMENT:-false}"
 baseline="${INPUT_BASELINE:-}"
@@ -153,6 +155,8 @@ rules_json="${workdir}/rules.json"
 mcp_json="${workdir}/mcp.json"
 workflows_json="${workdir}/workflows.json"
 dockerfiles_json="${workdir}/dockerfiles.json"
+precommit_json="${workdir}/precommit.json"
+pkgconfig_json="${workdir}/pkgconfig.json"
 payload_json="${workdir}/payload.json"
 summary_md="${workdir}/summary.md"
 
@@ -169,6 +173,10 @@ workflows_ran=0
 workflows_error=0
 dockerfiles_ran=0
 dockerfiles_error=0
+precommit_ran=0
+precommit_error=0
+pkgconfig_ran=0
+pkgconfig_error=0
 
 compare_ref=""
 compare_ref_resolved=0
@@ -214,8 +222,8 @@ fi
 
 exit_code=0
 missing_input=0
-if [[ "$run_prompt_scan" -eq 0 && "$scan_deps" != "true" && "$scan_rules" != "true" && "$scan_mcp_config" != "true" && "$scan_workflows" != "true" && "$scan_dockerfiles" != "true" ]]; then
-  echo "UltraProbe Action: provide file, prompt, or url, or enable scan-deps, scan-rules, scan-mcp-config, scan-workflows, or scan-dockerfiles." >&2
+if [[ "$run_prompt_scan" -eq 0 && "$scan_deps" != "true" && "$scan_rules" != "true" && "$scan_mcp_config" != "true" && "$scan_workflows" != "true" && "$scan_dockerfiles" != "true" && "$scan_precommit" != "true" && "$scan_pkgconfig" != "true" ]]; then
+  echo "UltraProbe Action: provide file, prompt, or url, or enable scan-deps, scan-rules, scan-mcp-config, scan-workflows, scan-dockerfiles, scan-precommit, or scan-pkgconfig." >&2
   missing_input=1
   exit_code=2
 fi
@@ -505,6 +513,70 @@ if [[ "$missing_input" -eq 0 && "$scan_dockerfiles" == "true" ]]; then
   fi
 fi
 
+if [[ "$missing_input" -eq 0 && "$scan_precommit" == "true" ]]; then
+  precommit_ran=1
+  precommit_sarif="${sarif_file%.sarif}-precommit.sarif"
+  precommit_args=(supply --precommit "$workspace" --lang en --fail-on high)
+  precommit_ready=1
+  if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" ]]; then
+    resolve_compare_ref
+    if [[ -z "$compare_ref" ]]; then
+      echo "UltraProbe Action: scan-precommit needs the pull request base SHA or GITHUB_BASE_REF." >&2
+      precommit_error=1
+      precommit_ready=0
+      exit_code=$(worse "$exit_code" 2)
+    else
+      precommit_args+=(--base "$compare_ref")
+    fi
+  fi
+  if [[ "$precommit_ready" -eq 1 ]]; then
+    precommit_args+=("${baseline_args[@]}")
+    set +e
+    scan_cli "${precommit_args[@]}" -o json > "$precommit_json"
+    precommit_json_status=$?
+    set -e
+    render_saved_supply "$precommit_json" "$precommit_sarif" "$precommit_json_status"
+    precommit_exit="$RENDER_EXIT"
+    if [[ "$precommit_exit" -eq 2 ]]; then
+      precommit_error=1
+    fi
+    echo "Pre-commit SARIF: ${precommit_sarif}"
+    exit_code=$(worse "$exit_code" "$precommit_exit")
+  fi
+fi
+
+if [[ "$missing_input" -eq 0 && "$scan_pkgconfig" == "true" ]]; then
+  pkgconfig_ran=1
+  pkgconfig_sarif="${sarif_file%.sarif}-pkgconfig.sarif"
+  pkgconfig_args=(supply --pkgconfig "$workspace" --lang en --fail-on high)
+  pkgconfig_ready=1
+  if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" ]]; then
+    resolve_compare_ref
+    if [[ -z "$compare_ref" ]]; then
+      echo "UltraProbe Action: scan-pkgconfig needs the pull request base SHA or GITHUB_BASE_REF." >&2
+      pkgconfig_error=1
+      pkgconfig_ready=0
+      exit_code=$(worse "$exit_code" 2)
+    else
+      pkgconfig_args+=(--base "$compare_ref")
+    fi
+  fi
+  if [[ "$pkgconfig_ready" -eq 1 ]]; then
+    pkgconfig_args+=("${baseline_args[@]}")
+    set +e
+    scan_cli "${pkgconfig_args[@]}" -o json > "$pkgconfig_json"
+    pkgconfig_json_status=$?
+    set -e
+    render_saved_supply "$pkgconfig_json" "$pkgconfig_sarif" "$pkgconfig_json_status"
+    pkgconfig_exit="$RENDER_EXIT"
+    if [[ "$pkgconfig_exit" -eq 2 ]]; then
+      pkgconfig_error=1
+    fi
+    echo "Package-manager config SARIF: ${pkgconfig_sarif}"
+    exit_code=$(worse "$exit_code" "$pkgconfig_exit")
+  fi
+fi
+
 # When the prompt scan did not write the main SARIF file, merge the extra reports.
 if [[ "$run_prompt_scan" -eq 0 ]]; then
   SARIF_OUT="$sarif_file" \
@@ -513,9 +585,11 @@ if [[ "$run_prompt_scan" -eq 0 ]]; then
   MCP_SARIF="${sarif_file%.sarif}-mcp-config.sarif" \
   WORKFLOWS_SARIF="${sarif_file%.sarif}-workflows.sarif" \
   DOCKERFILES_SARIF="${sarif_file%.sarif}-dockerfiles.sarif" \
+  PRECOMMIT_SARIF="${sarif_file%.sarif}-precommit.sarif" \
+  PKGCONFIG_SARIF="${sarif_file%.sarif}-pkgconfig.sarif" \
   env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
     import { existsSync, readFileSync, writeFileSync } from "node:fs"
-    const parts = [process.env.DEPS_SARIF, process.env.RULES_SARIF, process.env.MCP_SARIF, process.env.WORKFLOWS_SARIF, process.env.DOCKERFILES_SARIF]
+    const parts = [process.env.DEPS_SARIF, process.env.RULES_SARIF, process.env.MCP_SARIF, process.env.WORKFLOWS_SARIF, process.env.DOCKERFILES_SARIF, process.env.PRECOMMIT_SARIF, process.env.PKGCONFIG_SARIF]
       .filter(path => path && existsSync(path))
     if (parts.length === 0) process.exit(0)
     if (parts.length === 1) {
@@ -543,6 +617,8 @@ RULES_JSON="$rules_json" \
 MCP_JSON="$mcp_json" \
 WORKFLOWS_JSON="$workflows_json" \
 DOCKERFILES_JSON="$dockerfiles_json" \
+PRECOMMIT_JSON="$precommit_json" \
+PKGCONFIG_JSON="$pkgconfig_json" \
 INPUT_THRESHOLD="$threshold" \
 SCAN_EXIT="$exit_code" \
 PROMPT_RAN="$prompt_ran" \
@@ -558,6 +634,10 @@ WORKFLOWS_RAN="$workflows_ran" \
 WORKFLOWS_ERROR="$workflows_error" \
 DOCKERFILES_RAN="$dockerfiles_ran" \
 DOCKERFILES_ERROR="$dockerfiles_error" \
+PRECOMMIT_RAN="$precommit_ran" \
+PRECOMMIT_ERROR="$precommit_error" \
+PKGCONFIG_RAN="$pkgconfig_ran" \
+PKGCONFIG_ERROR="$pkgconfig_error" \
 BASELINE_FROM_BASE="$baseline_from_base" \
 BASELINE_CHANGED="$baseline_changed" \
 BASELINE_ADDED="$baseline_added" \
@@ -589,6 +669,12 @@ env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
     dockerfilesRan: process.env.DOCKERFILES_RAN === "1",
     dockerfilesError: process.env.DOCKERFILES_ERROR === "1",
     dockerfiles: readJson(process.env.DOCKERFILES_JSON),
+    precommitRan: process.env.PRECOMMIT_RAN === "1",
+    precommitError: process.env.PRECOMMIT_ERROR === "1",
+    precommit: readJson(process.env.PRECOMMIT_JSON),
+    pkgconfigRan: process.env.PKGCONFIG_RAN === "1",
+    pkgconfigError: process.env.PKGCONFIG_ERROR === "1",
+    pkgconfig: readJson(process.env.PKGCONFIG_JSON),
     baselineFromBase: process.env.BASELINE_FROM_BASE === "1",
     baselineChanged: process.env.BASELINE_CHANGED === "1",
     baselineAdded: Number(process.env.BASELINE_ADDED || 0),

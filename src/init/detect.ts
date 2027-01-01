@@ -1,6 +1,7 @@
 /**
- * ultraprobe init — detect instruction files, MCP configs, manifests, and workflows.
- * Reads names and paths only. Never fetches, never reads the user home directory.
+ * ultraprobe init — detect instruction files, MCP configs, manifests, workflows,
+ * Dockerfiles, pre-commit configs, and package-manager configs.
+ * Never fetches, never reads the user home directory.
  *
  * MIT License — Copyright (c) 2026 Ultra Lab
  */
@@ -12,6 +13,8 @@ import { listWorkingManifests } from '../supply/deps-git.js'
 import { discoverProjectMcpConfigFiles } from '../supply/mcp-config-paths.js'
 import { discoverAgentRules } from '../supply/rules-discover.js'
 import { discoverDockerfiles } from '../supply/dockerfiles-discover.js'
+import { discoverPrecommitFiles } from '../supply/precommit-discover.js'
+import { discoverPkgconfigFiles } from '../supply/pkgconfig-discover.js'
 
 export interface InitDetection {
   root: string
@@ -21,6 +24,8 @@ export interface InitDetection {
   lockfiles: string[]
   workflows: string[]
   dockerfiles: string[]
+  precommitFiles: string[]
+  pkgconfigFiles: string[]
   existingWorkflow: boolean
 }
 
@@ -75,6 +80,8 @@ export function detectInitRepo(root: string): InitDetection {
   const lockfiles = manifests.filter(path => isCappedLockfilePath(path))
   const workflows = listWorkflows(abs)
   const dockerfiles = discoverDockerfiles(abs).files.map(file => file.path.replace(/\\/g, '/')).sort()
+  const precommitFiles = discoverPrecommitFiles(abs).files.map(file => file.path.replace(/\\/g, '/')).sort()
+  const pkgconfigFiles = discoverPkgconfigFiles(abs).files.map(file => file.path.replace(/\\/g, '/')).sort()
   return {
     root: abs,
     instructionFiles,
@@ -83,6 +90,8 @@ export function detectInitRepo(root: string): InitDetection {
     lockfiles,
     workflows,
     dockerfiles,
+    precommitFiles,
+    pkgconfigFiles,
     existingWorkflow: existsSync(join(abs, '.github', 'workflows', 'ultraprobe.yml')),
   }
 }
