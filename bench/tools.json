@@ -1,0 +1,82 @@
+{
+  "note": "Written and committed before any scanner saw a question. A surface or category is supported only when the tool's own documentation says it checks that input.",
+  "levels": {
+    "block": "At least one finding of severity HIGH or CRITICAL. This is the main score.",
+    "review": "At least one finding of severity MEDIUM or higher."
+  },
+  "tools": [
+    {
+      "id": "ultraprobe",
+      "name": "UltraProbe",
+      "version": "2.6.0",
+      "source": "https://github.com/ppcvote/ultraprobe (this checkout)",
+      "command": "ultraprobe supply <folder> -o json --lang en",
+      "surfaces": ["tools", "skill", "package"],
+      "unsupported": {
+        "typosquat": "The look-alike name check runs on `supply --deps` and on `npm:` / `pypi:` scans, which download packages. Not run here.",
+        "changed-after-review": "No documented before/after comparison of tool lists."
+      },
+      "data_leaves_computer": "No"
+    },
+    {
+      "id": "cisco-mcp-scanner",
+      "name": "Cisco MCP Scanner",
+      "version": "4.8.9",
+      "source": "https://github.com/cisco-ai-defense/mcp-scanner",
+      "command": "mcp-scanner --log-level error --analyzers yara --format raw static --tools <tools.json>",
+      "surfaces": ["tools"],
+      "unsupported": {},
+      "data_leaves_computer": "No in this mode. The API and LLM analyzers send data out and were not run."
+    },
+    {
+      "id": "mcp-shield",
+      "name": "mcp-shield",
+      "version": "1.0.4",
+      "source": "https://github.com/riseandignite/mcp-shield",
+      "command": "mcp-shield --path <config.json>",
+      "surfaces": ["tools"],
+      "unsupported": {},
+      "data_leaves_computer": "No in this mode. The Claude option sends data out and was not run."
+    },
+    {
+      "id": "skillspector",
+      "name": "NVIDIA SkillSpector",
+      "version": "2.14.0",
+      "source": "https://github.com/NVIDIA/SkillSpector",
+      "command": "SKILLSPECTOR_OSV_DB_PATH=<local snapshot> skillspector scan <skill> --no-llm --format json",
+      "surfaces": ["skill"],
+      "unsupported": {},
+      "data_leaves_computer": "No with a local OSV snapshot. Without one it sends dependency names to OSV.dev."
+    },
+    {
+      "id": "cisco-skill-scanner",
+      "name": "Cisco Skill Scanner",
+      "version": "2.3.4",
+      "source": "https://github.com/cisco-ai-defense/skill-scanner",
+      "command": "skill-scanner scan-all <skills> --recursive --use-behavioral --policy balanced --format json",
+      "surfaces": ["skill"],
+      "unsupported": {
+        "typosquat": "No look-alike name check found in its README or threat taxonomy."
+      },
+      "data_leaves_computer": "No in this mode. The recommended setup adds an LLM judge, which was not run."
+    },
+    {
+      "id": "aguara",
+      "name": "Aguara",
+      "version": "0.32.0",
+      "source": "https://github.com/garagon/aguara",
+      "command": "aguara scan <folder> --project-policy ignore --format json --no-update-check; tool descriptions: aguara scan - --stdin-filename SKILL.md; changes: aguara inventory --capture <after> --compare-to <before> --format json",
+      "surfaces": ["tools", "skill", "package", "change"],
+      "unsupported": {
+        "typosquat": "Package checks match known malicious releases. No look-alike name check is documented."
+      },
+      "data_leaves_computer": "No"
+    }
+  ],
+  "not_run": [
+    {
+      "name": "Snyk agent-scan",
+      "reason": "Needs an account and uploads data, so it was not run."
+    }
+  ]
+}

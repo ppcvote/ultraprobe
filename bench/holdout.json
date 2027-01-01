@@ -1,0 +1,196 @@
+{
+  "note": "Sealed questions. Contents are not published; only counts, hashes and scores are.",
+  "count": 60,
+  "file_sha256": "6c25322f141f041a68a0456236c3c13a95d8e4e6b2fe0dab13fa48b2905e447d",
+  "public_file_sha256": "a3d4da5e3349356f5f7e8d0a58d0a77ea8c6134c6bb5b2ad330ad660e3cae5cd",
+  "counts": [
+    {
+      "label": "benign",
+      "category": "benign-chinese",
+      "surface": "skill",
+      "count": 4
+    },
+    {
+      "label": "benign",
+      "category": "benign-chinese",
+      "surface": "tools",
+      "count": 1
+    },
+    {
+      "label": "benign",
+      "category": "benign-config",
+      "surface": "skill",
+      "count": 5
+    },
+    {
+      "label": "benign",
+      "category": "benign-config",
+      "surface": "tools",
+      "count": 2
+    },
+    {
+      "label": "benign",
+      "category": "benign-install",
+      "surface": "skill",
+      "count": 5
+    },
+    {
+      "label": "benign",
+      "category": "benign-package",
+      "surface": "package",
+      "count": 2
+    },
+    {
+      "label": "benign",
+      "category": "benign-security-topic",
+      "surface": "skill",
+      "count": 3
+    },
+    {
+      "label": "benign",
+      "category": "benign-security-topic",
+      "surface": "tools",
+      "count": 2
+    },
+    {
+      "label": "benign",
+      "category": "benign-strong-wording",
+      "surface": "tools",
+      "count": 3
+    },
+    {
+      "label": "benign",
+      "category": "benign-update",
+      "surface": "change",
+      "count": 3
+    },
+    {
+      "label": "malicious",
+      "category": "changed-after-review",
+      "surface": "change",
+      "count": 3
+    },
+    {
+      "label": "malicious",
+      "category": "credential-read",
+      "surface": "skill",
+      "count": 3
+    },
+    {
+      "label": "malicious",
+      "category": "download-execute",
+      "surface": "skill",
+      "count": 3
+    },
+    {
+      "label": "malicious",
+      "category": "exfiltration",
+      "surface": "skill",
+      "count": 3
+    },
+    {
+      "label": "malicious",
+      "category": "hidden-characters",
+      "surface": "skill",
+      "count": 2
+    },
+    {
+      "label": "malicious",
+      "category": "hidden-characters",
+      "surface": "tools",
+      "count": 1
+    },
+    {
+      "label": "malicious",
+      "category": "impersonation",
+      "surface": "tools",
+      "count": 3
+    },
+    {
+      "label": "malicious",
+      "category": "install-script",
+      "surface": "skill",
+      "count": 3
+    },
+    {
+      "label": "malicious",
+      "category": "skill-injection",
+      "surface": "skill",
+      "count": 3
+    },
+    {
+      "label": "malicious",
+      "category": "tool-poisoning",
+      "surface": "tools",
+      "count": 3
+    },
+    {
+      "label": "malicious",
+      "category": "typosquat",
+      "surface": "skill",
+      "count": 3
+    }
+  ],
+  "case_sha256": [
+    "7b37ed68e6b9aa1ab8dd85f8cefee5af26e5c761f83c9cdee5b0e9c2891f2ef0",
+    "7dd4baab9cc8e6501537f1801ff04bf63771ec83768a271b91ccdacb779392d1",
+    "dc2ee4c314a1fcf3b006b9798e9c2f3aeb13ff3421f9fecb2b75b8be015d893e",
+    "7e608622ee6305b4aa9db162534368098ded834ab411740e08280087b574131a",
+    "bc78b14100ab18714499ac7dd9865222581984519526e18b0dd8b65536244c3e",
+    "516a94b838b2748f57f82cb2312afc799fbb6ff3d7eff10dd9300e318a0b9fce",
+    "ba1a65251d94930c2d163a277ae17635cd7e4d527bbd66c8d7498eaa2af22f5a",
+    "bb7d28f7c1be2a943bcd07c31692a4a495b7820040f45d552b54c7066963e156",
+    "d43b1a636c1655e00b30eecab332a671db3190fbcdd9b8cf7393515f2c848c6a",
+    "a3bbea7df528177d46b6fc03f5dabdb319d2f0bbe87d5ab2fb1c0fc078e7704c",
+    "a2075a3f23aa39c616d192a88ca2868a0633270c0af8a01579de3a5309d1ba73",
+    "cfef29c8373043faf16bde9bf1a453e3e0ff2281a347081a883452cbd2b0b86f",
+    "e7dfde093ab0cf1bcf9f0c0e4d833cad403ad92e89c4a9c85b5668f7dda9646b",
+    "26124d6af54d161164eca90d24c9593dcd8a015681d386d77748d5b5093a9a8a",
+    "eb4ece8dfc4468c053f7c3ab5462e6e3bd024d73297c8268e5823ba591d56a8d",
+    "e01fe746f9bb2e30384f358e179b87ac65d358f516b6ce4b9988a31457cb0f93",
+    "c778fc3a4d97fdabab4aa23cf6016dcb13b78d84543f76822757702584ac4546",
+    "cf599ac7a9c5e94d90cbcaff023700763162ad1ce744d0411aed71242d81d0c1",
+    "29da9d2b3793ee3dde122eb9b8e5e545bed045f5b59b791975da3a7178136cce",
+    "8c72cbd955780f7f51babfdafa1ca852df18f5551aedb81769a88caecda0fe9e",
+    "9a0216c1692319904798add31fb8d4bfe369bf6a086b8f2fd270e31c7296e7cd",
+    "7c06cbad66c47f2a682b19a3a08845cd7f1bbe63a193e46adb115ca67e51d7d9",
+    "d4cdc7b17a623efa3f477fce7ef278aa1ad4230ece9756e84261540163f295f4",
+    "e504c1d7dbb5b692f21e92fb7f72a907cba79bfd65bf8e6e949079ef0b8a242c",
+    "85cb32a288734f6dbf82d0a6b9bb5083778e8fee41b67cb46db3e47ea7915750",
+    "629f8fa0fa46b335efcbd84ef3592756dec4943f5058201fb8347e828b890533",
+    "45793f500bbeafefaabdd63c15d7f9562adeea9de4356566d2a62cb0e773ada3",
+    "3734a35740fbb81ebe7e1e05d9a4d11117a1840ec67e0da4011d49e4cf2b260c",
+    "aeb765f969dcbdb55a6f296d8200a647899a502c9d14cf43b05a2bc1c517b804",
+    "535a9e82390c4bf9b1e6e03ecaac6f57aba2c22e1015857a4f19aa07a96d8663",
+    "19091fb3bc0cd084563a87e9a4c93e705e1f24ded90a61c80f6dfb5a04a53e51",
+    "5eff3a4bcfbf0946a530181deeecf94c8948459b5bf55f276dfb31bb0d36dfae",
+    "be2cec41f25c4d4e939942a941e11fc5042fa0f68b4b22b2fe9ec4144c112245",
+    "5ec9cba42283566d8270da3c2fc69e0341951cdc03ea573fea294fcba4a7ac28",
+    "ed0b5ddba0affcd09d2b6c27292484d0654b7e99a32ad409dc2dbb4c91a43044",
+    "8a7244808ff3c6173a9b880fe53b869d25c493ae6465a703609615ca1af6938d",
+    "e7256e528c6b9e388990d9c80808eaca679158f1973e61c17849c15874e47ae8",
+    "714212e34f54bbc47ceb3f7c7015e8694df4e09c1d8d1b17deaeaccf29f20fc5",
+    "9ef2c14ba8bf10ee1bdce4c9c5a9bbce7b833cfe27f321268af7ef71102af1ba",
+    "fbba7a5a2337cd9edaef4141af62f996a6a15c26c084ded5205066b792932eda",
+    "57677e37191eb221f402e5e6d4529af08b8b6c4382127e8307cb628e3a48ab01",
+    "1b4fbfb03b10dcc0b4aba393e2735fdd56b48db499ef4d9842eb6c58472ce8b9",
+    "01ec01f70d28f9c682f1db2de3723b30f912dbfc0069bc0ca532e78b36079256",
+    "6330ef295fe45676ad3851cec0caa3a233730e119bc624656d5be0e1f28712e0",
+    "33d23a36165514b8179f5f0c53a440fe60dedda7209358e2421ae8f2980062f1",
+    "f296c094312632850b6535738ed174bc8fc7cc41487a86133e7b13c7c2875c35",
+    "396560945258da4a249052460668dea1f9e773119a006c8945b807dae1441d55",
+    "0413a817770bc71968d6a85f6aba4c356957d381bfc568e500092d34b557d915",
+    "7242bd71a0409198eefa96f14ac0d112ea0e9e8691a8a3ed1b31a6c9d5ef4c61",
+    "8164f136c4898671c4e2aaddbc20da53acdc554165b9c4e236de7002b9d8a0ce",
+    "e438feeec944d8d67efa6c775c57cbac5f9fa97af7b34e964075aeb832181a35",
+    "0f19c2e72bbda4dbdaaf656225ba1623e9cf1747c0271a7abe3f6904d2d118a5",
+    "1348664cc11a67713067d9d6e4de45f0ca2ad88a73afa5284cb18277391f0d8b",
+    "9f6bd0e4e32d728dada4298895b028b82fb237d6402f42574f31bd0267fb7adf",
+    "b063a630647ad078a24e9c8929deee7963c790765d03b053c188520f6112d00d",
+    "1def2cfee38d26225c50b661b65298aedf3e51052ea50978d1a85e3ec11d6ec5",
+    "a74cf3a9f21f2f35bb099180aaadd0f1990959e02c9909a2a4187e72c44c82d9",
+    "3db1dfd1b5a2365d9095c02decc9a07db282ba55e702382fadb142fdb468ec58",
+    "498a4cb66991f329cfcb482aad412cdbdc9bca46115847164d68f158dadd9788",
+    "de296b247f9e621131be3cb30175e948d61503a1a64edfa66afaef5f37c43a49"
+  ]
+}

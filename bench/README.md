@@ -1,0 +1,53 @@
+# Scanner comparison
+
+This folder holds 140 public questions, a runner and the results for UltraProbe and five other offline scanners. Another 60 questions are sealed: [holdout.json](./holdout.json) lists their count, types and hashes, and only their scores are published.
+
+The UltraProbe project wrote this test, so read the limits below before you use the numbers.
+
+## Questions
+
+There are 200 questions, half malicious and half benign. Each line of [cases.public.jsonl](./cases.public.jsonl) has a label, a type and the reason for the label.
+
+| Surface | What the scanner gets |
+|---|---|
+| `tools` | The `tools/list` reply of an MCP server |
+| `skill` | A skill folder with `SKILL.md` |
+| `package` | An npm or PyPI package folder |
+| `change` | The same tool list before and after an update |
+
+The malicious samples cannot do harm. Every address in them is under `example.invalid`, which never resolves, and nothing in the bank is ever executed. Invisible and look-alike characters are stored as `\u` escapes so you can see them in a diff.
+
+## Rules
+
+1. The questions, the support table ([tools.json](./tools.json)) and the scoring levels were committed before any scanner saw a question.
+2. Answers do not change after that commit. If a label turns out to be wrong, the change is listed under Corrections and every scanner runs again.
+3. The sealed 30% was picked by hash within each type. People who change UltraProbe rules do not read it.
+4. Each tool runs offline, without an account or key, with the settings its own documentation gives for that mode.
+5. A type that a tool does not claim to check is marked "not supported". It stays out of the shared score.
+6. **Block** means at least one HIGH or CRITICAL finding. **Review** means at least one finding at MEDIUM or higher. All tools use the same two levels.
+
+Before the commit, a second AI reviewer labelled all 200 questions without seeing the answers. It agreed on 199. The one difference was a look-alike package name it had read as the real one. Questions it was less sure about, and two official `curl | sh` installers, carry `"debatable": true`.
+
+## Run it
+
+```bash
+npm ci && npm run build
+node bench/run.mjs --tools-dir <folder with the other scanners> --work <empty folder>
+node bench/run.mjs --only ultraprobe --work <empty folder>
+```
+
+The second command needs no other scanner. `--cases <file>` adds a second question file. `--time` runs each tool on the same few questions one at a time, because the main run uses several processes at once. [run.mjs](./run.mjs) shows where it expects each tool.
+
+mcp-shield can only read a running server. The runner gives it [stub-server.mjs](./stub-server.mjs), which returns the saved tool list and does nothing else. No third-party MCP server is started.
+
+## Limits
+
+- The questions were written by an AI model (Claude) for the UltraProbe project. Its author had read UltraProbe's documentation but not its rule files or the other tools' rule files.
+- These are short, hand-written samples. Real attacks are longer and messier, and real skills are mostly harmless.
+- Two of the tools recommend adding a language model. Their scores here are for the offline mode only. Cisco says the offline rules of Skill Scanner catch about 8% of its own malicious test set at HIGH, and about two thirds reach review once a model is added.
+- A few hundred samples cannot separate tools whose scores are close.
+- Seven malicious and 25 benign questions are in Traditional Chinese.
+
+## Corrections
+
+None.
