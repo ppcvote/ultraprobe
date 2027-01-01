@@ -1,6 +1,6 @@
 import type { ReportLang } from '../compliance/report.js'
 import { diffFindings } from '../monitor/diff.js'
-import { SEVERITY_RANK, type NormalizedFinding } from '../monitor/types.js'
+import { SEVERITY_RANK, type MonitorSnapshot, type NormalizedFinding } from '../monitor/types.js'
 import { loadSnapshots, previousMonth } from './monthly.js'
 import { actionFor } from './owner-actions.js'
 import { recommendations } from '../outage/health.js'
@@ -27,14 +27,14 @@ function comparison(zh: boolean, current: NormalizedFinding[], previous?: Normal
     const label = {
       critical: zh ? '嚴重風險項目' : 'Critical findings',
       high: zh ? '高風險項目' : 'High-risk findings',
-      total: zh ? '待確認項目' : 'Items to review',
+      total: zh ? '發現總數' : 'Total findings',
     }[key]
     return zh
       ? `比上個月${better ? '改善' : '變差'}。${label}從 ${before[key]} 項${better ? '降到' : '增至'} ${now[key]} 項。`
       : `${better ? 'Better' : 'Worse'} than last month. ${label} ${better ? 'fell' : 'rose'} from ${before[key]} to ${now[key]}.`
   }
-  return zh ? '與上個月持平。嚴重件數、高風險件數和待確認總數都沒有變化。'
-    : 'Steady since last month. Critical, high-risk and total review counts are unchanged.'
+  return zh ? '與上個月持平。嚴重件數、高風險件數和發現總數都沒有變化。'
+    : 'Steady since last month. Critical, high-risk and total finding counts are unchanged.'
 }
 
 function summary(zh: boolean, findings?: NormalizedFinding[]): string {
@@ -72,13 +72,18 @@ function connectivity(raw: unknown, period: string, zh: boolean) {
 }
 
 export function buildOwnerReport(history: string, lang: ReportLang, requested?: string, outage?: unknown) {
-  const zh = lang === 'zh'
   const snapshots = loadSnapshots(history)
   const period = requested ?? snapshots.at(-1)?.timestamp.slice(0, 7) ?? new Date().toISOString().slice(0, 7)
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw new Error('Use --period YYYY-MM with dated monitor history.')
   const latest = (month?: string) => snapshots.filter(s => s.timestamp.slice(0, 7) === month).at(-1)
   const current = latest(period)
   const previous = current && latest(previousMonth(period))
+  return ownerForPeriod(period, lang, current, previous, outage)
+}
+
+/** Accept snapshots selected by reporting month, keeping their real scan dates. */
+export function ownerForPeriod(period: string, lang: ReportLang, current?: MonitorSnapshot, previous?: MonitorSnapshot, outage?: unknown) {
+  const zh = lang === 'zh'
   const findings = [...(current?.findings ?? [])].sort((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity])
   const diff = previous && diffFindings(previous.findings, findings)
   const added = new Set(diff?.added.map(f => f.fingerprint))
@@ -118,8 +123,8 @@ export function buildOwnerReport(history: string, lang: ReportLang, requested?: 
     disclaimer: zh ? '這是自動檢查產生、供人工複核的底稿。這份報告不是認證，也不保證找出所有問題。'
       : 'This automated check is a draft for human review. It is not a certification and cannot guarantee that every issue was found.',
     appendix: zh ? '技術附錄' : 'Technical appendix',
-    method: zh ? '每月取最後一次檢查。依序比較嚴重件數、高風險件數、待確認總數，以第一個有變化的數字判斷。提示不計入。'
-      : 'We compare the last scan of each month by critical count, then high count, then total items for review. The first change determines direction. Notes are excluded.',
+    method: zh ? '每月取最後一次檢查。依序比較嚴重件數、高風險件數、發現總數，以第一個有變化的數字判斷。提示不計入。'
+      : 'We compare the last scan of each month by critical count, then high count, then total findings. The first change determines direction. Notes are excluded.',
     delta: diff ? (zh ? `新增 ${diff.added.length} 項，未再出現 ${diff.resolved.length} 項。比對包含提示，未再出現不代表已修復。`
       : `${diff.added.length} new, ${diff.resolved.length} no longer detected. This includes notes. Absence does not confirm a fix.`) : '',
   }
