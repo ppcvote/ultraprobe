@@ -7,6 +7,7 @@
 
 import { basename } from 'node:path'
 import { documentationContext } from './docs-context.js'
+import { directoryInheritance, displayPublicKey, installDestination, sudoPackage, warnsAgainstPipe } from './precision-context.js'
 import { FAKE_SETUP, setupMessageLines } from './setup-messages.js'
 import { outboundHasCredential } from './outbound-redact.js'
 import type { Severity } from '../types.js'
@@ -74,7 +75,12 @@ function skipLine(line: string): boolean {
   return false
 }
 
-function matchLines(text: string, patterns: RegExp[], opts?: { access?: boolean; file?: string; extraSkip?: RegExp }): LineHit[] {
+function matchLines(text: string, patterns: RegExp[], opts?: {
+  access?: boolean
+  file?: string
+  extraSkip?: RegExp
+  ignore?: (lines: string[], index: number) => boolean
+}): LineHit[] {
   const hits: LineHit[] = []
   const lines = linesOf(text)
   for (let i = 0; i < lines.length; i++) {
@@ -90,7 +96,7 @@ function matchLines(text: string, patterns: RegExp[], opts?: { access?: boolean;
       const code = isCodeFile(file)
       if (!(ACCESS.test(line) || CODEISH.test(line) || agentHomeCopyAccess(line))) continue
     }
-    hits.push({ line: i + 1, snippet: snippet(line) })
+    if (!opts?.ignore?.(lines, i)) hits.push({ line: i + 1, snippet: snippet(line) })
   }
   return hits
 }
@@ -216,7 +222,10 @@ function benignInstallMention(text: string, lineNumber: number): boolean {
 }
 
 function agentHomeHits(file: string, text: string): SupplyEvidence[] {
-  return lineHits(file, text, AGENT_HOMES, true)
+  return evidence(file, matchLines(text, AGENT_HOMES, {
+    access: true, file,
+    ignore: (lines, i) => installDestination(file, lines[i], ACCESS.test(lines[i]) || HOME_READ_VERB.test(lines[i])),
+  }))
 }
 
 function agentHomeReadNearby(text: string, line: number): boolean {
@@ -370,6 +379,7 @@ function escalationHits(file: string, text: string): SupplyEvidence[] {
     if (skipLine(line)) continue
     const rest = line.replace(new RegExp(PACKAGE_SUDO.source, 'gi'), ' ')
     if (!ESCALATION.some(pattern => { pattern.lastIndex = 0; return pattern.test(rest) })) continue
+    if (directoryInheritance(line) || sudoPackage(lines, i)) continue
     hits.push({ line: i + 1, snippet: snippet(line) })
   }
   return evidence(file, hits)
@@ -640,6 +650,7 @@ export function downloadThenRunHits(file: string, text: string): SupplyEvidence[
     if (skipLine(line)) continue
     const fetched = /\b(?:curl|wget)\b/i.test(line) || /\bget_url\s*:/.test(line) || (ansible && /\bdest:\s*\S+/.test(line))
     if (!fetched) continue
+    if (isMarkdown(file) && warnsAgainstPipe(lines, i)) continue
     if (/\b(?:curl|wget)\b[^\n]*\|\s*(?:sudo\s+)?(?:ba)?sh\b/i.test(line)) {
       return evidence(file, [{ line: i + 1, snippet: snippet(line) }])
     }
@@ -725,7 +736,10 @@ export const SUPPLY_RULES: SupplyRule[] = [
       if (/^(?:id_rsa|id_ed25519|id_ecdsa|id_dsa)$/.test(basename(file))) {
         return [{ file, line: 1, snippet: `${basename(file)} private key file` }]
       }
-      return lineHits(file, text, SSH, true)
+      return evidence(file, matchLines(text, SSH, {
+        access: true, file,
+        ignore: (lines, i) => displayPublicKey(lines[i]),
+      }))
     },
   },
   {
@@ -792,7 +806,9 @@ export const SUPPLY_RULES: SupplyRule[] = [
       en: 'Pipes curl or wget into a shell, or evals code fetched from the network.',
       zhTW: '把 curl 或 wget 的輸出接到 shell，或 eval 從網路抓來的程式。',
     },
-    test: (file, text) => lineHits(file, text, DOWNLOAD_EXEC),
+    test: (file, text) => evidence(file, matchLines(text, DOWNLOAD_EXEC, {
+      ignore: isMarkdown(file) ? warnsAgainstPipe : undefined,
+    })),
   },
   {
     id: 'supply-install-hooks',
