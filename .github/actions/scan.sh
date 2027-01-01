@@ -9,6 +9,7 @@ url="${INPUT_URL:-}"
 threshold="${INPUT_THRESHOLD:-60}"
 sarif_file="${INPUT_SARIF_FILE:-ultraprobe.sarif}"
 scan_deps="${INPUT_SCAN_DEPS:-false}"
+check_lock="${INPUT_CHECK_LOCK:-false}"
 scan_rules="${INPUT_SCAN_RULES:-false}"
 scan_mcp_config="${INPUT_SCAN_MCP_CONFIG:-false}"
 scan_workflows="${INPUT_SCAN_WORKFLOWS:-false}"
@@ -222,8 +223,8 @@ fi
 
 exit_code=0
 missing_input=0
-if [[ "$run_prompt_scan" -eq 0 && "$scan_deps" != "true" && "$scan_rules" != "true" && "$scan_mcp_config" != "true" && "$scan_workflows" != "true" && "$scan_dockerfiles" != "true" && "$scan_precommit" != "true" && "$scan_pkgconfig" != "true" ]]; then
-  echo "UltraProbe Action: provide file, prompt, or url, or enable scan-deps, scan-rules, scan-mcp-config, scan-workflows, scan-dockerfiles, scan-precommit, or scan-pkgconfig." >&2
+if [[ "$run_prompt_scan" -eq 0 && "$check_lock" != "true" && "$scan_deps" != "true" && "$scan_rules" != "true" && "$scan_mcp_config" != "true" && "$scan_workflows" != "true" && "$scan_dockerfiles" != "true" && "$scan_precommit" != "true" && "$scan_pkgconfig" != "true" ]]; then
+  echo "UltraProbe Action: provide file, prompt, or url, or enable check-lock, scan-deps, scan-rules, scan-mcp-config, scan-workflows, scan-dockerfiles, scan-precommit, or scan-pkgconfig." >&2
   missing_input=1
   exit_code=2
 fi
@@ -577,9 +578,36 @@ if [[ "$missing_input" -eq 0 && "$scan_pkgconfig" == "true" ]]; then
   fi
 fi
 
-# When the prompt scan did not write the main SARIF file, merge the extra reports.
-if [[ "$run_prompt_scan" -eq 0 ]]; then
+lock_sarif=""
+if [[ "$check_lock" == "true" ]]; then
+  lock_args=(lock --check "$workspace" --lang "$summary_lang" -o json)
+  lock_exit=2
+  lock_ready=1
+  if [[ -n "${PR_BASE_SHA:-}" || "${GITHUB_EVENT_NAME:-}" == "pull_request" ]]; then
+    if [[ -z "${PR_BASE_SHA:-}" ]] || ! git -C "$workspace" show --end-of-options "${PR_BASE_SHA}:ultraprobe.lock.json" > "$workdir/base.lock.json" 2>/dev/null; then
+      echo "UltraProbe Action: cannot read ultraprobe.lock.json from the pull request base." >&2
+      lock_ready=0
+    else
+      lock_args+=(--from "$workdir/base.lock.json")
+    fi
+  fi
+  if [[ "$lock_ready" -eq 1 ]]; then
+    lock_sarif="${sarif_file%.sarif}-lock.sarif"
+    lock_status=0
+    scan_cli "${lock_args[@]}" > "$workdir/lock.json" || lock_status=$?
+    if [[ "$lock_status" -le 1 ]]; then
+      render_saved_supply "$workdir/lock.json" "$lock_sarif" "$lock_status"
+      lock_exit="$RENDER_EXIT"
+    fi
+  fi
+  exit_code=$(worse "$exit_code" "$lock_exit")
+fi
+
+# Include lock results even when a prompt supplied the first SARIF run.
+if [[ "$run_prompt_scan" -eq 0 || -n "$lock_sarif" ]]; then
   SARIF_OUT="$sarif_file" \
+  PROMPT_RAN="$run_prompt_scan" \
+  LOCK_SARIF="$lock_sarif" \
   DEPS_SARIF="${sarif_file%.sarif}-deps.sarif" \
   RULES_SARIF="${sarif_file%.sarif}-rules.sarif" \
   MCP_SARIF="${sarif_file%.sarif}-mcp-config.sarif" \
@@ -589,7 +617,8 @@ if [[ "$run_prompt_scan" -eq 0 ]]; then
   PKGCONFIG_SARIF="${sarif_file%.sarif}-pkgconfig.sarif" \
   env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
     import { existsSync, readFileSync, writeFileSync } from "node:fs"
-    const parts = [process.env.DEPS_SARIF, process.env.RULES_SARIF, process.env.MCP_SARIF, process.env.WORKFLOWS_SARIF, process.env.DOCKERFILES_SARIF, process.env.PRECOMMIT_SARIF, process.env.PKGCONFIG_SARIF]
+    const parts = (process.env.PROMPT_RAN === "1" ? [process.env.SARIF_OUT, process.env.LOCK_SARIF] :
+      [process.env.LOCK_SARIF, process.env.DEPS_SARIF, process.env.RULES_SARIF, process.env.MCP_SARIF, process.env.WORKFLOWS_SARIF, process.env.DOCKERFILES_SARIF, process.env.PRECOMMIT_SARIF, process.env.PKGCONFIG_SARIF])
       .filter(path => path && existsSync(path))
     if (parts.length === 0) process.exit(0)
     if (parts.length === 1) {
@@ -683,6 +712,13 @@ env -u GITHUB_TOKEN -u GH_TOKEN node --input-type=module -e '
 '
 
 scan_cli report action --from "$payload_json" --lang "$summary_lang" --format markdown --out "$summary_md"
+if [[ "$check_lock" == "true" ]]; then
+  if [[ "$summary_lang" == "zh-TW" ]]; then
+    printf '\n鎖定檔檢查結束碼為 %s。請在工作記錄查看變更。\n' "$lock_exit" >> "$summary_md"
+  else
+    printf '\nLock check exited with code %s. See the job log for changes.\n' "$lock_exit" >> "$summary_md"
+  fi
+fi
 
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   cat "$summary_md" >> "$GITHUB_STEP_SUMMARY"

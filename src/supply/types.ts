@@ -25,6 +25,9 @@ export interface SupplyEvidence {
 }
 
 export interface SupplyFinding {
+  /** Tool IDs in untrusted read, private read, outbound order. */
+  tools?: string[]
+  confidence?: 'high' | 'low'
   ruleId: string
   severity: Severity
   source: SupplySource
@@ -138,10 +141,17 @@ export interface AllScannerStatus {
   findings?: number
 }
 
+export interface LockChange {
+  id: string
+  status: 'added' | 'removed' | 'changed'
+  sentences?: Array<{ before?: string; after?: string }>
+}
+
 export interface SupplyReport {
   version: string
   timestamp: string
   input: { path: string }
+  lock?: { mode: 'write' | 'check'; entries: number; changes: LockChange[] }
   /** Present when the scan downloaded a published npm or PyPI package. */
   package?: PackageScanInfo
   /** Present when `--deps` scanned added or bumped packages. */

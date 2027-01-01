@@ -55,6 +55,7 @@ That command exits `0`. A clean report is still not proof that the skill is safe
 
 - Score saved scan or supply JSON: [docs/scoring.md](./docs/scoring.md)
 - Supply JSON and SARIF fields: [docs/supply-output.md](./docs/supply-output.md)
+- Save and check skills, agent instructions, MCP configs and tool lists with `ultraprobe lock`: [docs/lock.md](./docs/lock.md)
 - Scan packages a change adds or bumps, including offline look-alike names: [docs/supply-deps.md](./docs/supply-deps.md)
 - Scan GitHub Actions workflow `uses:` pins: [docs/workflows-scan.md](./docs/workflows-scan.md)
 - Scan pre-commit `rev:` pins and local hooks: [docs/precommit-scan.md](./docs/precommit-scan.md)

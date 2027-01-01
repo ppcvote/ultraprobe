@@ -15,6 +15,10 @@ inputs:
     description: URL to scan for AI-readiness. This input sends a network request.
     required: false
     default: ''
+  check-lock:
+    description: Check ultraprobe.lock.json offline. Pull requests use the base commit lock file.
+    required: false
+    default: 'false'
   scan-deps:
     description: On pull_request, scan npm and PyPI packages the change adds or bumps against the PR base. Off by default. Uses the official registries.
     required: false
@@ -102,6 +106,7 @@ runs:
         INPUT_URL: ${{ inputs.url }}
         INPUT_THRESHOLD: ${{ inputs.threshold }}
         INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_CHECK_LOCK: ${{ inputs.check-lock }}
         INPUT_SCAN_DEPS: ${{ inputs.scan-deps }}
         INPUT_SCAN_RULES: ${{ inputs.scan-rules }}
         INPUT_SCAN_MCP_CONFIG: ${{ inputs.scan-mcp-config }}

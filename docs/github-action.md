@@ -16,6 +16,7 @@ The Markdown is produced by `ultraprobe report action --from <payload.json> --fo
 | `scan-dockerfiles` | `false` | Scan Dockerfile and Containerfile supply-chain risks with `ultraprobe supply --dockerfiles`. Offline. On `pull_request`, report only instructions changed versus the PR base. |
 | `scan-precommit` | `false` | Scan pre-commit config pins and local hooks with `ultraprobe supply --precommit`. Offline. On `pull_request`, report only findings that are new versus the PR base. |
 | `scan-pkgconfig` | `false` | Scan committed package-manager config files with `ultraprobe supply --pkgconfig`. Offline. On `pull_request`, report only findings that are new versus the PR base. |
+| `check-lock` | `false` | Check `ultraprobe.lock.json` offline with `ultraprobe lock --check`. On `pull_request`, use the lock file from the PR base commit. See [lock.md](./lock.md). |
 | `baseline` | empty | Path to a findings baseline. Passed through as `--baseline`. Empty still loads `.ultraprobe-baseline.json` when that file is present. On `pull_request`, the action loads this path from the base commit, not from the pull request head. See [baseline.md](./baseline.md). |
 
 Other inputs are listed in the README Action table.

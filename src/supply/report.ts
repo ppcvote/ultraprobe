@@ -5,6 +5,7 @@
 
 import { bold, dim, red, yellow, green } from '../output/ansi.js'
 import { explanationForFinding } from './explain.js'
+import { formatChanges } from '../lock/format.js'
 import type { SupplyFinding, SupplyReport } from './types.js'
 
 export type SupplyLang = 'en' | 'zh-TW'
@@ -46,6 +47,7 @@ export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): strin
       ? (zh ? 'UltraProbe 代理指令檔掃描' : 'UltraProbe agent instruction scan')
       : (zh ? 'UltraProbe 供應鏈掃描' : 'UltraProbe supply-chain scan')))
   lines.push(dim(`${zh ? '路徑' : 'Path'}: ${report.input.path}`))
+  if (report.lock) lines.push(formatChanges(report.lock, zh))
   if (report.scanners) {
     lines.push(dim(zh ? '掃描器' : 'Scanners'))
     for (const scanner of report.scanners) {
@@ -229,9 +231,10 @@ export function formatSupplySarif(report: SupplyReport): string {
           rules,
         },
       },
-      ...(report.explanations || report.package || report.deps || report.rules || report.workflows || report.precommit || report.dockerfiles || report.pkgconfig || report.scanners
+      ...(report.lock || report.explanations || report.package || report.deps || report.rules || report.workflows || report.precommit || report.dockerfiles || report.pkgconfig || report.scanners
         ? {
           properties: {
+            ...(report.lock ? { lock: report.lock } : {}),
             ...(report.explanations ? { explanations: report.explanations } : {}),
             ...(report.package ? { package: report.package } : {}),
             ...(report.deps ? { deps: report.deps } : {}),

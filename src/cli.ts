@@ -78,6 +78,7 @@ ${cyan('USAGE')}
   ultraprobe supply --dockerfiles [path]         Scan Dockerfile and Containerfile risks (offline)
   ultraprobe supply --pkgconfig [path]           Scan committed package-manager config files (offline)
   ultraprobe supply --all [path]                 Run every applicable offline repo scanner in one pass
+  ultraprobe lock [path] [--tools server=file.json] [--check]  Save or check an offline snapshot
   ultraprobe monitor [init|run|diff|issue]  Rescan, diff a baseline, write a workflow
   ultraprobe report monthly|compliance|action|scan|supply  Monthly, compliance, Action summary, or re-render saved JSON
   ultraprobe outage <domain-or-url> [--json] [--out file]  Public site, DNS and routing checks
@@ -810,6 +811,9 @@ export function run(): void {
       break
     case 'monitor':
       handleAsync(runMonitorCli(args.slice(1)))
+      break
+    case 'lock':
+      handleAsync(import('./lock/cli.js').then(m => m.runLock(args.slice(1))))
       break
     case 'outage':
       handleAsync(runOutage(args.slice(1)))
