@@ -36,6 +36,8 @@ export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): strin
     ? (zh ? 'UltraProbe 全部掃描' : 'UltraProbe all-scanner scan')
     : report.dockerfiles
     ? (zh ? 'UltraProbe Dockerfile 掃描' : 'UltraProbe Dockerfile scan')
+    : report.pkgconfig
+    ? (zh ? 'UltraProbe 套件管理設定掃描' : 'UltraProbe package-manager config scan')
     : report.precommit
     ? (zh ? 'UltraProbe pre-commit 掃描' : 'UltraProbe pre-commit scan')
     : report.workflows
@@ -78,6 +80,13 @@ export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): strin
     if (report.dockerfiles.base) {
       lines.push(dim(`${zh ? '基準' : 'Base'}: ${report.dockerfiles.base}`))
       if (report.dockerfiles.compare) lines.push(dim(`${zh ? '比較' : 'Compare'}: ${report.dockerfiles.compare}`))
+    }
+  }
+  if (report.pkgconfig) {
+    lines.push(dim(`${zh ? '套件管理設定檔' : 'Package-manager config files'}: ${report.pkgconfig.files}`))
+    if (report.pkgconfig.base) {
+      lines.push(dim(`${zh ? '基準' : 'Base'}: ${report.pkgconfig.base}`))
+      if (report.pkgconfig.compare) lines.push(dim(`${zh ? '比較' : 'Compare'}: ${report.pkgconfig.compare}`))
     }
   }
   if (report.package) {
@@ -220,7 +229,7 @@ export function formatSupplySarif(report: SupplyReport): string {
           rules,
         },
       },
-      ...(report.explanations || report.package || report.deps || report.rules || report.workflows || report.precommit || report.dockerfiles || report.scanners
+      ...(report.explanations || report.package || report.deps || report.rules || report.workflows || report.precommit || report.dockerfiles || report.pkgconfig || report.scanners
         ? {
           properties: {
             ...(report.explanations ? { explanations: report.explanations } : {}),
@@ -230,6 +239,7 @@ export function formatSupplySarif(report: SupplyReport): string {
             ...(report.workflows ? { workflows: report.workflows } : {}),
             ...(report.precommit ? { precommit: report.precommit } : {}),
             ...(report.dockerfiles ? { dockerfiles: report.dockerfiles } : {}),
+            ...(report.pkgconfig ? { pkgconfig: report.pkgconfig } : {}),
             ...(report.scanners ? { scanners: report.scanners } : {}),
           },
         }

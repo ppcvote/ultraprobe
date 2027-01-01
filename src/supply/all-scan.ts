@@ -14,6 +14,8 @@ import { aggregateVerdicts } from './aggregate.js'
 import { scanDependencyDiff, DEFAULT_MAX_PACKAGES, type ScanDepsOptions } from './deps-scan.js'
 import { scanDockerfiles } from './dockerfiles-scan.js'
 import { discoverDockerfiles, isDockerfilePath } from './dockerfiles-discover.js'
+import { scanPkgconfig } from './pkgconfig-scan.js'
+import { discoverPkgconfigFiles, isPkgconfigFile } from './pkgconfig-discover.js'
 import { auditMcpConfig, type McpConfigAuditReport } from './mcp-config-audit.js'
 import { discoverProjectMcpConfigFiles } from './mcp-config-paths.js'
 import { scanPrecommit } from './precommit-scan.js'
@@ -25,7 +27,7 @@ import { discoverWorkflowFiles, isActionManifest, isWorkflowFile } from './workf
 import type { RegistryHttp } from './registry.js'
 import { SEVERITY_RANK, type SupplyFinding, type SupplyItem, type SupplyReport } from './types.js'
 
-export type AllScannerId = 'deps' | 'workflows' | 'dockerfiles' | 'precommit' | 'rules' | 'mcp-config'
+export type AllScannerId = 'deps' | 'workflows' | 'dockerfiles' | 'precommit' | 'pkgconfig' | 'rules' | 'mcp-config'
 
 export interface AllScannerStatus {
   id: AllScannerId
@@ -173,7 +175,7 @@ function mergeReports(
   inputPath: string,
   parts: SupplyReport[],
   scanners: AllScannerStatus[],
-  extras: Pick<SupplyReport, 'deps' | 'rules' | 'workflows' | 'precommit' | 'dockerfiles'>,
+  extras: Pick<SupplyReport, 'deps' | 'rules' | 'workflows' | 'precommit' | 'dockerfiles' | 'pkgconfig'>,
   cwd: string,
 ): SupplyReport {
   const items: SupplyItem[] = []
@@ -228,7 +230,7 @@ export async function scanAll(inputPath: string, options: ScanAllOptions = {}): 
   const cwd = options.cwd ?? process.cwd()
   const scanners: AllScannerStatus[] = []
   const parts: SupplyReport[] = []
-  const extras: Pick<SupplyReport, 'deps' | 'rules' | 'workflows' | 'precommit' | 'dockerfiles'> = {}
+  const extras: Pick<SupplyReport, 'deps' | 'rules' | 'workflows' | 'precommit' | 'dockerfiles' | 'pkgconfig'> = {}
 
   if (options.base === undefined) {
     scanners.push(skipped('deps', 'no --base git ref'))
@@ -280,6 +282,22 @@ export async function scanAll(inputPath: string, options: ScanAllOptions = {}): 
     scanners.push(ran('dockerfiles', dockerfiles.files, report.findings.length))
   } else {
     scanners.push(skipped('dockerfiles', dockerfiles.reason ?? 'no Dockerfile or Containerfile'))
+  }
+
+  const pkgconfig = countDiscover(
+    kind,
+    inputPath,
+    isPkgconfigFile,
+    discoverPkgconfigFiles,
+    'no package-manager config file',
+  )
+  if (pkgconfig.run) {
+    const report = scanPkgconfig(inputPath, { base: options.base })
+    parts.push(report)
+    extras.pkgconfig = report.pkgconfig
+    scanners.push(ran('pkgconfig', pkgconfig.files, report.findings.length))
+  } else {
+    scanners.push(skipped('pkgconfig', pkgconfig.reason ?? 'no package-manager config file'))
   }
 
   const precommit = countDiscover(

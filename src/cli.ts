@@ -31,6 +31,7 @@ import { scanAgentRules } from './supply/rules-scan.js'
 import { scanWorkflows } from './supply/workflows-scan.js'
 import { scanPrecommit } from './supply/precommit-scan.js'
 import { scanDockerfiles } from './supply/dockerfiles-scan.js'
+import { scanPkgconfig } from './supply/pkgconfig-scan.js'
 import { scanAll } from './supply/all-scan.js'
 import { formatMcpConfigJson, formatMcpConfigSarif, formatMcpConfigTable } from './supply/mcp-config-report.js'
 import { McpConfigParseError } from './supply/mcp-config-parse.js'
@@ -75,6 +76,7 @@ ${cyan('USAGE')}
   ultraprobe supply --workflows [path]           Scan GitHub Actions uses: pins (offline)
   ultraprobe supply --precommit [path]           Scan pre-commit config pins (offline)
   ultraprobe supply --dockerfiles [path]         Scan Dockerfile and Containerfile risks (offline)
+  ultraprobe supply --pkgconfig [path]           Scan committed package-manager config files (offline)
   ultraprobe supply --all [path]                 Run every applicable offline repo scanner in one pass
   ultraprobe monitor [init|run|diff|issue]  Rescan, diff a baseline, write a workflow
   ultraprobe report monthly|compliance|action|scan|supply  Monthly, compliance, Action summary, or re-render saved JSON
@@ -117,13 +119,14 @@ ${cyan('SUPPLY OPTIONS')}
   --mcp-config [path]     Audit MCP servers in client config files. No path discovers known files.
   --max-servers <n>       With --mcp-config, scan at most this many servers (default: 25)
   --deps                  Scan only packages added or bumped versus git (needs network)
-  --base <git-ref>        With --deps, --workflows, --precommit, --dockerfiles, or --all, compare against the merge base of this ref
+  --base <git-ref>        With --deps, --workflows, --precommit, --dockerfiles, --pkgconfig, or --all, compare against the merge base of this ref
   --max-packages <n>      With --deps, scan at most this many packages (default: 25)
   --rules [path]          Scan agent instruction files (AGENTS.md, CLAUDE.md, Cursor rules, and similar). Default path is the current directory. Offline; includes are never fetched.
   --workflows [path]      Scan GitHub Actions workflow and composite action uses: references. Default path is the current directory. Offline; tags are never resolved.
   --precommit [path]      Scan .pre-commit-config.yaml and .pre-commit-hooks.yaml. Default path is the current directory. Offline; tags are never resolved.
   --dockerfiles [path]    Scan Dockerfile and Containerfile supply-chain risks. Default path is the current directory. Offline; images are never pulled.
-  --all [path]            Run --deps, --workflows, --dockerfiles, --precommit, --rules, and the repo-local MCP config audit. Default path is the current directory. --deps runs only with --base.
+  --pkgconfig [path]      Scan committed .npmrc, Yarn, pip, uv, and Poetry config files. Default path is the current directory. Offline; registries are never contacted.
+  --all [path]            Run --deps, --workflows, --dockerfiles, --precommit, --pkgconfig, --rules, and the repo-local MCP config audit. Default path is the current directory. --deps runs only with --base.
   --offline               With --mcp-config, scan local entries only. With --all, skip the networked --deps part. Otherwise refuse networked supply modes.
   --baseline <file>       Suppress findings listed in this baseline (default: .ultraprobe-baseline.json if present)
   --update-baseline       Write current findings to the baseline file
@@ -146,6 +149,7 @@ ${cyan('EXAMPLES')}
   ultraprobe supply --workflows --lang en
   ultraprobe supply --precommit --lang en
   ultraprobe supply --dockerfiles --lang en
+  ultraprobe supply --pkgconfig --lang en
   ultraprobe supply --all --lang en
   ultraprobe init
   ultraprobe init --write
@@ -462,6 +466,7 @@ async function runSupply(argv: string[]): Promise<void> {
     workflows: { type: 'boolean' },
     precommit: { type: 'boolean' },
     dockerfiles: { type: 'boolean' },
+    pkgconfig: { type: 'boolean' },
     all:     { type: 'boolean' },
     offline: { type: 'boolean' },
     baseline: { type: 'string' },
@@ -481,6 +486,7 @@ async function runSupply(argv: string[]): Promise<void> {
     if (values.precommit === true) throw new Error('--all cannot be combined with --precommit.')
     if (values.workflows === true) throw new Error('--all cannot be combined with --workflows.')
     if (values.dockerfiles === true) throw new Error('--all cannot be combined with --dockerfiles.')
+    if (values.pkgconfig === true) throw new Error('--all cannot be combined with --pkgconfig.')
     if (values['mcp-config'] === true) throw new Error('--all cannot be combined with --mcp-config.')
     if (values.deps === true) throw new Error('--all cannot be combined with --deps.')
     if (values.rules === true) throw new Error('--all cannot be combined with --rules.')
@@ -512,6 +518,7 @@ async function runSupply(argv: string[]): Promise<void> {
   if (values.precommit === true) {
     if (values.workflows === true) throw new Error('--precommit cannot be combined with --workflows.')
     if (values.dockerfiles === true) throw new Error('--precommit cannot be combined with --dockerfiles.')
+    if (values.pkgconfig === true) throw new Error('--precommit cannot be combined with --pkgconfig.')
     if (values['mcp-config'] === true) throw new Error('--precommit cannot be combined with --mcp-config.')
     if (values.deps === true) throw new Error('--precommit cannot be combined with --deps.')
     if (values.rules === true) throw new Error('--precommit cannot be combined with --rules.')
@@ -543,12 +550,41 @@ async function runSupply(argv: string[]): Promise<void> {
     if (values.deps === true) throw new Error('--dockerfiles cannot be combined with --deps.')
     if (values.rules === true) throw new Error('--dockerfiles cannot be combined with --rules.')
     if (values.workflows === true) throw new Error('--dockerfiles cannot be combined with --workflows.')
+    if (values.pkgconfig === true) throw new Error('--dockerfiles cannot be combined with --pkgconfig.')
     if (values.explain === true) throw new Error('--explain is not supported with --dockerfiles.')
     if (values.external === true) throw new Error('--external is not supported with --dockerfiles.')
     if (positionals.length > 1) throw new Error(`Unexpected argument ${positionals[1]}. Usage: ultraprobe supply --dockerfiles [path]`)
     if (typeof values.base === 'string') assertSafeGitRef(values.base)
     const dockerfilesPath = positionals[0] ?? process.cwd()
     const report = scanDockerfiles(dockerfilesPath, {
+      base: typeof values.base === 'string' ? values.base : undefined,
+    })
+    applyCliSupplyBaseline(report, values.baseline as string | undefined, values['update-baseline'] === true)
+    switch (format) {
+      case 'json':
+        process.stdout.write(formatSupplyJson(report) + '\n')
+        break
+      case 'sarif':
+        process.stdout.write(formatSupplySarif(report) + '\n')
+        break
+      case 'table':
+        process.stdout.write(formatSupplyTable(report, lang) + '\n')
+        break
+    }
+    process.exit(supplyGateFailed(report, failOn) ? 1 : 0)
+  }
+
+  if (values.pkgconfig === true) {
+    if (values['mcp-config'] === true) throw new Error('--pkgconfig cannot be combined with --mcp-config.')
+    if (values.deps === true) throw new Error('--pkgconfig cannot be combined with --deps.')
+    if (values.rules === true) throw new Error('--pkgconfig cannot be combined with --rules.')
+    if (values.workflows === true) throw new Error('--pkgconfig cannot be combined with --workflows.')
+    if (values.explain === true) throw new Error('--explain is not supported with --pkgconfig.')
+    if (values.external === true) throw new Error('--external is not supported with --pkgconfig.')
+    if (positionals.length > 1) throw new Error(`Unexpected argument ${positionals[1]}. Usage: ultraprobe supply --pkgconfig [path]`)
+    if (typeof values.base === 'string') assertSafeGitRef(values.base)
+    const pkgconfigPath = positionals[0] ?? process.cwd()
+    const report = scanPkgconfig(pkgconfigPath, {
       base: typeof values.base === 'string' ? values.base : undefined,
     })
     applyCliSupplyBaseline(report, values.baseline as string | undefined, values['update-baseline'] === true)
@@ -662,7 +698,7 @@ async function runSupply(argv: string[]): Promise<void> {
   const path = positionals[0]
   if (!depsMode && !path) throw new Error('No path provided. Usage: ultraprobe supply <path|npm:name|pypi:name>')
   if (positionals.length > 1) throw new Error(`Unexpected argument ${positionals[1]}. Usage: ultraprobe supply <path|npm:name|pypi:name>`)
-  if (!depsMode && values.base !== undefined) throw new Error('Option --base requires --deps, --workflows, --precommit, --dockerfiles, or --all.')
+  if (!depsMode && values.base !== undefined) throw new Error('Option --base requires --deps, --workflows, --precommit, --dockerfiles, --pkgconfig, or --all.')
   if (depsMode && typeof values.base === 'string') assertSafeGitRef(values.base)
   if (!depsMode && values['max-packages'] !== String(DEFAULT_MAX_PACKAGES) && argv.some(arg => arg === '--max-packages' || arg.startsWith('--max-packages='))) {
     throw new Error('Option --max-packages requires --deps or --all.')

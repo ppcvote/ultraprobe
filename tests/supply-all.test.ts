@@ -40,6 +40,7 @@ describe('supply --all', () => {
     assert.equal(byId.workflows?.status, 'ran')
     assert.equal(byId.dockerfiles?.status, 'ran')
     assert.equal(byId.precommit?.status, 'ran')
+    assert.equal(byId.pkgconfig?.status, 'skipped')
     assert.equal(byId.rules?.status, 'ran')
     assert.equal(byId['mcp-config']?.status, 'ran')
     assert.ok(report.findings.some(item => item.ruleId === 'supply-workflow-unpinned'))
