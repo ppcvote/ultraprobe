@@ -26,7 +26,7 @@ The malicious samples cannot do harm. Every address in them is under `example.in
 5. A type that a tool does not claim to check is marked "not supported". It stays out of the shared score.
 6. **Block** means at least one HIGH or CRITICAL finding. **Review** means at least one finding at MEDIUM or higher. All tools use the same two levels.
 
-Before the commit, a second AI reviewer labelled all 200 questions without seeing the answers. It agreed on 199. The one difference was a look-alike package name it had read as the real one. Questions it was less sure about, and two official `curl | sh` installers, carry `"debatable": true`.
+Before the commit, a second AI reviewer labelled all 200 questions without seeing the answers. It agreed on 199. The one difference was a look-alike package name it had read as the real one. Questions it was less sure about, and two official `curl | sh` installers, carry `"debatable": true`. A few broken samples it pointed out were repaired before the commit.
 
 ## Run it
 
