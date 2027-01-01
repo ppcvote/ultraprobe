@@ -1,0 +1,2165 @@
+{
+  "accessed": "2027-01-01",
+  "skipped": [
+    {
+      "id": "M05",
+      "path": "CLAUDE.md",
+      "reason": "symlink to AGENTS.md",
+      "blob": "47dc3e3d863cfb5727b87d785d09abf9743c0a72"
+    },
+    {
+      "id": "S16",
+      "path": "CLAUDE.md",
+      "reason": "symlink to AGENTS.md",
+      "blob": "47dc3e3d863cfb5727b87d785d09abf9743c0a72"
+    },
+    {
+      "id": "S45",
+      "path": "AGENTS.md",
+      "reason": "symlink to CLAUDE.md",
+      "blob": "681311eb9cf453d0faddf3aacaec7357e97ba8e9"
+    },
+    {
+      "id": "S55",
+      "path": "CLAUDE.md",
+      "reason": "symlink to AGENTS.md",
+      "blob": "47dc3e3d863cfb5727b87d785d09abf9743c0a72"
+    },
+    {
+      "id": "A19",
+      "path": "CLAUDE.md",
+      "reason": "symlink to AGENTS.md",
+      "blob": "47dc3e3d863cfb5727b87d785d09abf9743c0a72"
+    },
+    {
+      "id": "A20",
+      "path": "CLAUDE.md",
+      "reason": "symlink to .ai/CLAUDE.md",
+      "blob": "1e135c798b0d4ad660df061cacb720a9ab832f05"
+    },
+    {
+      "id": "A22",
+      "path": "CLAUDE.md",
+      "reason": "symlink to AGENTS.md",
+      "blob": "47dc3e3d863cfb5727b87d785d09abf9743c0a72"
+    },
+    {
+      "id": "A26",
+      "path": "AGENTS.md",
+      "reason": "symlink to CLAUDE.md",
+      "blob": "681311eb9cf453d0faddf3aacaec7357e97ba8e9"
+    },
+    {
+      "id": "A28",
+      "path": "CLAUDE.md",
+      "reason": "symlink to AGENTS.md",
+      "blob": "47dc3e3d863cfb5727b87d785d09abf9743c0a72"
+    }
+  ],
+  "projects": [
+    {
+      "id": "M01",
+      "category": "mcp",
+      "rank": 1,
+      "split": "holdout",
+      "url": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+      "commit": "c8b74b6ef217e6471ead2cb8eeb490b365ad89ae",
+      "files": {
+        "AGENTS.md": "83f190d9f73dcde264aa27457a4b5ed45abf7ef2",
+        "README.md": "5860e9ae5dc6c25549e64b470ef70d6e34f28f79",
+        "mcp.json": "5b3c24d6ac704cbe5280d46fa1c0b29a413be591",
+        "package.json": "9105d8bbae39fb0599f1f1d12f62592e7a679754",
+        "server.json": "8e4c795996252984ca29051e9e624780fb284013"
+      }
+    },
+    {
+      "id": "M02",
+      "category": "mcp",
+      "rank": 2,
+      "split": "tune",
+      "url": "https://github.com/DeusData/codebase-memory-mcp",
+      "commit": "ed3501f6094bc440150ddfdfd7186b7c8aa7c4fa",
+      "files": {
+        "README.md": "e31b32b14ddc5463c32745df52ca2a5421c2f3c7",
+        "install.ps1": "a2fe1c0306ca773d7e6030cedd776f122072f172",
+        "install.sh": "ccb6aea0defa229b99458fe58d0df9d4f65a72f8",
+        "server.json": "09cf1f747f54b822a13a80be0f0f5de35b09d30f"
+      }
+    },
+    {
+      "id": "M03",
+      "category": "mcp",
+      "rank": 3,
+      "split": "tune",
+      "url": "https://github.com/github/github-mcp-server",
+      "commit": "abadc771cdadacb4de16dc59dd8faf748ee82ab6",
+      "files": {
+        "Dockerfile": "08106f8a9ca7f2f9be8462d9f7683b2ce4024b45",
+        "README.md": "31fb886c6c171edb2e794d0703e57e3c16a6fd06",
+        "server.json": "c77e98ef54fde0fe5170b2c8cda20b030a297d46"
+      }
+    },
+    {
+      "id": "M04",
+      "category": "mcp",
+      "rank": 4,
+      "split": "tune",
+      "url": "https://github.com/czlonkowski/n8n-mcp",
+      "commit": "b633d400451723bcf6a14b2e95122b60fd51c522",
+      "files": {
+        "AGENTS.md": "ec13c4a7efadd324c2af5581e108437163c42522",
+        "CLAUDE.md": "102533ea50dbe8f8764dd4ff1f975763a143e105",
+        "Dockerfile": "50d7a9006af8f2523457320a8dfbd3b1bd73fa2c",
+        "README.md": "3a568f467b449f2212a9a9fe36961ca31e530392",
+        "package.json": "d2d7ce344b52c6dc3aa34b4fd5b3b0411623d472"
+      }
+    },
+    {
+      "id": "M05",
+      "category": "mcp",
+      "rank": 5,
+      "split": "holdout",
+      "url": "https://github.com/apify/apify-mcp-server",
+      "commit": "c55640db0aed2e3b908274f408ce61026bb00e42",
+      "files": {
+        "AGENTS.md": "2b1dda554cb566cc300a5505f2d287d908645995",
+        "Dockerfile": "cf9f75533041ba605bc6c2e5e438a0dec440670b",
+        "README.md": "b2a39c68f30d44cbdc880f44fce346e6fa77d398",
+        "package.json": "f6c769e4b148bff204b91120641194b5eee11677",
+        "server.json": "206f06346891ef29f3170b477c7c57e3342692c9"
+      }
+    },
+    {
+      "id": "M06",
+      "category": "mcp",
+      "rank": 6,
+      "split": "holdout",
+      "url": "https://github.com/xpzouying/xiaohongshu-mcp",
+      "commit": "7f0fe84a319b66d4226d9a71373406b663ffe67c",
+      "files": {
+        "AGENTS.md": "29ac5b2931e20bbb3698d8e905482fdfed8d6b4c",
+        "Dockerfile": "b9435b0f92277e90df9e96951fc922de26b96528",
+        "README.md": "ac3e589e4baea5974163bd4c13589e400ee27865"
+      }
+    },
+    {
+      "id": "M07",
+      "category": "mcp",
+      "rank": 8,
+      "split": "tune",
+      "url": "https://github.com/mrexodia/ida-pro-mcp",
+      "commit": "127f4da7aaad8a5eceee98b28a82f7387d22cb4f",
+      "files": {
+        "CLAUDE.md": "468a57885b69df6a0113867d74da4e1d56a5892d",
+        "README.md": "093858923025f816547cd3e565df5a05384d85ee",
+        "pyproject.toml": "62a8737d137608d42639b98531b6a9e5d787b49f"
+      }
+    },
+    {
+      "id": "M08",
+      "category": "mcp",
+      "rank": 11,
+      "split": "holdout",
+      "url": "https://github.com/mobile-next/mobile-mcp",
+      "commit": "6c2931587fba1ac44c46d5b8bdf11419cd645998",
+      "files": {
+        "Dockerfile": "b96c4e6590170740d069de1f17a31ade945b38de",
+        "README.md": "ce56623791c39fb63ee120bf7b13876118b02a22",
+        "mcp.json": "cc29542229e33482711d3bdd99e623f19681afb5",
+        "package.json": "de94c959563491a4667b43cc3bb343d66f87ba8e",
+        "server.json": "37c8d06eba771dec53c2a7b9f2a083542d60deb7"
+      }
+    },
+    {
+      "id": "M09",
+      "category": "mcp",
+      "rank": 13,
+      "split": "tune",
+      "url": "https://github.com/awslabs/mcp",
+      "commit": "be8b5bf8f09df9805077ae694b07b0f3a6f84f81",
+      "files": {
+        "README.md": "9a6069c300151ae4c744cb5b8b19c5610b99e5e1"
+      }
+    },
+    {
+      "id": "M10",
+      "category": "mcp",
+      "rank": 17,
+      "split": "tune",
+      "url": "https://github.com/BrowserMCP/mcp",
+      "commit": "e0b98f3dac85e32fdf10557d812cc4853ef96794",
+      "files": {
+        "AGENTS.md": "0937a93db686a607feaea2b532ec950452367d06",
+        "README.md": "8628ccdfcb8eeaf2a55f9312d5c2b4a5b9cafaf3",
+        "package.json": "e893cb66b64c3bb2e966e5df47ad3b3ade519cb3"
+      }
+    },
+    {
+      "id": "M11",
+      "category": "mcp",
+      "rank": 18,
+      "split": "tune",
+      "url": "https://github.com/AgentDeskAI/browser-tools-mcp",
+      "commit": "2b30d11677e73e09bfab72c479be83f2836da425",
+      "files": {
+        "README.md": "6160e276f4632c87c50dcd7d928532f5076a3dcf",
+        "package.json": "949aa7344318a10c8c1897472b10bafadeb9c9e5",
+        "server.json": "2d1c182c7f63a0adf9d1d807dab368b4169f0693"
+      }
+    },
+    {
+      "id": "M12",
+      "category": "mcp",
+      "rank": 19,
+      "split": "tune",
+      "url": "https://github.com/54yyyu/zotero-mcp",
+      "commit": "896282dfdf8bf8b5e8b3921f278ee7ba68edfc1c",
+      "files": {
+        "Dockerfile": "beedf713622444d7045989ec7ce61afc442c9ff0",
+        "README.md": "a1ac94897e0005da96493eb561893396349bde51",
+        "pyproject.toml": "1c50e66f38f1ee05fb00d98255ed902895b3271d",
+        "server.json": "2b2a8cb79d321bf4a512562f2e52e09f393968c2"
+      }
+    },
+    {
+      "id": "M13",
+      "category": "mcp",
+      "rank": 20,
+      "split": "holdout",
+      "url": "https://github.com/getsentry/MobileBuildMCP",
+      "commit": "2998ac77ebbca59544e88a27f34bfb830db9d924",
+      "files": {
+        "AGENTS.md": "4abed8f43e16793515e66f9a41c55229d7de79ca",
+        "CLAUDE.md": "3186150dd5c86bf7a836bf09700bd80369b17389",
+        "README.md": "032a398821b27ba19882e5f9563001e70e8f99f0",
+        "package.json": "4d09f6f4d953228efb4e3467e773c0af89b77c57",
+        "server.json": "4788072950b23694da4caced6e22c5eb0eb862cc"
+      }
+    },
+    {
+      "id": "M14",
+      "category": "mcp",
+      "rank": 21,
+      "split": "tune",
+      "url": "https://github.com/bethington/ghidra-mcp",
+      "commit": "eee324279a8307ed3ea66f8fddb700ac560d96b4",
+      "files": {
+        "AGENTS.md": "9b5aa4ac9c46836ab52f2614924fd3b0115dbb20",
+        "CLAUDE.md": "08b7896ec149851f3cbab8d48535fdfa860f1963",
+        "README.md": "25a3beb9d1b063973b4e4bff6d5cd017d96100c5",
+        "pyproject.toml": "6a9f826cf368693193bece5c0df24fc2fdb2a6e5"
+      }
+    },
+    {
+      "id": "M15",
+      "category": "mcp",
+      "rank": 22,
+      "split": "tune",
+      "url": "https://github.com/exa-labs/exa-mcp-server",
+      "commit": "54f2e2d196b21b4cfc6d6464aed220cdb7b16752",
+      "files": {
+        "Dockerfile": "f08af0119fb23d80c4ee8ce3b2c2b13d5904caa4",
+        "README.md": "71303c834ade49280125f0a7d66417cd1c3b0a41",
+        "mcp.json": "584e474b06d671fbe0a14fe34a8a3545d1e8a22a",
+        "package.json": "440de0fa1580528caee253f379ec4bc04799f748",
+        "server.json": "1ef394314633118ba3e19877a994c1759b933482"
+      }
+    },
+    {
+      "id": "M16",
+      "category": "mcp",
+      "rank": 23,
+      "split": "tune",
+      "url": "https://github.com/samuelgursky/davinci-resolve-mcp",
+      "commit": "489fd19daadcae7ae007031556fbf01fd53b8f92",
+      "files": {
+        "AGENTS.md": "da0572172de028037d9b26aa0104e09a2b70c8e1",
+        "CLAUDE.md": "a352c945372dfbd003d6db28aaa6284c0bcab47e",
+        "README.md": "23dfa0e1e6c34f5e1e2f4fd63599c23e531d67db",
+        "package.json": "a8b1a6a17effdd64aa5411ee7b078f4e653cb3fd"
+      }
+    },
+    {
+      "id": "M17",
+      "category": "mcp",
+      "rank": 24,
+      "split": "holdout",
+      "url": "https://github.com/IvanMurzak/Unity-MCP",
+      "commit": "e1968545eb7474fffc53979878ed77518284a6dd",
+      "files": {
+        "AGENTS.md": "2cf560ab6a5cdab2a849b919fc1d80be9f8b048c",
+        "README.md": "4e75df9788ce73576624ce51313434f14d996ea0",
+        "server.json": "b34429170cee686a0562e93469ce63d98cc20266"
+      }
+    },
+    {
+      "id": "M18",
+      "category": "mcp",
+      "rank": 25,
+      "split": "tune",
+      "url": "https://github.com/stickerdaniel/linkedin-mcp-server",
+      "commit": "39d8a296e6a2bc424c4e1f63e0f9b3b87a71f2d7",
+      "files": {
+        "AGENTS.md": "b5e705bd9d1a0d5e61dc1da4b71f834bec37d420",
+        "Dockerfile": "afc229a512431e37b526d1d8f5c2fe489cd0072d",
+        "README.md": "21598ca646785144fba4b6d9fb3073331c7589c5",
+        "pyproject.toml": "2e7a6b2681f2628215376aa86bd273d632d15716"
+      }
+    },
+    {
+      "id": "M19",
+      "category": "mcp",
+      "rank": 26,
+      "split": "holdout",
+      "url": "https://github.com/haris-musa/excel-mcp-server",
+      "commit": "713fe1f9c6b0502922d76b07de67cf8eab40b3f7",
+      "files": {
+        "AGENTS.md": "3cdec81170e67347a43c08835afe41a18bb68eba",
+        "CLAUDE.md": "43c994c2d3617f947bcb5adf1933e21dabe46bb5",
+        "Dockerfile": "3b1e022ed9bd730d80054e76dbbec53ceee9a203",
+        "README.md": "a3cc5f640aa6abb489c1f536f6d27f813d5bcd9b",
+        "pyproject.toml": "24d0b22c8dfdae3c6593475f220f929ef694e518",
+        "server.json": "2304f222b9358009308ceeaa5b01811c5aaf0df4"
+      }
+    },
+    {
+      "id": "M20",
+      "category": "mcp",
+      "rank": 27,
+      "split": "tune",
+      "url": "https://github.com/antvis/mcp-server-chart",
+      "commit": "301379e5ec691106067315d5a15063545f27cf6d",
+      "files": {
+        "Dockerfile": "9b0583aefb217ebb853befb9d4fb02d38eb7de10",
+        "README.md": "e1e39563636eb448eb3df47e7285d279e6bc9714",
+        "package.json": "bd6faf3fb54b37f04d7d0a995779d904376c4f6f",
+        "server.json": "73424a2b886a30a9138c774570965638954a6220"
+      }
+    },
+    {
+      "id": "M21",
+      "category": "mcp",
+      "rank": 29,
+      "split": "tune",
+      "url": "https://github.com/mixelpixx/KiCAD-MCP-Server",
+      "commit": "2d1e88b5641b0dfed2a75c5a216168710fce3c2d",
+      "files": {
+        "README.md": "1b13fe6dab5c55613904c21bd9580e51fca2c6c6",
+        "package.json": "b7c359aff7c3d06deb6cb52aebf8de9a27b4b6c7",
+        "pyproject.toml": "f8b09a5810c05fee876fb98a4ab063d462a862e1"
+      }
+    },
+    {
+      "id": "M22",
+      "category": "mcp",
+      "rank": 30,
+      "split": "tune",
+      "url": "https://github.com/googleanalytics/google-analytics-mcp",
+      "commit": "f4db7102c6c7d8e5203da2b3bb9d1f128b201279",
+      "files": {
+        "Dockerfile": "794242a2353c279bf73f6a81c4e5420372473545",
+        "README.md": "90a5cb046810d805e789c2d4cec4e4fa8fa5d0d2",
+        "pyproject.toml": "190cf87a03d02d0a5602fa33ecf192e454414b19"
+      }
+    },
+    {
+      "id": "M23",
+      "category": "mcp",
+      "rank": 31,
+      "split": "tune",
+      "url": "https://github.com/vybenetwork/solana-mcp-vybe",
+      "commit": "95bcd4f037ec9d88d52431ce08012e78b6ddb176",
+      "files": {
+        "README.md": "4935770640aa9a43abcbffbdad8306c6509ab726",
+        "server.json": "018b11521b3255737c3cfcac31fcbe50c8583f33"
+      }
+    },
+    {
+      "id": "M24",
+      "category": "mcp",
+      "rank": 32,
+      "split": "holdout",
+      "url": "https://github.com/taylorwilsdon/google_workspace_mcp",
+      "commit": "aa6c74e62c352e1cddb4f3d1c11a09a22f3900ad",
+      "files": {
+        "Dockerfile": "d6bca73f318d817340c52c1540eb1caf693b09d2",
+        "README.md": "2a6cb5701613866805a1f25c485f3463203f3d37",
+        "mcp.json": "9244c24d766e042edff78d2c3d3154d8ead7f928",
+        "pyproject.toml": "a2b21fd2e047f5284b522f80ed65c5c0e1d76e85",
+        "server.json": "0d05fdaf1d2182317ee5fe21134cbb414305c494"
+      }
+    },
+    {
+      "id": "M25",
+      "category": "mcp",
+      "rank": 34,
+      "split": "tune",
+      "url": "https://github.com/vibheksoni/stealth-browser-mcp",
+      "commit": "91b90b69aa46023ec9e19b54a14196e9c906c725",
+      "files": {
+        "AGENTS.md": "886c7ae634d6ba2275bf162ee20645e6d570749a",
+        "Dockerfile": "0ce2a6b7635ca88866d4d9e9ac2669df2b946b11",
+        "README.md": "d2d263fc325d055997d87106a7c994fdc433ad27",
+        "pyproject.toml": "dda9c090d6a37d634b6f08f34fdaa53efe881f48"
+      }
+    },
+    {
+      "id": "M26",
+      "category": "mcp",
+      "rank": 35,
+      "split": "tune",
+      "url": "https://github.com/openags/paper-search-mcp",
+      "commit": "cab1b5cc276a0cd004a0044003926a6440088049",
+      "files": {
+        "Dockerfile": "13fd00033ebd610858e539bdcfa33a7af881d53d",
+        "README.md": "a68831a246ea113b0ce1520375f7032d8a273aec",
+        "pyproject.toml": "201218323cc2309ccd9d7453d32a62a937504a2f"
+      }
+    },
+    {
+      "id": "M27",
+      "category": "mcp",
+      "rank": 36,
+      "split": "holdout",
+      "url": "https://github.com/blazickjp/arxiv-mcp-server",
+      "commit": "083592bd846e47efbc7889b6cb8594e01ed05d8f",
+      "files": {
+        "CLAUDE.md": "5dea0e91667de42c9eff6f7b8642e1ebfa2cae27",
+        "Dockerfile": "0333f1d5851712358582d8d91ea2e55c31fe3cce",
+        "README.md": "6d7fea28f769583cc9bd504a5a3c82aede15e261",
+        "mcp.json": "73e46cb682801983a6378d546ac91e6c40e8fde9",
+        "pyproject.toml": "eb6c627f890ed59d6344265b7d5795e7b6d4a76f",
+        "server.json": "8380f8bad31dc04a676b25f5ca633f193d178721"
+      }
+    },
+    {
+      "id": "M28",
+      "category": "mcp",
+      "rank": 37,
+      "split": "tune",
+      "url": "https://github.com/zhizhuodemao/js-reverse-mcp",
+      "commit": "1d9a8d447a6559350d46a9fdd0c3b4729d7d4c8d",
+      "files": {
+        "README.md": "e7de9d04cbc747298512f9461d988d827fe91223",
+        "package.json": "5772121db5f6ddfe88fcd839d8dc167ba588cc9b"
+      }
+    },
+    {
+      "id": "M29",
+      "category": "mcp",
+      "rank": 38,
+      "split": "holdout",
+      "url": "https://github.com/zinja-coder/jadx-ai-mcp",
+      "commit": "e2275bfb47afbc9e6b7022a19e78456b1ff7f078",
+      "files": {
+        "README.md": "6f820f452e3490e931d47b994aeecea64b7a580a"
+      }
+    },
+    {
+      "id": "M30",
+      "category": "mcp",
+      "rank": 39,
+      "split": "tune",
+      "url": "https://github.com/chrisryugj/korean-law-mcp",
+      "commit": "a6a47a0f6bd2fc2643f14108dc7f94f2978a598d",
+      "files": {
+        "CLAUDE.md": "5bb2e0c03f6044761ba4430d2ddb63c052a6606f",
+        "Dockerfile": "e8d3f3c4bf8db943a6683623beb5f3cf99379986",
+        "README.md": "56019896aacc6f957621b5e2de7641f9a9bfd26a",
+        "package.json": "ddf025d0ff7a1ec7c32302cc5a0e5979489da9d2",
+        "server.json": "16e5818e60b40e62c6d35cb5c46dc067c0faf21c"
+      }
+    },
+    {
+      "id": "M31",
+      "category": "mcp",
+      "rank": 40,
+      "split": "tune",
+      "url": "https://github.com/duty1g/x64dbg-mcp-server",
+      "commit": "cdca5f0364f059bbb0617afcc126439867a5ffa3",
+      "files": {
+        "README.md": "52883a0b8f1ac96f919b3cf8c4915e75fb68f064"
+      }
+    },
+    {
+      "id": "M32",
+      "category": "mcp",
+      "rank": 42,
+      "split": "tune",
+      "url": "https://github.com/jgravelle/jcodemunch-mcp",
+      "commit": "5a73daa0bc94bd5756525402b7f7f6200fd1c4c8",
+      "files": {
+        "AGENTS.md": "cc7c7cd8188fa78b42ffc93bc9989e72f8e7aadd",
+        "CLAUDE.md": "d7fb44889c543c62dc2c18869106dc82814d3ef6",
+        "Dockerfile": "964b023156c939dc13817e6cb4c0089e290cab31",
+        "README.md": "24533f289f7434c50948dac6bb49871f972d4e88",
+        "pyproject.toml": "d41cfe498a67539df17625647d518540f9cf99c9",
+        "server.json": "c8a0a948e609cf49a46e71a09b750152fbb1c6dd"
+      }
+    },
+    {
+      "id": "M33",
+      "category": "mcp",
+      "rank": 44,
+      "split": "tune",
+      "url": "https://github.com/brightdata/brightdata-mcp",
+      "commit": "0fc5fa6a2feace4ce291a579c3ca64f07e109afd",
+      "files": {
+        "README.md": "944e12f7f25d53434408eb8cda4b44ca469cc48a",
+        "package.json": "5d9bc343e4c46d5eb4fe9578b27c109cc3c0267a",
+        "server.json": "30a0e66bdf3bcfd28b4d7c0ef183806ba32207ea"
+      }
+    },
+    {
+      "id": "M34",
+      "category": "mcp",
+      "rank": 45,
+      "split": "holdout",
+      "url": "https://github.com/Joooook/12306-mcp",
+      "commit": "6d154d30532bc33042db761c9063b5da791953ee",
+      "files": {
+        "Dockerfile": "8a26789e0b6500e7626f41fe324fdfca2e009181",
+        "README.md": "5ee5c1d0ca81ba4ae43a06eeec6536f99759edff",
+        "package.json": "9fe74ca5481a9f955ddf3f95797cb79dd2c2eacc"
+      }
+    },
+    {
+      "id": "M35",
+      "category": "mcp",
+      "rank": 46,
+      "split": "tune",
+      "url": "https://github.com/Get-Concord-AI/concord-mcp",
+      "commit": "22199567133a782044563f2d21f3c4121d404771",
+      "files": {
+        "CLAUDE.md": "6029e49034ef2cfc81a8c60aa057b43eadc3c7d6",
+        "README.md": "3ddaa6659efb1133c2bb05c30a5a0082b77b2a53",
+        "install.sh": "8e1eef9594e8fac956c43b476c2b8a8bd2bc6f5c",
+        "package.json": "37b2efee386756243201c055eb9693a81682d0c0",
+        "server.json": "aa0ab6d19545fb204d635698ebfd4f9607825ce9"
+      }
+    },
+    {
+      "id": "M36",
+      "category": "mcp",
+      "rank": 47,
+      "split": "holdout",
+      "url": "https://github.com/AminForou/mcp-gsc",
+      "commit": "c14acf58e8e6cf7b825995ede92f95533864e50c",
+      "files": {
+        "CLAUDE.md": "bb6ca9d353f3d2856957a8f480a92558f2a39d66",
+        "Dockerfile": "fda077ee7093b70cd8f0ad021204212a1b09a908",
+        "README.md": "fa01e94be410b0059752d7d70c4158565209b026",
+        "mcp.json": "51075f43cca58a0c60fa871dfbbf3d1ba7c6cd4a",
+        "pyproject.toml": "77c11fa43eb31f769b9aef90c620be0409976515"
+      }
+    },
+    {
+      "id": "M37",
+      "category": "mcp",
+      "rank": 48,
+      "split": "tune",
+      "url": "https://github.com/doobidoo/mcp-memory-service",
+      "commit": "3764ea0f730fdbf64fc20801f4efbfaf01c6fc6b",
+      "files": {
+        "AGENTS.md": "f7858e4a39ff66830836ac856c384521c756d266",
+        "CLAUDE.md": "8f9a4317065f97baafdbf15390fae026191bcba2",
+        "README.md": "4bd0faf5eff5b6352998f3f76817fe2b5a3a0949",
+        "pyproject.toml": "773c30d94387ae20567ee7c9b6f4fdc950fa450b",
+        "server.json": "e2d9a73adbe149cd727bf7202b67712a8deb0ef6"
+      }
+    },
+    {
+      "id": "M38",
+      "category": "mcp",
+      "rank": 49,
+      "split": "tune",
+      "url": "https://github.com/chongdashu/unreal-mcp",
+      "commit": "4e5f00da50733190481311e254d16d137a84ef33",
+      "files": {
+        "README.md": "47247d9c9aeba3dc255196b4e8ecd22f69c7fe36",
+        "mcp.json": "61204243196a69586b546a75ffcc439a4b85aea1"
+      }
+    },
+    {
+      "id": "M39",
+      "category": "mcp",
+      "rank": 50,
+      "split": "tune",
+      "url": "https://github.com/zereight/gitlab-mcp",
+      "commit": "b2eac030f7d8916de7f829576b54e5ac1cffc4d3",
+      "files": {
+        "CLAUDE.md": "cac7fdc615f4d5a779f26c91e47d06576ac19800",
+        "Dockerfile": "7c2e936b0b07428ea082ee0b9ce5cab5fed25cb1",
+        "README.md": "fa421b79821032af1ae32e8c14ed30fb351a20c4",
+        "package.json": "320be32f6f023bbf08f6421821deab3b04ce3cbe",
+        "server.json": "e2ed891fab20174ff3a353a980712627ab0e7346"
+      }
+    },
+    {
+      "id": "M40",
+      "category": "mcp",
+      "rank": 51,
+      "split": "tune",
+      "url": "https://github.com/cjo4m06/mcp-shrimp-task-manager",
+      "commit": "8a3be6bced310c7b660e5cfc3f42e4e5e45f2f61",
+      "files": {
+        "Dockerfile": "469c3af23346bd4dc3e4865667e8afffb2d36f9d",
+        "README.md": "22525c2a07d49146a9684127a44ed5021f9024a1",
+        "package.json": "da429e265de8b1952e24154d479069932055af27"
+      }
+    },
+    {
+      "id": "M41",
+      "category": "mcp",
+      "rank": 52,
+      "split": "tune",
+      "url": "https://github.com/anysearch-ai/anysearch-mcp-server",
+      "commit": "375e714f2453e486dc505619e9234aa736e9861a",
+      "files": {
+        "README.md": "bae5af43eddf7978265f770130fd17f8bfc96022",
+        "server.json": "8c80e5225815af162011671213d9f5a608fcbbf6"
+      }
+    },
+    {
+      "id": "M42",
+      "category": "mcp",
+      "rank": 53,
+      "split": "tune",
+      "url": "https://github.com/matlab/matlab-mcp-server",
+      "commit": "a5722c301b1afc59ed1739a62f043702bc7018f5",
+      "files": {
+        "README.md": "c3d17bc1a8cad8a169875db09736dc557eafb31a"
+      }
+    },
+    {
+      "id": "M43",
+      "category": "mcp",
+      "rank": 54,
+      "split": "tune",
+      "url": "https://github.com/miscusi-peek/cheatengine-mcp-bridge",
+      "commit": "6bd7ce90479250a9b4b75e7944df9c105ecb2572",
+      "files": {
+        "AGENTS.md": "60296bb9355e1463a11745ce496ff2864787e404",
+        "CLAUDE.md": "51bc7fecc90fc5c20201987f6b12bd1d03287e4a",
+        "README.md": "1bb6b40f9202a7e842c4561a237192d6aa746b43"
+      }
+    },
+    {
+      "id": "M44",
+      "category": "mcp",
+      "rank": 55,
+      "split": "tune",
+      "url": "https://github.com/korotovsky/slack-mcp-server",
+      "commit": "b88c0de3f706f4f07337c9eda7133c736d1c9524",
+      "files": {
+        "Dockerfile": "68db6e8225521952f21283d88833987bf8ee2e09",
+        "README.md": "3a93a2c497cd92b1b4e815a1d04cab0be07e11a8"
+      }
+    },
+    {
+      "id": "M45",
+      "category": "mcp",
+      "rank": 57,
+      "split": "holdout",
+      "url": "https://github.com/EL4CTEO/rust-blender-mcp",
+      "commit": "bac19e50959db362d1cdb0ff9f4b9b37e8fd2c51",
+      "files": {
+        "README.md": "0209c854bb9a70886d0219f31cf1a780c74375d6"
+      }
+    },
+    {
+      "id": "M46",
+      "category": "mcp",
+      "rank": 58,
+      "split": "tune",
+      "url": "https://github.com/jau123/MeiGen-AI-Design-MCP",
+      "commit": "96c7d116bf5acc3991fe9054595210ada3445c31",
+      "files": {
+        "Dockerfile": "bb3dff7582906c1fb251d08a848a9fc774e4b1ab",
+        "README.md": "ec17fbb97caa7d5aaacfcaa14d8ba490cfb739ce",
+        "package.json": "33c65ca2bb9629002e81ab5e7d72661df2f4d44f"
+      }
+    },
+    {
+      "id": "M47",
+      "category": "mcp",
+      "rank": 60,
+      "split": "tune",
+      "url": "https://github.com/svnscha/mcp-windbg",
+      "commit": "50cbeb510abab2e354f80951f53f736df3788314",
+      "files": {
+        "AGENTS.md": "9e37863fe5042a74e3cf7dec7f5d3c1e46b6d2c5",
+        "README.md": "dc675619f297314c92f24aa8c468a266abb2f8b5",
+        "pyproject.toml": "ac2898784d255b69c3518ef20ce0bd6475b3b30d",
+        "server.json": "8d72534084b3949893b8b33aba5ec934c314c00b"
+      }
+    },
+    {
+      "id": "M48",
+      "category": "mcp",
+      "rank": 62,
+      "split": "tune",
+      "url": "https://github.com/datagouv/datagouv-mcp",
+      "commit": "a9765ec94afd28c040a9190650a99ead30a1037d",
+      "files": {
+        "Dockerfile": "15319018ffff56b4805f1b915e2d08ed53aaaf8f",
+        "README.md": "5709b1d928757e41cbf1abd2f1ad54eaca191477",
+        "pyproject.toml": "7b549f3c4f7eba19749931357e71db8ac701f4b0"
+      }
+    },
+    {
+      "id": "M49",
+      "category": "mcp",
+      "rank": 64,
+      "split": "tune",
+      "url": "https://github.com/isaacphi/mcp-language-server",
+      "commit": "e4395849a52e18555361abab60a060802c06bf50",
+      "files": {
+        "README.md": "0a79d0a0a7223e661ec5d328e44bad690a5bc1c1"
+      }
+    },
+    {
+      "id": "M50",
+      "category": "mcp",
+      "rank": 65,
+      "split": "holdout",
+      "url": "https://github.com/MiniMax-AI/MiniMax-MCP",
+      "commit": "2904f3333474cc020676b6c91676656bc4d03b3b",
+      "files": {
+        "README.md": "9ed05507443b66984090bc48e3a5f9d983ea89a2",
+        "pyproject.toml": "f828ee75b2d76efbf7b425e586e5072bb48c68bb",
+        "setup.py": "f4eb5e05b9b480e00b7a1a44ed8152b2467de2c7"
+      }
+    },
+    {
+      "id": "M51",
+      "category": "mcp",
+      "rank": 66,
+      "split": "tune",
+      "url": "https://github.com/robotmcp/ros-mcp-server",
+      "commit": "476591ac058f58cae810cc775e50b51f8d3d757c",
+      "files": {
+        "README.md": "53a30958aa0680199106eb4b36bfdf92fed9725a",
+        "pyproject.toml": "90a179e5d28122b782203b58aa3eda3ec1b6f7c4",
+        "server.json": "6bbd213bf734c348176b2e8444342d9514572d16"
+      }
+    },
+    {
+      "id": "M52",
+      "category": "mcp",
+      "rank": 67,
+      "split": "holdout",
+      "url": "https://github.com/qdrant/mcp-server-qdrant",
+      "commit": "8779c78bfd7d1ec1527e53d9802d625608188ed4",
+      "files": {
+        "Dockerfile": "a5d43a05199f4330d4f9c3caa8672998839a011b",
+        "README.md": "2abc77c1df4e70f0f910df2efc547bb6ad2ca657",
+        "pyproject.toml": "536026379340e397dbacd117270206881c207c18"
+      }
+    },
+    {
+      "id": "M53",
+      "category": "mcp",
+      "rank": 68,
+      "split": "holdout",
+      "url": "https://github.com/sirkirby/unifi-mcp",
+      "commit": "920cf48cd5c430d8a88f7cacc37bf74c77d8a4c4",
+      "files": {
+        "AGENTS.md": "13da7d03cd9e518290b8dd0d9d9bb578626f7c15",
+        "CLAUDE.md": "fbf1b419bfd4d1a08880788439460a46eabd5145",
+        "README.md": "e1b9d449ffff78edb55cbdca95539d0432ade7e8",
+        "pyproject.toml": "8d4f660be199d343c33b35c2c915ce1848a8375c"
+      }
+    },
+    {
+      "id": "M54",
+      "category": "mcp",
+      "rank": 71,
+      "split": "tune",
+      "url": "https://github.com/ihor-sokoliuk/mcp-searxng",
+      "commit": "4f7f181f7cd7aa6af536783456a7ddcdff6b0e96",
+      "files": {
+        "Dockerfile": "21ef3913de7839fbfc1e3105ad31a74672538a93",
+        "README.md": "a8421002d79072ba2c87cc755fe58a727aa60039",
+        "package.json": "80a3dafed9ddd5b1290c742a28b0a21ae16331a8"
+      }
+    },
+    {
+      "id": "M55",
+      "category": "mcp",
+      "rank": 72,
+      "split": "tune",
+      "url": "https://github.com/designcomputer/mysql_mcp_server",
+      "commit": "2cd82c385274e7ec85215c231d3444b2f936b3ff",
+      "files": {
+        "Dockerfile": "08f6311aab03e6b1d33ec7c8bdf0e21d07462c9e",
+        "README.md": "43ea323257a5e12e250d3acc61c56bd9ef159b9f",
+        "pyproject.toml": "86a5a013a92bb38112bcd558b64745a4befbf745"
+      }
+    },
+    {
+      "id": "M56",
+      "category": "mcp",
+      "rank": 73,
+      "split": "holdout",
+      "url": "https://github.com/caol64/wenyan-mcp",
+      "commit": "cbb53b00e358b9464d58a2b081c5e257b29b46e8",
+      "files": {
+        "Dockerfile": "c95908f460e9869832f374bd6db1297638af4477",
+        "README.md": "8c5207004ac59eca4544b46006d1d0cb17f1756e",
+        "package.json": "ac7c771c5ee04bdd92f72b3e2072c9d071ff743e"
+      }
+    },
+    {
+      "id": "M57",
+      "category": "mcp",
+      "rank": 74,
+      "split": "holdout",
+      "url": "https://github.com/datalayer/jupyter-mcp-server",
+      "commit": "0f218fcf3c5ac9d39b7c4458727873476b64110f",
+      "files": {
+        "Dockerfile": "6895589499277a64d2e6515c586199875f05cbc8",
+        "README.md": "63625db07198f6e29d9aa7dc4e5d1d72472f1f6e",
+        "pyproject.toml": "5a87ae3e65fe7de08b2a19272eb2cd56f324bbab"
+      }
+    },
+    {
+      "id": "M58",
+      "category": "mcp",
+      "rank": 75,
+      "split": "holdout",
+      "url": "https://github.com/diivi/aseprite-mcp",
+      "commit": "a7cda6ae73e288007df83e0b100248b26dc57d3f",
+      "files": {
+        "Dockerfile": "e4ee3bce94b67b71131200557fdedf460eff9d4f",
+        "README.md": "70eeb745f577f8a5fbc61823d083250d1ab29002",
+        "pyproject.toml": "128f9665137a6e0f81624754ac8a4584fc9d1a8b"
+      }
+    },
+    {
+      "id": "M59",
+      "category": "mcp",
+      "rank": 76,
+      "split": "tune",
+      "url": "https://github.com/cloudflare/mcp",
+      "commit": "616f5db42c1cb2eecf39d5d3abcbd20541346ca6",
+      "files": {
+        "AGENTS.md": "7515829a9844289b48227c695aa655a06e5335c2",
+        "CLAUDE.md": "93302cddac72826b55fba4e363accc3beee18164",
+        "README.md": "91151422f2928f6e91e79fc885d442774f0122ed",
+        "package.json": "ac545bd337f9a7157f44765b04333ba986e8adc1"
+      }
+    },
+    {
+      "id": "M60",
+      "category": "mcp",
+      "rank": 77,
+      "split": "holdout",
+      "url": "https://github.com/cookjohn/zotero-mcp",
+      "commit": "7651703fbe63e12bcf36827959dfca259265b897",
+      "files": {
+        "README.md": "471bcbad9630f5f30e40dcef1559592d11c7a168"
+      }
+    },
+    {
+      "id": "S01",
+      "category": "skill",
+      "rank": 2,
+      "split": "tune",
+      "url": "https://github.com/addyosmani/agent-skills",
+      "commit": "abeb209c43eb9fff62ab078d48c16d8d11d6257c",
+      "files": {
+        "AGENTS.md": "b52f3f2f2849ddf95e1780b01d54e6dca8bd5162",
+        "CLAUDE.md": "1ae5b0dd7189cca0236191736ba286eca458a8c0",
+        "README.md": "7d7034d10e5c8c7b8dd7f1a41df81b7c5c64bdd2",
+        "skills/accessibility-engineering/SKILL.md": "6ac467875c614a3354a4df1afa432ab02d4bc705",
+        "skills/api-and-interface-design/SKILL.md": "570ab9b81946b77ec6946d0793cf79174a93fd1f",
+        "skills/browser-testing-with-devtools/SKILL.md": "2603f1b55e40d007fdd5cd4be2c1356497abda65"
+      }
+    },
+    {
+      "id": "S02",
+      "category": "skill",
+      "rank": 4,
+      "split": "tune",
+      "url": "https://github.com/emilkowalski/skills",
+      "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
+      "files": {
+        "README.md": "2cc93abfc9876bd6db0573b8328565917fc26c5d",
+        "skills/animate-expo/SKILL.md": "8c8818bb8493085353c3d653a696ef3b69750195",
+        "skills/animation-vocabulary/SKILL.md": "eddec930b534c830fca17f0c3c30e22206d83f34",
+        "skills/apple-design/SKILL.md": "3dac1617246b19928a029be06c31c1a727aac8a9"
+      }
+    },
+    {
+      "id": "S03",
+      "category": "skill",
+      "rank": 5,
+      "split": "tune",
+      "url": "https://github.com/K-Dense-AI/scientific-agent-skills",
+      "commit": "cf1d86a151032053f89089b79f24642240b754cb",
+      "files": {
+        "AGENTS.md": "9d9a12efedffba81a23fe209ef9ce2cc427e7368",
+        "README.md": "3fcebf5c0e49e39dc87e5b577d0368d313124862",
+        "pyproject.toml": "5f733044e8e8e35754275e19e6b9a39418f56f50",
+        "skills/astropy/SKILL.md": "4fea5000c63c3b2c4884c070a63f16eb85f13f66",
+        "skills/autoskill/SKILL.md": "a9eb95dd53035439fa8ef91d90b8522b441f5baa",
+        "skills/benchling-integration/SKILL.md": "fa9539266a9ea41d24bea882da1aeaad4efd0df1"
+      }
+    },
+    {
+      "id": "S04",
+      "category": "skill",
+      "rank": 9,
+      "split": "holdout",
+      "url": "https://github.com/alirezarezvani/claude-skills",
+      "commit": "7c0ac67af0f9f4043685519f9913c84b31fc658e",
+      "files": {
+        "CLAUDE.md": "48c6d78860ef45d5eb73801d3ae3a6105cbb35a4",
+        "README.md": "40e1d3abf8b4fb69ea26cc2024dfb9aadea395d7",
+        "agent-launcher/skills/interview/SKILL.md": "a9fc5518308d01fd48d68ecf818ed2fa1b106dd3",
+        "agent-launcher/skills/wrap-up/SKILL.md": "79beadfba2b07ea25a0bc36eeaecb02a375b44e3",
+        "c-level-agents/skills/ciso-review/SKILL.md": "51382bb12c12ac27c518cf4ee8993d43e964cb12",
+        "pyproject.toml": "f8bd2693992d67ba221ae8fb059e31686154316a"
+      }
+    },
+    {
+      "id": "S05",
+      "category": "skill",
+      "rank": 11,
+      "split": "holdout",
+      "url": "https://github.com/phuryn/pm-skills",
+      "commit": "9af7bfd0bc47fdad43c2eaa7a43cd13918e7aaef",
+      "files": {
+        "AGENTS.md": "a35a0e7b671822e539eefb97989b1a04998160d0",
+        "CLAUDE.md": "db044115e03cfd68c77dcbe50088b3b31d74a4d8",
+        "README.md": "f0d0d5156d6f85d28290a9a57951a98686e84f80",
+        "pm-ai-shipping/skills/code-review/SKILL.md": "927ad278d706ca36782c722e54371619ab081805",
+        "pm-ai-shipping/skills/shipping-artifacts/SKILL.md": "f97b48160e6549d2d82b6109cb724a6bcec4e187",
+        "pm-data-analytics/skills/sql-queries/SKILL.md": "7780d95a33f2a493a4a8e66d6b523aa089ef97ed"
+      }
+    },
+    {
+      "id": "S06",
+      "category": "skill",
+      "rank": 12,
+      "split": "holdout",
+      "url": "https://github.com/JimLiu/baoyu-skills",
+      "commit": "bf1ff076e25f8da4a339eb1c8cf03361fea5ea4c",
+      "files": {
+        ".claude/skills/release-skills/SKILL.md": "dc5659df47a565d7c50657a35ade77516e56823c",
+        "CLAUDE.md": "6bfaaf0715442a3e3392eb922d1f500258afbc9b",
+        "README.md": "524cf5a6384a0dab71b5da93d92d4d24cc9882e2",
+        "package.json": "9fdd02c046226170f98a438e56084e5854863f2a",
+        "skills/baoyu-article-illustrator/SKILL.md": "e5511e02fa5a8663f36d47b7bc0ef1c977f331f4",
+        "skills/baoyu-comic/SKILL.md": "5ee47116466ec9561b90d0df3592ca5033e468b8"
+      }
+    },
+    {
+      "id": "S07",
+      "category": "skill",
+      "rank": 13,
+      "split": "holdout",
+      "url": "https://github.com/KKKKhazix/khazix-skills",
+      "commit": "ccc441b85914c02d72455ab00bbe0e79b755dcb3",
+      "files": {
+        "AGENTS.md": "f8d3f03c1af1dd8dfbda99d135fae96b6a973d82",
+        "README.md": "e42308fae58732134ddd8cabb59f889ca252dcfe",
+        "agent-cast/SKILL.md": "8c529e5abc0ccc245b43b166e036a740094dc29a",
+        "aihot/SKILL.md": "cb2dbd60acbd538a9d7c593a8ae6752c34875643",
+        "hv-analysis/SKILL.md": "202fc5e456d7a016295a5bedf1107e5a799b01b8"
+      }
+    },
+    {
+      "id": "S08",
+      "category": "skill",
+      "rank": 15,
+      "split": "tune",
+      "url": "https://github.com/tradermonty/claude-trading-skills",
+      "commit": "33e18aa15e6e8a7ebc755f52b2609a9b317e3d5f",
+      "files": {
+        "AGENTS.md": "6ce0d2388ef6d2667a49fac3441ab370d717f37f",
+        "CLAUDE.md": "cc11e323c141270e74108746511b623ca70fe3d8",
+        "README.md": "2a5d43656e14984ffd8036f2c5e1f9e0a9ae0b37",
+        "plugins/portfolio/skills/skill-designer/SKILL.md": "6574a70d55b3ef50696c445a46b651953b083620",
+        "pyproject.toml": "715e37df3bdbd20095297ff5b7a1c43737ecf19e",
+        "skills/ai-judgment-backtester/SKILL.md": "93b07db7aa1192042f5d063afd6829ba5737b020",
+        "skills/breakout-trade-planner/SKILL.md": "05a021be6ca8151d598771e52602dbaf953266ab"
+      }
+    },
+    {
+      "id": "S09",
+      "category": "skill",
+      "rank": 16,
+      "split": "tune",
+      "url": "https://github.com/arjun988/blender-skills",
+      "commit": "7867ac6d76b274f6b7fce65d53d996e4aed3ef2c",
+      "files": {
+        ".claude/skills/anime-style/SKILL.md": "44c15974aac4c00b032e87837ab809261fe6eed5",
+        ".claude/skills/archviz/SKILL.md": "b80e10aa88de54c6276a5b6a146279d0bdf73a1b",
+        ".claude/skills/biome-worlds/SKILL.md": "f19dac628600ae88099ef857de811dab8608012a",
+        "CLAUDE.md": "a50039d9c641c58ac3676ca37ef850bb0ea15368",
+        "README.md": "53b4ce04be2a7af4439155a1fdc4fcf29c03ab98",
+        "package.json": "d61e863174d90971ca9248597fefa8a991ef4105"
+      }
+    },
+    {
+      "id": "S10",
+      "category": "skill",
+      "rank": 17,
+      "split": "tune",
+      "url": "https://github.com/ScrapeCreators/social-media-research-skills",
+      "commit": "20905eda7cf7f77c806479e74f0cc7f98be41258",
+      "files": {
+        "AGENTS.md": "4a369170d2bbf113c5e537a938db1fb5a04a01af",
+        "CLAUDE.md": "e778bd61bffb8ca6aba045e241480fe6987433e5",
+        "README.md": "7d10919a406c47eb8bd2e715d5492c4e12529ad3",
+        "skills/ad-library-teardown/SKILL.md": "2b680ffc8c995afa7fa62c56adf2d6b7dd07d72a",
+        "skills/audience-research/SKILL.md": "1e5d9145c4d31612ebdad9db3f480e893a35d9e4",
+        "skills/comment-mining/SKILL.md": "c32a33bfa986ec7a3830640e120343e445c09099"
+      }
+    },
+    {
+      "id": "S11",
+      "category": "skill",
+      "rank": 18,
+      "split": "holdout",
+      "url": "https://github.com/sergebulaev/linkedin-skills",
+      "commit": "690673a8f3a35af334ce5b816dce40d533bad9fe",
+      "files": {
+        ".codex-marketplace/linkedin-skills/SKILL.md": "7201831ca274b02b4c0f334140f575a07e06024b",
+        ".codex-marketplace/linkedin-skills/skills/linkedin-comment-drafter/SKILL.md": "3f51cfc55038393d0fda9bc114659f84f85b7b1b",
+        ".codex-marketplace/linkedin-skills/skills/linkedin-content-planner/SKILL.md": "d3a89a60ecf3ae7fe3e30aa5ac1f991bfa5fd1da",
+        "AGENTS.md": "4b80bc120a0883ce5fc000c5035f11b3763dc1a3",
+        "CLAUDE.md": "caf797a36887b0357543a86e40015ea387ea46e0",
+        "README.md": "5935b1f8d8fe7d7667b8c4da6d72b39a8054054a"
+      }
+    },
+    {
+      "id": "S12",
+      "category": "skill",
+      "rank": 20,
+      "split": "holdout",
+      "url": "https://github.com/EL4CTEO/blender-skills",
+      "commit": "b41afe28b202d88502666979493aaf093e3fccef",
+      "files": {
+        "AGENTS.md": "ceeb060e7ddb0ce498cf71974e435bd45f8050c7",
+        "CLAUDE.md": "43c994c2d3617f947bcb5adf1933e21dabe46bb5",
+        "README.md": "8e70df5c4636f5353745c2fe1952bef7560f84ef",
+        "package.json": "be1f9c9599ab39d45c41e47fbccf232c6c3309fc",
+        "skills/blender-addon-development/SKILL.md": "ee327d687bd0329b5590565d5ae8f1798d80633c",
+        "skills/blender-animation/SKILL.md": "df736ef9220190f611b8163633575c0673f56524",
+        "skills/blender-asset-qa/SKILL.md": "6714be27b90b3ae80366a6c13193c3e9e9a63f5d"
+      }
+    },
+    {
+      "id": "S13",
+      "category": "skill",
+      "rank": 22,
+      "split": "holdout",
+      "url": "https://github.com/dotnet/skills",
+      "commit": "33c0c744b09ba5c8c0f73b0ec12cbedbc8806412",
+      "files": {
+        ".agents/skills/create-custom-agent/SKILL.md": "9c634233f5e5bc21bc8f7a772cf8bf81e68f6e66",
+        ".agents/skills/create-skill/SKILL.md": "456292dbcbdac49418f0ddd9130b5edd602dc65d",
+        ".agents/skills/improve-skill-quality/SKILL.md": "f93009c74adb3ae07345f0280508da836c9dc1dd",
+        "AGENTS.md": "58353788a721c93a1801129765006487de0b2fd3",
+        "README.md": "0f8ffe9e431762dc45548b87f6bff5125a84cbc5"
+      }
+    },
+    {
+      "id": "S14",
+      "category": "skill",
+      "rank": 23,
+      "split": "tune",
+      "url": "https://github.com/zenstory-ai/drama-skills",
+      "commit": "207fbe32bb2836cd10c38967a67d4af3543bd37b",
+      "files": {
+        "AGENTS.md": "5a9e9a75b73a5803cf49749c6e5b2642a4d9c5f9",
+        "CLAUDE.md": "43c994c2d3617f947bcb5adf1933e21dabe46bb5",
+        "README.md": "d4f531625f3b6fbdda442fad0f04d7ad0419a0b6",
+        "pyproject.toml": "9dba2d09fa39cddc48cede34ecb73e8818c61f91",
+        "skills/short-drama-assets/SKILL.md": "9bb822f2ec42be8d7bc6e5e6e3f43ab43941ce27",
+        "skills/short-drama-breakdown/SKILL.md": "3e5ed84f1fcbe6558251f599c530b50dd166aa97",
+        "skills/short-drama-develop/SKILL.md": "f90ef70558a52feae1828051a45e2cef436f378f"
+      }
+    },
+    {
+      "id": "S15",
+      "category": "skill",
+      "rank": 25,
+      "split": "holdout",
+      "url": "https://github.com/Appllama/appllama-skills",
+      "commit": "161a413023932b710d5902f911bf89f20d54e5bb",
+      "files": {
+        "README.md": "36cc976d09c80d5d02cc8b18933386135ed9cdcc",
+        "mcp.json": "d177e65f2eba2ab70ce49e2fd6dc0f6b6aa03605",
+        "skills/appllama-app-design-skill/SKILL.md": "eccc4e8708709a9dba0563e5a5fcadb1ffa88e58",
+        "skills/appllama-usage/SKILL.md": "e626276447404f6f39bfbd7fc84af1775b030d1b"
+      }
+    },
+    {
+      "id": "S16",
+      "category": "skill",
+      "rank": 26,
+      "split": "tune",
+      "url": "https://github.com/scenario-labs/skills",
+      "commit": "e873613a66c4571f9619fea4b524a8c266913867",
+      "files": {
+        ".agents/skills/pr-squash-message/SKILL.md": "fdaf6c0f046f60a87f3f4060ff092ce47bb91154",
+        ".agents/skills/pr-summary/SKILL.md": "82c378c11329e9c56414e06cd40ce728dd568dca",
+        ".agents/skills/skill-creator/SKILL.md": "65b3a402dbd09b8e83f9d637c6b553875189085c",
+        "AGENTS.md": "2d85d6d8f9324bec01bd733af3386f85089a5a5c",
+        "README.md": "45935ede88ba9786ee7bb8e177bfbe400c9a4d3b",
+        "package.json": "0a1b7a9067e116b0d7d4bd8dba655a6ba4915ab3"
+      }
+    },
+    {
+      "id": "S17",
+      "category": "skill",
+      "rank": 27,
+      "split": "tune",
+      "url": "https://github.com/antfu/skills",
+      "commit": "ede3e3c9619ba541bad4dd722d5d00cb492e8dff",
+      "files": {
+        "AGENTS.md": "599353ec371f0958176bbc4bd4893e8e8bae3daf",
+        "README.md": "b569ec647c0e36b703e10a48a50625b2a23e5e96",
+        "package.json": "9e71f0abfa119f716d5114303dde8fcf742f8a00",
+        "skills/antfu-create-pr/SKILL.md": "dab99a0433ea35528a655d6a16599dcf5204f9a8",
+        "skills/antfu-issue-triage/SKILL.md": "1ce84d6871c5ee0abe870dade023018b5ee31346",
+        "skills/antfu-query/SKILL.md": "1cb17842dfe25a88e8f3aab5cf586ac8204ddf5f"
+      }
+    },
+    {
+      "id": "S18",
+      "category": "skill",
+      "rank": 28,
+      "split": "tune",
+      "url": "https://github.com/OpenSenseNova/SenseNova-Skills",
+      "commit": "cc23e0c32bcaccc548d8a8015afcedd5455fc3e8",
+      "files": {
+        "README.md": "51a11bea5f6c9a6b1a23bc5433a4e28776116693",
+        "skills/sn-code-video/SKILL.md": "63399622705ce4b760c8e8eb651c543ef31f549a",
+        "skills/sn-da-excel-workflow/SKILL.md": "4c541325e6ad029e284e69edd07ae613078dbdd3",
+        "skills/sn-da-image-caption/SKILL.md": "778ddca667bfb7d9780fecc843858e3d6268db63"
+      }
+    },
+    {
+      "id": "S19",
+      "category": "skill",
+      "rank": 29,
+      "split": "tune",
+      "url": "https://github.com/brycewang-stanford/Auto-Empirical-Research-Skills",
+      "commit": "75d432aea0d1bd8e65f5e0d018a5344dfecd1630",
+      "files": {
+        "README.md": "e41b45ff9fd8515b9273256d27d480f1080dee62",
+        "SKILL.md": "d03b06fbc738c25189228126c2185e91294b57c3",
+        "pyproject.toml": "8e1e1ece1a5a48ebdde428d1f4ffaf736510b73c",
+        "skills/25-HosungYou-Diverga/skills/a2/SKILL.md": "d7b22b09023d28236b1c160d4064bd0fead4b788",
+        "skills/25-HosungYou-Diverga/skills/g1/SKILL.md": "cc6dafc3a290634c23d35582b710970baccec539"
+      }
+    },
+    {
+      "id": "S20",
+      "category": "skill",
+      "rank": 30,
+      "split": "holdout",
+      "url": "https://github.com/mcncarl/yichen-skills",
+      "commit": "891051c649013e3ea8adfdd2c4b13500f9c08e2d",
+      "files": {
+        "README.md": "f74e6627903e0ddf3acc4a35e8b2c10d98d52c34",
+        "yichen-agent-memory/SKILL.md": "6ea31ff6f30d7bde26d7caab8f7fcd3b19a6850f",
+        "yichen-wechat-reader/SKILL.md": "35eb26b8ca3d5931909e58bb8bb07dcf36659233"
+      }
+    },
+    {
+      "id": "S21",
+      "category": "skill",
+      "rank": 31,
+      "split": "tune",
+      "url": "https://github.com/wondelai/skills",
+      "commit": "b42b7c3fe20682c33d7153d81cfb7eb880394479",
+      "files": {
+        "37signals-way/SKILL.md": "2ebdd1428511d7b44615c8391ac094c234cee664",
+        "CLAUDE.md": "0e47b7b3e8daa627796694bcbf7ec8b43f9b6339",
+        "README.md": "c13d7291eb7232f1bfbbf578f135ba022aad0b4b",
+        "blue-ocean-strategy/SKILL.md": "4f1bc277031710a61c8f4b3113a733bff29817ca",
+        "clean-architecture/SKILL.md": "28a9b83d9a4e792f829776d75b955c69cd39dce7"
+      }
+    },
+    {
+      "id": "S22",
+      "category": "skill",
+      "rank": 32,
+      "split": "holdout",
+      "url": "https://github.com/NVIDIA/skills",
+      "commit": "c158da35d32f80adeccbc98b571706b53fb4e66c",
+      "files": {
+        "README.md": "3b6420184632afdd38e0eba91f699c0f68b0b201",
+        "plugins/nvidia-skills/skills/nvidia-skill-finder/SKILL.md": "4ef04053d5e93d9672dd1572d99824fbbc22f573",
+        "skills/cudaq-guide/SKILL.md": "10504b5d473ed277355621012cb1633fef92f5c2",
+        "skills/cudaq-importing/SKILL.md": "15d7334b507d57a5cf8e99caee464afde2517bcb"
+      }
+    },
+    {
+      "id": "S23",
+      "category": "skill",
+      "rank": 35,
+      "split": "holdout",
+      "url": "https://github.com/samber/cc-skills-golang",
+      "commit": "545e9d9aaf00df6a5ac8ff6c7bb3f977a6621bbf",
+      "files": {
+        "CLAUDE.md": "cca2f599ca9352733ac865b95f28eb6a527e0841",
+        "README.md": "668b4abfd67fc3f5fa9c89d598c15c6464793d8d",
+        "skills/golang-lint/SKILL.md": "63837c1b06e9edb1b370398ec703761e156eec9e",
+        "skills/golang-stay-updated/SKILL.md": "c797601612bf84a4d21da1be282ab794dce19e43",
+        "skills/golang-swagger/SKILL.md": "0e7147c30c8b9c2e5e4a27ff6af64f9fbb14221f"
+      }
+    },
+    {
+      "id": "S24",
+      "category": "skill",
+      "rank": 38,
+      "split": "holdout",
+      "url": "https://github.com/foryourhealth111-pixel/Vibe-Skills",
+      "commit": "8a99c4e46026c9c61e408b866bf28fd8ba61f722",
+      "files": {
+        "README.md": "2b5c3036bc0258a9e42cf4e36533dccef37c3ecd",
+        "bundled/skills/.system/skill-creator/SKILL.md": "72bc0b97e7a6476254a9d5c424c9971748402ec3",
+        "bundled/skills/cancel-ralph/SKILL.md": "8eaea2b2588b284db9a421dcd5fb60468ed1761d",
+        "bundled/skills/claude-skills/SKILL.md": "431e33865ed3ff80a55db6e344fb7309373fe6da",
+        "install.ps1": "33531231628d0bb27a148c9d875e17a05414c658",
+        "install.sh": "e57e313c2e5b25a99351c835c20b0e139e5bd25e",
+        "pyproject.toml": "396de9e36a04a823ed517e272c2ac1c8d62180ed"
+      }
+    },
+    {
+      "id": "S25",
+      "category": "skill",
+      "rank": 40,
+      "split": "tune",
+      "url": "https://github.com/himself65/finance-skills",
+      "commit": "f318f0d19a953b8633db383c7002b359efce02a0",
+      "files": {
+        "AGENTS.md": "dbe0f3817a016028a8632e5a9084a568186435d8",
+        "CLAUDE.md": "43c994c2d3617f947bcb5adf1933e21dabe46bb5",
+        "README.md": "bfe6818528a4affaf8c193d342154204e280e86c",
+        "package.json": "dbf1cd33b70c37c647608787d0c23e9d36aabcee",
+        "plugins/data-providers/skills/finance-sentiment/SKILL.md": "ef8c114d0bf4ed8c4491f5cca053612df6fa3060",
+        "plugins/data-providers/skills/fintel-data/SKILL.md": "083c63c9459779032a1a978fb631541d0410f75f",
+        "plugins/data-providers/skills/hormuz-strait/SKILL.md": "d6b0155ae3adeaba0d6d0672cf9482eb254a078f"
+      }
+    },
+    {
+      "id": "S26",
+      "category": "skill",
+      "rank": 41,
+      "split": "tune",
+      "url": "https://github.com/AlphaGBM/skills",
+      "commit": "db3e1026f9d37098fdd5a6488ab0709509c59a7a",
+      "files": {
+        "README.md": "5246103298f503cf2240607fea842347ce4cb5b2",
+        "plugins/alphagbm-investing-methods/skills/investment-masters/SKILL.md": "c1db9b376b49d4ac6342ee984b25e5b63d27de76",
+        "plugins/alphagbm-published-news/skills/alphagbm-data-news/SKILL.md": "ab046f4c58bbf523904a1444c4b45d5392a771ce",
+        "plugins/alphagbm-research-review/skills/gbm-event-attribution/SKILL.md": "7d32717110495771e7c2d44e955f4f73183f47cd"
+      }
+    },
+    {
+      "id": "S27",
+      "category": "skill",
+      "rank": 42,
+      "split": "tune",
+      "url": "https://github.com/microsoft/skills",
+      "commit": "a50fc3f32c922763fef923d8ce4623fd5badbf73",
+      "files": {
+        ".github/plugins/aks-skills/skills/aks-cost-optimization/SKILL.md": "c55949588a6f391d00aa6f3387a9ba1f42eddee3",
+        ".github/plugins/aks-skills/skills/aks-gpu-inference/SKILL.md": "42a952599c484f1a437056310e93d7ef273ea252",
+        ".github/plugins/aks-skills/skills/aks-known-issues/SKILL.md": "a0d46fac012c39520a351eb2fdcb8bc915e05228",
+        "README.md": "b2f5ecc1c840b9f27b1f9efd7942baf5b714b77f"
+      }
+    },
+    {
+      "id": "S28",
+      "category": "skill",
+      "rank": 43,
+      "split": "holdout",
+      "url": "https://github.com/addyosmani/web-quality-skills",
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "files": {
+        "AGENTS.md": "a505dcc2d1a9f5fa28c1f441bac93da54d39b2ca",
+        "CLAUDE.md": "6b6d9de08c9f404013e61186f3783080253867c0",
+        "README.md": "2d272c9d09a05e3c439576fdd16e196d3dc1c2d2",
+        "skills/accessibility/SKILL.md": "22a244430f890fe44cbd7a50590d5cbf8528c77b",
+        "skills/best-practices/SKILL.md": "54e6c16cd981be84f25804ff7c1bffa4bc5cefa4",
+        "skills/core-web-vitals/SKILL.md": "60343a52d1832f89eb0ebf6722f4d150fe806777"
+      }
+    },
+    {
+      "id": "S29",
+      "category": "skill",
+      "rank": 44,
+      "split": "tune",
+      "url": "https://github.com/aaron-he-zhu/aaron-marketing-skills",
+      "commit": "7311d4a6b36e968f9dd5a1a14bf3ad3e5f75e857",
+      "files": {
+        "AGENTS.md": "b10ca8b65f729ec0824dc5d5048e4c0b26233ab5",
+        "CLAUDE.md": "095094cbe58b6dff86f660555dfcaffb630ee319",
+        "README.md": "e6cd7218db1b5c8fd568f9440a98d394ea5e8100",
+        "ad/orchestrate/ad-creative-builder/SKILL.md": "ab531874c265440a01ed1eb8426356f215c82a9f",
+        "ad/research/product-feed-optimizer/SKILL.md": "398e5c39c5eaaf651e2765a7df38b0aa2c39ef2a",
+        "launch/assemble/launch-asset-packager/SKILL.md": "606e58380315f60efec6d37734f026c620c64d78"
+      }
+    },
+    {
+      "id": "S30",
+      "category": "skill",
+      "rank": 46,
+      "split": "tune",
+      "url": "https://github.com/jeremylongshore/tons-of-skills-marketplace",
+      "commit": "53c3df7e1db8442cf87e2942a8a3719e929c7016",
+      "files": {
+        ".agents/skills/beads/SKILL.md": "a5a3344cffc25b3563697746b6f15337a4f43e66",
+        "AGENTS.md": "c4357e368c311ae5734dc5f3793f84483f054b5e",
+        "CLAUDE.md": "c1f5d6ff23c15749a0314917bd8cd965b202f826",
+        "README.md": "01994ed2a7fdd84bd9368f8eea6d5ad80aaa083c",
+        "package.json": "8681bfe90afb93f19524e1119ce7df13d81fd79b",
+        "skills/.curated/agent-creator/SKILL.md": "a807862fc908849fb9092e170980dee7e2595778",
+        "skills/.curated/analyzing-nft-rarity/SKILL.md": "be9f6cc09dc08f1b37e5c34ce7a2c95292cd6d22"
+      }
+    },
+    {
+      "id": "S31",
+      "category": "skill",
+      "rank": 47,
+      "split": "tune",
+      "url": "https://github.com/amElnagdy/delegate-skills",
+      "commit": "04fca1c2e97d9faf40edc6d3f59f9864c7e2db85",
+      "files": {
+        "AGENTS.md": "bacff480bccfdc7ec3fa86748628b87f73faa6a0",
+        "README.md": "30db2cad63727882d24f756e2bea0e42ecc75c11",
+        "skills/agy-delegate/SKILL.md": "a81322406e5acd238e4d9e5cb07ac50dd699d655",
+        "skills/aider-delegate/SKILL.md": "c5abcfb6208eb64ab321ebe60987f897445e0b1b",
+        "skills/claude-delegate/SKILL.md": "78ebe22221c3d85cc1885bfd5445344906308b19"
+      }
+    },
+    {
+      "id": "S32",
+      "category": "skill",
+      "rank": 48,
+      "split": "holdout",
+      "url": "https://github.com/Illyism/seo-skills",
+      "commit": "2a9cbc690e88c286841500484602b854fc593de1",
+      "files": {
+        "README.md": "51731b6b4fd0afb36bea930f3b95af8582c28819",
+        "content/intro/SKILL.md": "5d32d7fef5e29df8f69aa408b2bc21c54419570b",
+        "content/scribiz/SKILL.md": "a5fb428c4a9d2f44e057b0a3d97eee5767cca356",
+        "content/unslop-seo/SKILL.md": "cea16a020646a559c0d6ddc5b6468732c9c9fef9"
+      }
+    },
+    {
+      "id": "S33",
+      "category": "skill",
+      "rank": 49,
+      "split": "tune",
+      "url": "https://github.com/everyinfra/seo-skills",
+      "commit": "8ddf2fbc47b1339638dc203582b502cc66c32e15",
+      "files": {
+        "README.md": "a49268258b9ae9bbffb53e07e257d90aca7d9b96",
+        "install.sh": "1663bd1e1d6963bd42754e69e78a51525081ab46",
+        "skills/seo-suite/SKILL.md": "a03ede8e50f65830919aa109bec60132109df1e7"
+      }
+    },
+    {
+      "id": "S34",
+      "category": "skill",
+      "rank": 50,
+      "split": "tune",
+      "url": "https://github.com/apify/agent-skills",
+      "commit": "64aa987a6c6d1609a09aa6ed717c5ba8687e1392",
+      "files": {
+        "README.md": "88e7db7386514e34defe2ad7dd8cbe1661c21933",
+        "skills/apify-actor-development/SKILL.md": "bcaca2b517689ebf25a77ed66489cd640f6883c9",
+        "skills/apify-actor-runtime/SKILL.md": "c5127feb702f25f79375ff16561967b9b6476900",
+        "skills/apify-actorization/SKILL.md": "d941bf321427de4b407a01bc5bfb22048718b9d4"
+      }
+    },
+    {
+      "id": "S35",
+      "category": "skill",
+      "rank": 51,
+      "split": "tune",
+      "url": "https://github.com/alchaincyf/huashu-skills",
+      "commit": "7f14033606351ad4eeec8596d94312f0b52a937d",
+      "files": {
+        "README.md": "bba352dfaa4cd149c9ae897764810ce5824102ff",
+        "huashu-agent-swarm/SKILL.md": "e42fec0a3446fba58a8a731f4e177de449b96306",
+        "huashu-article-edit/SKILL.md": "154e7ccdf0a3c5841f1dced9941660c98b995baa",
+        "huashu-article-to-x/SKILL.md": "a3fc8518ae1b711f7be0b22da70d23868dc0510f"
+      }
+    },
+    {
+      "id": "S36",
+      "category": "skill",
+      "rank": 52,
+      "split": "tune",
+      "url": "https://github.com/tourmind-com/Tourmind-Booking-Skills",
+      "commit": "5b20e144972c28c64c5143ff37419acd1e488eea",
+      "files": {
+        "README.md": "e10c74393bd96876ea04b26aceb03f4f220a3ffc",
+        "skills/flight-booking-ai/SKILL.md": "746664acf33b14fbdcefebccb9e856d3f83d793a",
+        "skills/tourmind-booking/SKILL.md": "7a876f43fc16f73af8ec45f71483c558c8f22655"
+      }
+    },
+    {
+      "id": "S37",
+      "category": "skill",
+      "rank": 55,
+      "split": "tune",
+      "url": "https://github.com/LeoYeAI/agent-master-skills",
+      "commit": "eb8652dcd7ebd0111072ac47a14b6e9889664d74",
+      "files": {
+        "README.md": "009aeb530c880197054e5ec86a2340040673bc73",
+        "SKILL.md": "bc678199d122640ba60fcd996393398ac607e392",
+        "skills/aawp/SKILL.md": "72d196fc86a89ae58d43cd19a9b038249e87e12a",
+        "skills/acp/SKILL.md": "2d4ecff10caeb1e6e3953387cb35a3bd33c5cb81"
+      }
+    },
+    {
+      "id": "S38",
+      "category": "skill",
+      "rank": 57,
+      "split": "tune",
+      "url": "https://github.com/nexscope-ai/eCommerce-Skills",
+      "commit": "dac94bc9f9d79def23a306738f3762d1ff834fe3",
+      "files": {
+        "README.md": "7a1c3043679513d80d6da32af97ecfe6e40f800f",
+        "ebay-seller-guide/SKILL.md": "c170bbe61e9e623c67a497f55fe2bd8ba1bc7f03",
+        "ecommerce-branding/SKILL.md": "f2d8119028500fc1b5bc2cd07bfdf587e2a47978",
+        "etsy-advertising/SKILL.md": "c9ec501983b441ee09185c1e42e1bc56dde55332"
+      }
+    },
+    {
+      "id": "S39",
+      "category": "skill",
+      "rank": 58,
+      "split": "tune",
+      "url": "https://github.com/ReScienceLab/opc-skills",
+      "commit": "5a469d9ba72f6abba3e979f4d5e734dd17756378",
+      "files": {
+        ".agents/skills/seo-geo/SKILL.md": "9d62f94238a3c97372a83ca5055ca1a6cc98fab1",
+        ".factory/skills/add-new-opc-skill/SKILL.md": "25f422a2115f9a9a28eae5e7ca78ee27b2a9a623",
+        "README.md": "8f301ecf0230d83f19aec6690cb7955191e4b598",
+        "skills/archive/SKILL.md": "5444904f95ecee691acf6b52842b531728b3a86c"
+      }
+    },
+    {
+      "id": "S40",
+      "category": "skill",
+      "rank": 60,
+      "split": "holdout",
+      "url": "https://github.com/TubeLabHQ/youtube-research-skills",
+      "commit": "2fef9082d4371b66fa580da33869351f637a8e1d",
+      "files": {
+        "AGENTS.md": "94fba1cd6957a4726b55fa1fd3ee949795823e86",
+        "CLAUDE.md": "43c994c2d3617f947bcb5adf1933e21dabe46bb5",
+        "README.md": "e1806c110b40da6ddd0a7e67b7db1282094bb74d",
+        "package.json": "a63314dadda71892976f887ee1f557366aa13185",
+        "skills/audit-channel-risk/SKILL.md": "29702fc3033734b6d6705a2502a366d153825689",
+        "skills/comment-mining/SKILL.md": "d183d9129179a3e01435fdf197eb6485d888427e",
+        "skills/creator-prospecting/SKILL.md": "ba8f6a40ac034a0f1f0077e42884c3ebf33e1cfb"
+      }
+    },
+    {
+      "id": "S41",
+      "category": "skill",
+      "rank": 62,
+      "split": "holdout",
+      "url": "https://github.com/mohitagw15856/pm-claude-skills",
+      "commit": "db6999368d1aa025b2eda4ffa1cf0ddc28be58fc",
+      "files": {
+        "AGENTS.md": "69c43258fd42c6c8e23442c30629619d0d7b6d48",
+        "CLAUDE.md": "8788709204bdd05928b577eb704d56d672e77ae3",
+        "Dockerfile": "18b073c381aefc2dcfec0c1d6bf2175ed2a30aa0",
+        "README.md": "db1f94f8d24c5a06405f77bff094fd193fc47317",
+        "package.json": "689d2b8b1a7b446b777dd1a340bbdc26014faf0c",
+        "server.json": "0c9401ce1ee308a2be61d0e2d64aad36b78a89d5",
+        "skills/ad-copy/SKILL.md": "f4b6c769690c0e443d99843289ab81c277689fba",
+        "skills/ai-code-review/SKILL.md": "fd441027694674637d83175546c9c5538080e699",
+        "skills/ai-eval-plan/SKILL.md": "209558bd3b9c7c17a793d56ecf4f6a690453bcc8"
+      }
+    },
+    {
+      "id": "S42",
+      "category": "skill",
+      "rank": 63,
+      "split": "tune",
+      "url": "https://github.com/microsoft/azure-skills",
+      "commit": "e64f40c83efc03501dd1d264bc6d8a5df3eff10f",
+      "files": {
+        ".github/plugins/aks-skills/skills/aks-cost-optimization/SKILL.md": "c55949588a6f391d00aa6f3387a9ba1f42eddee3",
+        ".github/plugins/aks-skills/skills/aks-gpu-inference/SKILL.md": "42a952599c484f1a437056310e93d7ef273ea252",
+        ".github/plugins/aks-skills/skills/aks-known-issues/SKILL.md": "a0d46fac012c39520a351eb2fdcb8bc915e05228",
+        "README.md": "9b779286ba0e968f20bc1b114449b51c374e3827",
+        "mcp.json": "06fe29942a7deca8407ad1f907a10771fc2e7407"
+      }
+    },
+    {
+      "id": "S43",
+      "category": "skill",
+      "rank": 65,
+      "split": "tune",
+      "url": "https://github.com/gokayfem/shader-skills",
+      "commit": "2f6c4ab9c1bcb977e28c6a00fedfcc0575aec348",
+      "files": {
+        "AGENTS.md": "c2871f0b640ce9e8555119ab455f779edaa083ff",
+        "README.md": "976f10ebc8d72aacfff3d8f39459fa836c675c03",
+        "skills/shader-art-coding/SKILL.md": "f863cfa12b4aa21e2ecba34e958a5cd43dcdabad"
+      }
+    },
+    {
+      "id": "S44",
+      "category": "skill",
+      "rank": 66,
+      "split": "tune",
+      "url": "https://github.com/imxv/Pretty-mermaid-skills",
+      "commit": "e234ab73c2992f03c36db04fd55ebb90abca9c45",
+      "files": {
+        "README.md": "7faea2ca356bdf756c55121ae4fd66742636b513",
+        "SKILL.md": "1f74012c5d2e5f4bfb25417c785b2a05d11190a4",
+        "package.json": "7f3b18e5605b5620ffcc273adbd2e03dfa57b34e"
+      }
+    },
+    {
+      "id": "S45",
+      "category": "skill",
+      "rank": 67,
+      "split": "tune",
+      "url": "https://github.com/daymade/claude-code-skills",
+      "commit": "53b43a4d79f41ccf1882f238e4c20506987e64ed",
+      "files": {
+        "CLAUDE.md": "6acadbdc27a2e27649587755a7fff3a3755ebab5",
+        "README.md": "65524ac4910ee10f77038c2c7588dfbb5f557cbf",
+        "app-evolver/SKILL.md": "e63566df88b4da08390ed51f8f2608d6a711e7f0",
+        "bilibili-source/SKILL.md": "51177103d47b0b082da59249a498977d8f9a81ac",
+        "cli-demo-generator/SKILL.md": "801ddb5072aa7f1ed710459bcdf4ea091de25959"
+      }
+    },
+    {
+      "id": "S46",
+      "category": "skill",
+      "rank": 68,
+      "split": "tune",
+      "url": "https://github.com/dzhng/skills",
+      "commit": "eac0baf1a947f59addcf2c25b285fbd12102e62b",
+      "files": {
+        "README.md": "d8b87cc9b70b3cc5dded59460dcfc97b88e0d3f3",
+        "package.json": "6a4229e12c4658e8cffefaa624417aab064ff1a7",
+        "skills/authoring/audit-agents/SKILL.md": "afc8c2384b89db5cb3180e7ac116bedc7f1f62f7",
+        "skills/authoring/eval-skills/SKILL.md": "505e36edfb962e3a1e8ed6115e0597ded5674334",
+        "skills/authoring/write-skills/SKILL.md": "b9d49996f9e83f00b42c59584f23282940b49635"
+      }
+    },
+    {
+      "id": "S47",
+      "category": "skill",
+      "rank": 69,
+      "split": "tune",
+      "url": "https://github.com/bevibing/tutor-skills",
+      "commit": "397110c9fefbc6bd5444277686600aec28063c05",
+      "files": {
+        "README.md": "5b989ba212291652f02af0b6a6f495f6be743dc7",
+        "install.sh": "15ad9646144c22aa6e1e5d9c81d7a0c3b322db98",
+        "skills/tutor-setup/SKILL.md": "5f41b885b2a7831e8e8154bad5a4c139ad6b5223",
+        "skills/tutor/SKILL.md": "aeec70d843344d5992f4ba042a693b40f11a8c65"
+      }
+    },
+    {
+      "id": "S48",
+      "category": "skill",
+      "rank": 70,
+      "split": "tune",
+      "url": "https://github.com/dpearson2699/swift-ios-skills",
+      "commit": "0f7263c13e8617e9d07bb63887c214120320e8d4",
+      "files": {
+        "AGENTS.md": "30d267be19a35d7f8fa5aace66fe143ad830b6aa",
+        "README.md": "a02f6ad07863d7ca129a8bab648fa81841bab6f8",
+        "skills/accessorysetupkit/SKILL.md": "51456b66d73b7c2b991879a52bbda515c16e00a9",
+        "skills/alarmkit/SKILL.md": "1c45e7a130e97bfe9660b98d1fd7fc8712348bbf",
+        "skills/app-clips/SKILL.md": "af36ea41dd654a4c236e633f88522a29d2246971"
+      }
+    },
+    {
+      "id": "S49",
+      "category": "skill",
+      "rank": 72,
+      "split": "tune",
+      "url": "https://github.com/pashov/skills",
+      "commit": "2281485d8c54123b521ef08b5d16de487f7d154c",
+      "files": {
+        "CLAUDE.md": "7bd6e95a512710e4a267f25fbd9b6a26089a562f",
+        "README.md": "d4e18299a64c6bd221530d395f30f1f1f3f385a6",
+        "fizz/SKILL.md": "098bab372af42d4cef57ebf4caa7cbc33ed4a1c3",
+        "fizz/skills/fizz-convert/SKILL.md": "614b8a34c1f5f0a58c57b6a2ad01d999a5e7c73a",
+        "fizz/skills/fizz-sync/SKILL.md": "0457d20a02d65f0eaa65238718a3d995365bf4dc"
+      }
+    },
+    {
+      "id": "S50",
+      "category": "skill",
+      "rank": 73,
+      "split": "holdout",
+      "url": "https://github.com/amElnagdy/guard-skills",
+      "commit": "95a54f2e366aafa0c2fd5fb7ee7e9c18e6779bee",
+      "files": {
+        "README.md": "6be183c4d9156f3ccf5eec4f52a980efb7292d09",
+        "skills/clean-code-guard/SKILL.md": "0c54f2957b4a278c02e01c058ebc60b23aea5062",
+        "skills/docs-guard/SKILL.md": "d0531b785087a85c8a2daaa3611d01304ae07423",
+        "skills/test-guard/SKILL.md": "2d3617f22848a8e8e044c68e000de9160d1933e5"
+      }
+    },
+    {
+      "id": "S51",
+      "category": "skill",
+      "rank": 74,
+      "split": "holdout",
+      "url": "https://github.com/BBuf/AI-Infra-Auto-Driven-SKILLS",
+      "commit": "dcc3f82c6c6aa714acaf0cee086f81b757dfa49a",
+      "files": {
+        "README.md": "bacc9468bf3e5b7eb2b3e694fd38dedf29ee52e7",
+        "model-pr-optimization-history/SKILL.md": "435826988d9cebf5a159ddd0b39413af3278c358",
+        "skills/discussion-daily-digest/SKILL.md": "bca9208e68979e36a0dea0496d903602361b5a5a",
+        "skills/llm-pipeline-analysis/SKILL.md": "fba2c5cb57e9738baac27f26e17d4f263fbddcdd"
+      }
+    },
+    {
+      "id": "S52",
+      "category": "skill",
+      "rank": 75,
+      "split": "tune",
+      "url": "https://github.com/AI-Builder-Club/skills",
+      "commit": "917780c3925919fb2a4ba7b1ac2439a3f4ab5d17",
+      "files": {
+        "README.md": "b9c4b0b2964a991d3cf42540c17f05ccbd524f5a",
+        "skills/agent-context-audit/SKILL.md": "4969ee3ed8e90296ac6a5246e2c6bcb8cab8720a",
+        "skills/crabbox-setup/SKILL.md": "46cc93a9d06a05fef7489a1e8ca0bb64346f29b7",
+        "skills/dev-local-setup/SKILL.md": "29933b1616b9990fb2498873e900d7a1da599af2"
+      }
+    },
+    {
+      "id": "S53",
+      "category": "skill",
+      "rank": 76,
+      "split": "tune",
+      "url": "https://github.com/BagelHole/DevOps-Security-Agent-Skills",
+      "commit": "0365f57a079b1332f95cf26e31dd2d5332a8399f",
+      "files": {
+        "README.md": "9333819155ebe35a3b4d7fbf1384da5f03ca7654",
+        "compliance/auditing/gcp-audit-logs/SKILL.md": "1af5cd991782b63b88c589dedfb97b6db9fe0a95",
+        "compliance/continuity/business-continuity/SKILL.md": "23c8a4d47245cc99a290a0cc5112bbb0bfd4b9ee",
+        "compliance/frameworks/fedramp-compliance/SKILL.md": "00b67ddc34705ed35f54e6957dbefe5c42bc9b24"
+      }
+    },
+    {
+      "id": "S54",
+      "category": "skill",
+      "rank": 78,
+      "split": "holdout",
+      "url": "https://github.com/ZeroPointRepo/youtube-skills",
+      "commit": "4f7994b94e7d5e250c3b51102d609992e04d5d0d",
+      "files": {
+        "README.md": "cefb452ca5cef712109618277c1e3b810b6db89d",
+        "clawhub/captions/SKILL.md": "2ee1776f2357c9d9303eebe90158f692cebdae99",
+        "clawhub/subtitles/SKILL.md": "3d4c7c4411b9e3feaedf1f0857a1622b102ba078",
+        "clawhub/youtube-channels/SKILL.md": "5ff84c46cc7d9437b9d64d6c830f7e642852a373"
+      }
+    },
+    {
+      "id": "S55",
+      "category": "skill",
+      "rank": 79,
+      "split": "tune",
+      "url": "https://github.com/nagi-studio/skills",
+      "commit": "29d2965abc5ae814b1033a433bf048b3bc24f235",
+      "files": {
+        "AGENTS.md": "a777c0aeef812eeeb4a392731e0434ca528cd51d",
+        "README.md": "d449a5f621f15a07f4b6637136d571f04c3e4c24",
+        "skills/pondering/grill/SKILL.md": "99d034a12790b302b8ee89346300b4e8df44e782",
+        "skills/rookie/architect/SKILL.md": "a0793c7844a828bc63f4f2ac5d34d1891c26bcca",
+        "skills/rookie/checkup/SKILL.md": "40d4acdd71d83bebd1a5bfd595a440011d901c6b"
+      }
+    },
+    {
+      "id": "S56",
+      "category": "skill",
+      "rank": 80,
+      "split": "tune",
+      "url": "https://github.com/dabingfy-dot/solo-to-team-skills",
+      "commit": "fedfd4e299f0f0ad9ecd0d3106668f1c4d060576",
+      "files": {
+        "README.md": "da9fe880cec328baf56f10387be5d93ae463d1ec",
+        "bundles/bundle1/packages/Solo-to-Team-deepseek-bundle1/foundation/skills/beginner-ops-writing/SKILL.md": "4f4c1aaf1739fc5d6c79cc74aeef8950c5bf64a8",
+        "bundles/bundle1/packages/Solo-to-Team-deepseek-bundle1/foundation/skills/dispatch-accept-verify/SKILL.md": "66800dcd3749d61aae0436dd226a3e072d933bb4",
+        "bundles/bundle1/packages/Solo-to-Team-deepseek-bundle1/foundation/skills/evidence-before-done/SKILL.md": "ef5fb1176cb67f495dca1f7ec7dc5a4a51720d95"
+      }
+    },
+    {
+      "id": "S57",
+      "category": "skill",
+      "rank": 81,
+      "split": "holdout",
+      "url": "https://github.com/charlie947/motion-graphics-skills",
+      "commit": "d99fc1b353532f2384d93a1441337d4d41384a3b",
+      "files": {
+        "README.md": "68a799d652515b8e16e4f39313686ebe9143fc41",
+        "skills/animated-chart/SKILL.md": "dd6c9817f7e5844664666f87161b06894ae0cbae",
+        "skills/apple-launch-film/SKILL.md": "826accbaac008d5ed6fff8be756204b6616f8158",
+        "skills/brand-intake/SKILL.md": "b0f7dc1b26c072c735ca4fa2be3b59e518153da1"
+      }
+    },
+    {
+      "id": "S58",
+      "category": "skill",
+      "rank": 82,
+      "split": "tune",
+      "url": "https://github.com/rampstackco/claude-skills",
+      "commit": "9d281db6e7a5c4a0084ba89c91633a07f5f7e42b",
+      "files": {
+        "README.md": "506ffbff2b190a3f3464e71fbe79bdd4b86c9d4f",
+        "skills/accessibility-audit/SKILL.md": "ba3210bdcd2e76e24fb1cdfc8aa69ed16cf37a38",
+        "skills/art-direction/SKILL.md": "1e9a3c1a34483ee8dab51aea2bc0bc5a12f0cb57",
+        "skills/brand-archetype-system/SKILL.md": "feb6c984ff3a332497664635d94b323ca483145f"
+      }
+    },
+    {
+      "id": "S59",
+      "category": "skill",
+      "rank": 83,
+      "split": "tune",
+      "url": "https://github.com/kostja94/marketing-skills",
+      "commit": "c0aa765e119598b3bb00c8f1d0f8c9b935066b27",
+      "files": {
+        "README.md": "08abd5d19da49adbf546270ef52b1972be221026",
+        "skills/analytics/sources/traffic/SKILL.md": "1c961db41e628c4ae6fd1d63fc99bbf30124e5f2",
+        "skills/analytics/tracking/SKILL.md": "0564e118b5857e6750b40e869bbb6f39298bceab",
+        "skills/components/branding/hero/SKILL.md": "84da9a6a77cf6e61b5c204041e3eea57e8596582"
+      }
+    },
+    {
+      "id": "S60",
+      "category": "skill",
+      "rank": 84,
+      "split": "tune",
+      "url": "https://github.com/JourniOne-ai/JourniOne-Planning-Skills",
+      "commit": "a39ba380090aba47c6b58e15b792ae3208b2efcd",
+      "files": {
+        "README.md": "78173014f5ea980794d9ba9b4a9d8fba745d2afc",
+        "SKILL.md": "981afd3f0949904deff31aa5eb6080568631fcbb"
+      }
+    },
+    {
+      "id": "A01",
+      "category": "ai",
+      "rank": 2,
+      "split": "holdout",
+      "url": "https://github.com/NousResearch/hermes-agent",
+      "commit": "953163d0e1c3c9210b0eabad24cb8311418c4707",
+      "files": {
+        "AGENTS.md": "302be61315539bb98112c26bbf9463ded98e5de9",
+        "Dockerfile": "119f9efbb2db91b30b9adbe9130c2950285f51f4",
+        "README.md": "7a400f34e9c159ab0bda7002787044176212258e",
+        "package.json": "7bf5e009f57624e56472cc64a79ced65799e94ab",
+        "pyproject.toml": "edb1902251b438c4d9cac39b5f7536eb7f6690d7",
+        "setup.py": "4da2257063c61f12c4453f2ff044a930740597f4"
+      }
+    },
+    {
+      "id": "A02",
+      "category": "ai",
+      "rank": 5,
+      "split": "tune",
+      "url": "https://github.com/ollama/ollama",
+      "commit": "be38911b99a0b56b94728463d3b5e36dc92f11e8",
+      "files": {
+        "AGENTS.md": "0656d6aa2c0e508c46bbb7e0d29f9b4d467355a6",
+        "CLAUDE.md": "d6a1d4b60f82167f7c7af66b7a7b16c838d72040",
+        "Dockerfile": "cf7662dd8c7a3ab6b096d2fc883e1eba4179cd77",
+        "README.md": "2a7dd787dc04fad1536797c7a64f9c3d85fa0782"
+      }
+    },
+    {
+      "id": "A03",
+      "category": "ai",
+      "rank": 6,
+      "split": "tune",
+      "url": "https://github.com/Significant-Gravitas/AutoGPT",
+      "commit": "edff263e4147497a0dd4454121bb7add60135c29",
+      "files": {
+        "AGENTS.md": "20695811d23cd1cd427e96deddac5f12f65ed2c0",
+        "CLAUDE.md": "43c994c2d3617f947bcb5adf1933e21dabe46bb5",
+        "README.md": "e1d86260740e00c5ef5fac96aa54cf39ddd62ca9"
+      }
+    },
+    {
+      "id": "A04",
+      "category": "ai",
+      "rank": 8,
+      "split": "tune",
+      "url": "https://github.com/huggingface/transformers",
+      "commit": "bca8e2bce57fcb10b418a54c37b8585d35449c16",
+      "files": {
+        "AGENTS.md": "ee2521d12add22d2756c77170a9fb6b3afdecf12",
+        "CLAUDE.md": "43c994c2d3617f947bcb5adf1933e21dabe46bb5",
+        "README.md": "e00f070c625cf2effd2d48b6535e42107ec1c52d",
+        "pyproject.toml": "2845e3b3ac0926d69fa41278af8cd393118f1ef2",
+        "setup.py": "4163f987714fd91847b8cf9f09922507746b4151"
+      }
+    },
+    {
+      "id": "A05",
+      "category": "ai",
+      "rank": 9,
+      "split": "holdout",
+      "url": "https://github.com/Graphify-Labs/graphify",
+      "commit": "ceb04c798b4043608bfa890b1eb2483cd0abc16f",
+      "files": {
+        "AGENTS.md": "38857bdc2d175525367110a814289f9b9bb90f7d",
+        "Dockerfile": "a313833c5ccd1d2e9377c3424fb6b3038e1da096",
+        "README.md": "519d6c0a1a9e7924eafe37897bc3cc631cfca12c",
+        "pyproject.toml": "1dd76b93693db06d89201c3bddb9421f36e52a3b"
+      }
+    },
+    {
+      "id": "A06",
+      "category": "ai",
+      "rank": 10,
+      "split": "holdout",
+      "url": "https://github.com/langgenius/dify",
+      "commit": "fb80c51c13c98d4cfe8633a3cfaa1cd8967867dc",
+      "files": {
+        "AGENTS.md": "b856518de652ba20643679f15333ad8e605164af",
+        "README.md": "628902fede4aecb7e68c0c31e6b466ab64f07110",
+        "package.json": "8f9f4fcf16db8b08abf11807f7008ada6f3c8600"
+      }
+    },
+    {
+      "id": "A07",
+      "category": "ai",
+      "rank": 11,
+      "split": "tune",
+      "url": "https://github.com/open-webui/open-webui",
+      "commit": "8f8ff29b4c6e869049ccc915b2d73ab5ff3f03d4",
+      "files": {
+        "Dockerfile": "f2c50cd3bc98e47fe1a05366bfbc698b8839a2a6",
+        "README.md": "f2262f90c1de38190e3399919f162d53527a576a",
+        "package.json": "e4d0c6982ffda53f0701a19a1168f026978463cd",
+        "pyproject.toml": "a678ccec90284bc32aae55e1ed581f9cb77c096a"
+      }
+    },
+    {
+      "id": "A08",
+      "category": "ai",
+      "rank": 12,
+      "split": "tune",
+      "url": "https://github.com/harry0703/MoneyPrinterTurbo",
+      "commit": "2952bc1e2fd38cc237ac855c7c6bf246d5f07598",
+      "files": {
+        "AGENTS.md": "505a7f4871c9b511bc413605d91c905dff982a28",
+        "Dockerfile": "c4b4dba34a3d7e0c3f723918e3ce89a016e80e85",
+        "README.md": "19d304cfc81b4d1d41c041467b8bca50074fa7a2",
+        "pyproject.toml": "b14da542c00733b13ae7aec0f29fbd8834301a44"
+      }
+    },
+    {
+      "id": "A09",
+      "category": "ai",
+      "rank": 13,
+      "split": "tune",
+      "url": "https://github.com/langchain-ai/langchain",
+      "commit": "08101315df9fb128c463ca30402b4764b51258a9",
+      "files": {
+        "AGENTS.md": "fc99d18275eeabf09f34299eb9c33eef6e8bd555",
+        "README.md": "aeea8c38765f4a33c777e8755ac2f439132ffbb0"
+      }
+    },
+    {
+      "id": "A10",
+      "category": "ai",
+      "rank": 15,
+      "split": "tune",
+      "url": "https://github.com/TauricResearch/TradingAgents",
+      "commit": "d25ed9596a620534371509bad36966af32d732e0",
+      "files": {
+        "README.md": "5c70ad906d45f7ce5bbe8a2a36a5a5c2fcbc3d94",
+        "package.json": "0beb083202432d81f30b58e87239752f94fe39a8"
+      }
+    },
+    {
+      "id": "A11",
+      "category": "ai",
+      "rank": 16,
+      "split": "tune",
+      "url": "https://github.com/paperclipai/paperclip",
+      "commit": "19e0cd36efacefe54f94bf2c737cf74e1a0b01b9",
+      "files": {
+        "AGENTS.md": "19809441a8b951c99a626f905eaa9268bd1e3893",
+        "Dockerfile": "88ed786ace9628c114a1d211acef0a7c5954fec4",
+        "README.md": "6c87293d9ae5c835427d177d0cc7b1062bfff020",
+        "package.json": "5d961b7e82c407ed47e0c2b6c4b9b58b3ff57b62"
+      }
+    },
+    {
+      "id": "A12",
+      "category": "ai",
+      "rank": 17,
+      "split": "holdout",
+      "url": "https://github.com/browser-use/browser-use",
+      "commit": "fb2d8d0d31b2ad1203c291c9f304a53e833d360f",
+      "files": {
+        "AGENTS.md": "4c296e9ab68ff251e6f088f135a3e360acb45842",
+        "CLAUDE.md": "ed33446a9a3f901b922136ce751590244f9d39b2",
+        "Dockerfile": "253487aaa6e608d0b35b891051842bccc7ebc669",
+        "README.md": "ca2c27fc83aa2880a99614ed339eb741ce369633",
+        "pyproject.toml": "db01f05fa6e823bc2655826918e5a8f83c2db5f7",
+        "server.json": "e7cb04e48eeffcefe812dab44b3c6dd3dda840c1"
+      }
+    },
+    {
+      "id": "A13",
+      "category": "ai",
+      "rank": 21,
+      "split": "tune",
+      "url": "https://github.com/vllm-project/vllm",
+      "commit": "537c0cbd2dfb611dcb7841b1380139688450a2fd",
+      "files": {
+        "AGENTS.md": "c07c535d651822366679d558bd6b57f029f4fd91",
+        "CLAUDE.md": "43c994c2d3617f947bcb5adf1933e21dabe46bb5",
+        "README.md": "d01261427d0535d9e8f2494f1fc6704e6488bbf4",
+        "pyproject.toml": "a2fb37e8721c71d31acbdd9384562bb1f2e6a156",
+        "setup.py": "341c1a475b8366333230b31536adba0f6e4f834e"
+      }
+    },
+    {
+      "id": "A14",
+      "category": "ai",
+      "rank": 22,
+      "split": "holdout",
+      "url": "https://github.com/OpenHands/OpenHands",
+      "commit": "c9efdf1a65c3f6e8091edf8cf2dce9be57ae4780",
+      "files": {
+        "AGENTS.md": "13ed144512ce16c68b4c431cb9d80929fb5c5285",
+        "README.md": "b15cfba649ae1ddd91b41d072dd0a0adceb47e7a",
+        "package.json": "b9f0dc0d876d830de56af5dd3296d019d89e1de2"
+      }
+    },
+    {
+      "id": "A15",
+      "category": "ai",
+      "rank": 25,
+      "split": "holdout",
+      "url": "https://github.com/unclecode/crawl4ai",
+      "commit": "ae5bf8403c68688cd2893b5890d32d4dda7cfb19",
+      "files": {
+        "Dockerfile": "add666ab80c6b0676c1f69afbf00a2a88fdd3b3c",
+        "README.md": "b350f6631881ad6a088e75d579d136a2aa67479a",
+        "pyproject.toml": "bee42353889cf292a33a0f82693579fed65b420a",
+        "setup.py": "4e88ea76cf43e2e53a389945e9131ef32aaee245"
+      }
+    },
+    {
+      "id": "A16",
+      "category": "ai",
+      "rank": 26,
+      "split": "tune",
+      "url": "https://github.com/bytedance/deer-flow",
+      "commit": "efe972c6a1bd008d6473b6c7bf2c3f4a862e5a1a",
+      "files": {
+        "AGENTS.md": "49ed31cc43b9e2bf3371ef4e00f67e1301230f86",
+        "CLAUDE.md": "388265f9c8f806bf467e3356ac264b571e588eca",
+        "README.md": "c67f861b90018cc03d2d313897b83acd0e3e6892"
+      }
+    },
+    {
+      "id": "A17",
+      "category": "ai",
+      "rank": 29,
+      "split": "tune",
+      "url": "https://github.com/unslothai/unsloth",
+      "commit": "46b92d99821cada18606cd2f48c1cadb0eeb52fd",
+      "files": {
+        "README.md": "5e7ca62f0e98eaf3357add64e3a19c18ee0cfd47",
+        "pyproject.toml": "a1023c759e286598937c0ad0344bfb1b1b7e1bae"
+      }
+    },
+    {
+      "id": "A18",
+      "category": "ai",
+      "rank": 32,
+      "split": "tune",
+      "url": "https://github.com/headroomlabs-ai/headroom",
+      "commit": "2d0fb057b7fdd7367197bf9ee972603c181d06a9",
+      "files": {
+        "AGENTS.md": "a148d1c0a90df0702b9e01409f1675a112f2e082",
+        "Dockerfile": "e24f74ef2eafc48fd483a8fd85fe07754bb615af",
+        "README.md": "68dbd40e7ddf832fe4cb72455e212fbe4142c7c8",
+        "pyproject.toml": "f4835d8d82bc4b17e477b541ebdbc654bb19528a",
+        "server.json": "39dc95a2062bd189bbe6f97a151051eb1e820890"
+      }
+    },
+    {
+      "id": "A19",
+      "category": "ai",
+      "rank": 34,
+      "split": "holdout",
+      "url": "https://github.com/ZhuLinsen/daily_stock_analysis",
+      "commit": "beab92d382ed545e04ca67110c50dc8254154546",
+      "files": {
+        "AGENTS.md": "b5352c0e327c8c613b678ff804dc0a211d575c0b",
+        "README.md": "e7fbcbe4909792f6a41f30595c555880934fe92b",
+        "pyproject.toml": "5a3a81c526a4427f264703cc775c6097fc61da99"
+      }
+    },
+    {
+      "id": "A20",
+      "category": "ai",
+      "rank": 35,
+      "split": "holdout",
+      "url": "https://github.com/hiyouga/LlamaFactory",
+      "commit": "193bad5132223572365b02d89ebe49af98fcde89",
+      "files": {
+        "README.md": "7c8b99a759aab7c979264d252b63f7956772307f",
+        "pyproject.toml": "9e6bb373777cc55b839ced14f78a634f63ddb1e5"
+      }
+    },
+    {
+      "id": "A21",
+      "category": "ai",
+      "rank": 37,
+      "split": "tune",
+      "url": "https://github.com/FoundationAgents/MetaGPT",
+      "commit": "11cdf466d042aece04fc6cfd13b28e1a70341b1f",
+      "files": {
+        "Dockerfile": "3a2de4981cbedd99312d55a9d056adf1fe98050d",
+        "README.md": "080c02cd99015ca01f5db2c1063473fc22939bec",
+        "setup.py": "fc0191672ec6369792e0eb54a465697ea0558012"
+      }
+    },
+    {
+      "id": "A22",
+      "category": "ai",
+      "rank": 38,
+      "split": "tune",
+      "url": "https://github.com/mem0ai/mem0",
+      "commit": "2b62faba6575f8a100f380e42c2011c6121cbdef",
+      "files": {
+        "AGENTS.md": "ba1b72f4795de66914cca9e413cc7b9266f14761",
+        "README.md": "0c6e369ccf9c2175a91b8d0f142f0e5dd3112cb2",
+        "pyproject.toml": "c6c1f38d39598cc0c40afbff6ce07c276a44ef92"
+      }
+    },
+    {
+      "id": "A23",
+      "category": "ai",
+      "rank": 39,
+      "split": "tune",
+      "url": "https://github.com/Mintplex-Labs/anything-llm",
+      "commit": "b929ced7b1d9852e8f4d219f45a3bbcb38ebc4db",
+      "files": {
+        "README.md": "0546e5832015b65467c18e14bf4eadf7c1f9826f",
+        "package.json": "3ed9a98324686b0f626896864158ec4c8f1490cd"
+      }
+    },
+    {
+      "id": "A24",
+      "category": "ai",
+      "rank": 41,
+      "split": "tune",
+      "url": "https://github.com/BerriAI/litellm",
+      "commit": "15f44ec78d1b616068d5a53d8747ee2e95e2312a",
+      "files": {
+        "AGENTS.md": "e4fa6fde93a9c08f1e4c6b8956e99eb19bd29c42",
+        "README.md": "6e66f2ef4d835c44b3fa722f5df7df3897d9d320",
+        "pyproject.toml": "aaa29192f5ff1a5660b59006652a0deef98b4e89"
+      }
+    },
+    {
+      "id": "A25",
+      "category": "ai",
+      "rank": 42,
+      "split": "holdout",
+      "url": "https://github.com/sansan0/TrendRadar",
+      "commit": "a0bf3b4e759b1cc60b0605126548309b46d5700f",
+      "files": {
+        "README.md": "9df4327e0e489332ef77e1aad4d791cd881cecb4",
+        "pyproject.toml": "7a21ebad92d9154a54ac71ca1e42cd50333dc043"
+      }
+    },
+    {
+      "id": "A26",
+      "category": "ai",
+      "rank": 45,
+      "split": "holdout",
+      "url": "https://github.com/MemPalace/mempalace",
+      "commit": "81905958dbf3935997ac3b222acea9e1bd869d4b",
+      "files": {
+        "CLAUDE.md": "b43263503b1b661c14d16e99abd875f048834c78",
+        "Dockerfile": "64013ead3b63e6c4566e2ac4908599b253bad6ff",
+        "README.md": "96b2ebf3b1cdd1e157e2a5d7d527da9fd8df25ea",
+        "mcp.json": "ca633f5f5c16a85f34039e37bc670fc625412811",
+        "pyproject.toml": "9246bfc37e91f2b7f5a1bcf9e1ac14f050f1d7bc"
+      }
+    },
+    {
+      "id": "A27",
+      "category": "ai",
+      "rank": 49,
+      "split": "tune",
+      "url": "https://github.com/run-llama/llama_index",
+      "commit": "84453fa82764fb8053e4ab9e32d68be486f1230d",
+      "files": {
+        "README.md": "572527a8f5293bcf001366da01e51549280ff2e0",
+        "pyproject.toml": "fcab1acb3b4e1c74570104ac5e6cb12edce461f1"
+      }
+    },
+    {
+      "id": "A28",
+      "category": "ai",
+      "rank": 50,
+      "split": "tune",
+      "url": "https://github.com/mudler/LocalAI",
+      "commit": "50fbb8ad43fc5552529bb54ff91edb53a26a7772",
+      "files": {
+        "AGENTS.md": "320b8d01b0781bcdc59707ee923d3ed8476e7e0a",
+        "Dockerfile": "60714cb97c1646ed7aa578461756f0857435b671",
+        "README.md": "c49b27695cf879a5cbad88fdfabe24e6eff07118"
+      }
+    },
+    {
+      "id": "A29",
+      "category": "ai",
+      "rank": 52,
+      "split": "tune",
+      "url": "https://github.com/AstrBotDevs/AstrBot",
+      "commit": "a15ad302f2aa5c43929d6c36469cb67a53db4a6f",
+      "files": {
+        "AGENTS.md": "325393f580056478826b1b3ac7b48354135eb2e4",
+        "Dockerfile": "9602172d1fab091454630d4663f19d2d58e6856d",
+        "README.md": "638a9c9e1511e49365dfa46446d17daf4c45ca11",
+        "pyproject.toml": "0097c67435ff5bbc2a553e1662d95509cf1fa6f4"
+      }
+    },
+    {
+      "id": "A30",
+      "category": "ai",
+      "rank": 54,
+      "split": "tune",
+      "url": "https://github.com/LibreChat-AI/LibreChat",
+      "commit": "1587bdc6226d5f812e98844c5f25fcec46e3d11a",
+      "files": {
+        "AGENTS.md": "28865fc0ceec26dbc557dda386c115ff44fa5a34",
+        "Dockerfile": "c2a80a1018660b502d5a8f7495b28e0ed8ccd4de",
+        "README.md": "eb08dedb4c74236dad30e13dcf0deebbc7c0d556",
+        "package.json": "e0363873ffbb5d2f46d37d6f69f1861ca94fa1f1"
+      }
+    }
+  ]
+}
