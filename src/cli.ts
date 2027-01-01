@@ -45,6 +45,7 @@ import { runGuard } from './guard/cli.js'
 import { runMcpCli } from './mcp/cli.js'
 import { runHooksCli } from './hooks/cli.js'
 import { runInitCli } from './init/cli.js'
+import { runAibom } from './aibom/cli.js'
 import {
   applyMcpBaseline,
   applyScanBaseline,
@@ -69,6 +70,7 @@ ${bold('ultraprobe')} ${dim(`v${VERSION}`)} — Lighthouse for AI agents
 ${cyan('USAGE')}
   ultraprobe scan   [options]    Scan a prompt for defense gaps + PII
   ultraprobe pii    [options]    Detect PII in text
+  ultraprobe aibom  [path]       Inventory AI components offline (see aibom --help)
   ultraprobe supply <path|npm:name|pypi:name> [options]  Scan skills, MCP servers, and packages
   ultraprobe supply --mcp-config [path] [options]  Audit MCP servers listed in client configs
   ultraprobe supply --deps [--base <git-ref>] [path]     Scan packages a change adds or bumps
@@ -799,6 +801,9 @@ export function run(): void {
   }
 
   switch (command) {
+    case 'aibom':
+      handleAsync(runAibom(args.slice(1), detectLang()))
+      break
     case 'scan':
       handleAsync(runScan(args.slice(1)))
       break

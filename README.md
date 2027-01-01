@@ -53,6 +53,7 @@ That command exits `0`. A clean report is still not proof that the skill is safe
 
 ## What next
 
+- Inventory AI components offline with `ultraprobe aibom .`: [docs/aibom.md](./docs/aibom.md)
 - Score saved scan or supply JSON: [docs/scoring.md](./docs/scoring.md)
 - Supply JSON and SARIF fields: [docs/supply-output.md](./docs/supply-output.md)
 - Scan packages a change adds or bumps, including offline look-alike names: [docs/supply-deps.md](./docs/supply-deps.md)
