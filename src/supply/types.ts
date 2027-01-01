@@ -130,6 +130,14 @@ export interface DepsScanSummary {
   }>
 }
 
+export interface AllScannerStatus {
+  id: 'deps' | 'workflows' | 'dockerfiles' | 'precommit' | 'rules' | 'mcp-config'
+  status: 'ran' | 'skipped'
+  reason?: string
+  files?: number
+  findings?: number
+}
+
 export interface SupplyReport {
   version: string
   timestamp: string
@@ -146,6 +154,8 @@ export interface SupplyReport {
   precommit?: { files: number; base?: string; compare?: string }
   /** Present when `--dockerfiles` scanned Dockerfile and Containerfile paths. */
   dockerfiles?: { files: number; base?: string; compare?: string }
+  /** Present when `--all` ran the applicable repo scanners in one pass. */
+  scanners?: AllScannerStatus[]
   items: SupplyItem[]
   findings: SupplyFinding[]
   sources: SourceStatus[]

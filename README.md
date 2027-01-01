@@ -59,6 +59,7 @@ That command exits `0`. A clean report is still not proof that the skill is safe
 - Scan GitHub Actions workflow `uses:` pins: [docs/workflows-scan.md](./docs/workflows-scan.md)
 - Scan pre-commit `rev:` pins and local hooks: [docs/precommit-scan.md](./docs/precommit-scan.md)
 - Scan Dockerfile and Containerfile supply-chain risks: [docs/dockerfile-scan.md](./docs/dockerfile-scan.md)
+- Run every applicable repo scanner in one pass: [docs/supply-all.md](./docs/supply-all.md)
 - GitHub Action job summary and PR comments: [docs/github-action.md](./docs/github-action.md)
 - Audit MCP servers in client configs: [docs/mcp-config-audit.md](./docs/mcp-config-audit.md)
 - Agent hooks that scan before trust: [docs/agent-hooks.md](./docs/agent-hooks.md)
@@ -275,6 +276,8 @@ ultraprobe badge scan.json supply.json --out-dir .
 `ultraprobe supply --workflows [path]` scans GitHub Actions workflow and composite action `uses:` pins. See [docs/workflows-scan.md](./docs/workflows-scan.md).
 
 `ultraprobe supply --precommit [path]` scans `.pre-commit-config.yaml` and `.pre-commit-hooks.yaml`. See [docs/precommit-scan.md](./docs/precommit-scan.md).
+
+`ultraprobe supply --all [path]` runs every applicable offline repo scanner in one pass. See [docs/supply-all.md](./docs/supply-all.md).
 
 ```bash
 ultraprobe supply ./my-skill

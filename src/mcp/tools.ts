@@ -21,6 +21,7 @@ import { scanAgentRules } from '../supply/rules-scan.js'
 import { scanWorkflows } from '../supply/workflows-scan.js'
 import { scanPrecommit } from '../supply/precommit-scan.js'
 import { scanDockerfiles } from '../supply/dockerfiles-scan.js'
+import { scanAll } from '../supply/all-scan.js'
 import { redactSecrets } from '../supply/rules.js'
 import { assertSafeGitRef, runGit } from '../supply/deps-git.js'
 import { scanDependencyDiff, type DepsSupplyReport } from '../supply/deps-scan.js'
@@ -151,6 +152,13 @@ function dockerfilesSummary(report: SupplyReport): string {
   const highest = report.summary.highest ?? 'none'
   const files = report.dockerfiles?.files ?? report.summary.items
   return `Dockerfile scan: ${files} Dockerfile(s), ${report.summary.findings} finding(s), highest ${highest}, dangerous ${report.summary.dangerous}.`
+}
+
+function allSummary(report: SupplyReport): string {
+  const highest = report.summary.highest ?? 'none'
+  const ran = report.scanners?.filter(scanner => scanner.status === 'ran').length ?? 0
+  const skipped = report.scanners?.filter(scanner => scanner.status === 'skipped').length ?? 0
+  return `All-scanner scan: ${ran} ran, ${skipped} skipped, ${report.summary.findings} finding(s), highest ${highest}, dangerous ${report.summary.dangerous}.`
 }
 
 function auditSummary(report: McpConfigAuditReport): string {
@@ -509,6 +517,55 @@ export function scanDockerfilesTool(args: unknown, ctx: McpToolContext): McpTool
       base: typeof rec.base === 'string' ? rec.base : undefined,
     }), rec, ctx)
     return { summary: dockerfilesSummary(report), structured: report as unknown as Record<string, unknown> }
+  } catch (err) {
+    throw new McpToolError(err instanceof Error ? err.message : String(err))
+  }
+}
+
+export async function scanAllTool(args: unknown, ctx: McpToolContext): Promise<McpToolSuccess> {
+  const rec = asRecord(args) ?? {}
+  const path = rec.path === undefined ? '.' : rec.path
+  if (typeof path !== 'string') {
+    throw new McpToolError('scan_all "path" must be a string when it is set.')
+  }
+  if (rec.base !== undefined && typeof rec.base !== 'string') {
+    throw new McpToolError('scan_all "base" must be a string when it is set.')
+  }
+  if (typeof rec.base === 'string') {
+    try {
+      assertSafeGitRef(rec.base)
+    } catch (err) {
+      throw new McpToolError(err instanceof Error ? err.message : String(err))
+    }
+  }
+  let real: string
+  try {
+    real = resolveInsideRoot(path, ctx.rootReal, ctx.cwd)
+    assertScanLimits(real)
+  } catch (err) {
+    throw new McpToolError(err instanceof Error ? err.message : String(err))
+  }
+  if (typeof rec.base === 'string') {
+    try {
+      const st = statSync(real)
+      assertGitRootInsideAllowed(st.isDirectory() ? real : dirname(real), ctx, 'scan_all')
+    } catch (err) {
+      throw new McpToolError(err instanceof Error ? err.message : String(err))
+    }
+  }
+  try {
+    const report = await scanAll(real, {
+      base: typeof rec.base === 'string' ? rec.base : undefined,
+      offline: ctx.offline === true,
+      http: ctx.registryHttp,
+      cwd: ctx.rootReal,
+    })
+    applyMcpSupplyBaseline(report, rec, ctx)
+    const redacted: SupplyReport = {
+      ...report,
+      findings: report.findings.map(redactFinding),
+    }
+    return { summary: allSummary(redacted), structured: redacted as unknown as Record<string, unknown> }
   } catch (err) {
     throw new McpToolError(err instanceof Error ? err.message : String(err))
   }

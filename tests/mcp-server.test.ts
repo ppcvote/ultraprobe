@@ -193,7 +193,7 @@ describe('ultraprobe mcp protocol', () => {
 
         const listed = await mcp.request('tools/list')
         const names = listed.result.tools.map((t: { name: string }) => t.name)
-        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_rules', 'scan_workflows', 'scan_precommit', 'scan_dockerfiles', 'audit_mcp_config', 'scan_package', 'scan_deps'])
+        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_rules', 'scan_workflows', 'scan_precommit', 'scan_dockerfiles', 'audit_mcp_config', 'scan_all', 'scan_package', 'scan_deps'])
         for (const tool of listed.result.tools) {
           assert.equal(tool.inputSchema.type, 'object')
           assert.equal(tool.annotations.readOnlyHint, true)
@@ -344,7 +344,7 @@ describe('ultraprobe mcp limits and risky fixtures', () => {
         await mcp.handshake()
         const listed = await mcp.request('tools/list')
         const names = listed.result.tools.map((t: { name: string }) => t.name)
-        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_rules', 'scan_workflows', 'scan_precommit', 'scan_dockerfiles', 'audit_mcp_config'])
+        assert.deepEqual(names, ['scan_prompt', 'scan_supply', 'score', 'scan_rules', 'scan_workflows', 'scan_precommit', 'scan_dockerfiles', 'audit_mcp_config', 'scan_all'])
         const pkg = await mcp.request('tools/call', {
           name: 'scan_package',
           arguments: { spec: 'npm:left-pad' },
@@ -500,6 +500,43 @@ describe('ultraprobe mcp scan_dockerfiles', () => {
         assert.equal(text.includes(secret), false, 'Dockerfile scan leaked a fixture secret')
         assert.match(text, /API_TOKEN=\[redacted\]/)
       })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('ultraprobe mcp scan_all', () => {
+  it('scan_all stays inside the root, lists skipped scanners, and remains available with --offline', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-mcp-all-'))
+    try {
+      mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
+      writeFileSync(join(dir, '.github', 'workflows', 'ci.yml'), 'name: CI\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n')
+      writeFileSync(join(dir, 'Dockerfile'), 'FROM ubuntu:latest\nUSER node\n')
+      await withServer(dir, async mcp => {
+        await mcp.handshake()
+        const listed = await mcp.request('tools/list')
+        const names = listed.result.tools.map((t: { name: string }) => t.name)
+        assert.ok(names.includes('scan_all'))
+
+        const scanned = await mcp.request('tools/call', {
+          name: 'scan_all',
+          arguments: { path: '.' },
+        })
+        assert.equal(scanned.result.isError, false, scanned.result.content?.[0]?.text)
+        const scanners = scanned.result.structuredContent.scanners as Array<{ id: string; status: string }>
+        assert.ok(scanners.some(scanner => scanner.id === 'workflows' && scanner.status === 'ran'))
+        assert.ok(scanners.some(scanner => scanner.id === 'dockerfiles' && scanner.status === 'ran'))
+        assert.ok(scanners.some(scanner => scanner.id === 'deps' && scanner.status === 'skipped'))
+        assert.match(scanned.result.content[0].text, /All-scanner scan/)
+
+        const outside = await mcp.request('tools/call', {
+          name: 'scan_all',
+          arguments: { path: '..' },
+        })
+        assert.equal(outside.result.isError, true)
+        assert.match(outside.result.content[0].text, /outside the allowed root/)
+      }, ['--offline'])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

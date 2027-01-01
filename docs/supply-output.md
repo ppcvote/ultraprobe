@@ -1,6 +1,6 @@
 # Supply scan JSON and SARIF
 
-`ultraprobe supply <path> -o json` writes one JSON object. `-o sarif` writes SARIF 2.1.0. A path scan is offline. `ultraprobe supply npm:<name>[@version]` and `ultraprobe supply pypi:<name>[==version]` download that published package from the official registry, verify the registry integrity hash, extract it into a temporary directory, and run the same rules. They never install or execute the package. `ultraprobe supply --deps` scans only the packages a git change adds or bumps; see [docs/supply-deps.md](./supply-deps.md). `ultraprobe supply --workflows` scans GitHub Actions `uses:` pins; see [docs/workflows-scan.md](./workflows-scan.md). `ultraprobe supply --precommit` scans pre-commit configs; see [docs/precommit-scan.md](./precommit-scan.md). Optional `--explain` may add commentary after the scan is final. It never changes a verdict, a severity, or the finding count.
+`ultraprobe supply <path> -o json` writes one JSON object. `-o sarif` writes SARIF 2.1.0. A path scan is offline. `ultraprobe supply npm:<name>[@version]` and `ultraprobe supply pypi:<name>[==version]` download that published package from the official registry, verify the registry integrity hash, extract it into a temporary directory, and run the same rules. They never install or execute the package. `ultraprobe supply --deps` scans only the packages a git change adds or bumps; see [docs/supply-deps.md](./supply-deps.md). `ultraprobe supply --workflows` scans GitHub Actions `uses:` pins; see [docs/workflows-scan.md](./workflows-scan.md). `ultraprobe supply --precommit` scans pre-commit configs; see [docs/precommit-scan.md](./precommit-scan.md). `ultraprobe supply --all` runs every applicable repo scanner in one pass; see [docs/supply-all.md](./supply-all.md). Optional `--explain` may add commentary after the scan is final. It never changes a verdict, a severity, or the finding count.
 
 ## JSON
 
@@ -13,6 +13,7 @@
 | `deps` | Present for `--deps` scans: base ref, scanned / skipped / failed packages, and the per-run cap |
 | `workflows` | Present for `--workflows` scans: workflow file count, and the base ref when `--base` was used |
 | `precommit` | Present for `--precommit` scans: pre-commit file count, and the base ref when `--base` was used |
+| `scanners` | Present for `--all` scans: each scanner id, `ran` or `skipped`, skip reason, and file / finding counts |
 | `items` | Discovered skills, MCP files, packages, or directories |
 | `findings` | Normalized findings from UltraProbe and any `--external` scanner |
 | `sources` | Whether each scanner ran, was skipped, or errored |
