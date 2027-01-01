@@ -17,7 +17,7 @@ export function loadLogo(path: string): string {
   return `data:image/${type};base64,${bytes.toString('base64')}`
 }
 
-function html(value: string): string {
+export function html(value: string): string {
   return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 }
@@ -80,7 +80,8 @@ export function formatOwnerMarkdown(r: OwnerReport, brand: string, logo?: string
   return lines.join('\n')
 }
 
-export function formatOwnerHtml(r: OwnerReport, brand: string, logo?: string): string {
+export function formatOwnerHtml(r: OwnerReport, brand: string, logo?: string, color?: string): string {
+  if (color !== undefined && !/^#[0-9a-f]{6}$/i.test(color)) throw new Error('Use #RRGGBB for --brand-color.')
   const { zh } = r
   const { notes, groups } = appendix(r)
   const actions = r.actions.map((a, i) => `
@@ -103,7 +104,7 @@ export function formatOwnerHtml(r: OwnerReport, brand: string, logo?: string): s
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
   <title>${html(brand)} · ${r.title} · ${r.period}</title>
-  <style>${ownerStyle}</style>
+  <style>${color ? ownerStyle.replaceAll('#096860', color).replaceAll('#08645e', color) : ownerStyle}</style>
 </head>
 <body>
 <main>

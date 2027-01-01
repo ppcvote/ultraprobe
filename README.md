@@ -67,6 +67,7 @@ That command exits `0`. A clean report is still not proof that the skill is safe
 - MCP server for coding agents: [docs/mcp-server.md](./docs/mcp-server.md)
 - Badge files and the Verified spec: [docs/verified-badge.md](./docs/verified-badge.md)
 - Monthly report for a business owner: [docs/monthly-owner.md](./docs/monthly-owner.md)
+- Scan, review and report for multiple clients each month: [docs/fleet.md](./docs/fleet.md)
 - Outage check for a public site: [docs/outage.md](./docs/outage.md)
 - How this repository is released: [docs/RELEASE.md](./docs/RELEASE.md)
 - One-command project setup: [docs/init.md](./docs/init.md)

@@ -37,6 +37,7 @@ import { formatMcpConfigJson, formatMcpConfigSarif, formatMcpConfigTable } from 
 import { McpConfigParseError } from './supply/mcp-config-parse.js'
 import { askWithRouter, explainGrayFindings, routerFromEnv } from './supply/explain.js'
 import { runMonitorCli } from './monitor/cli.js'
+import { runFleetCli } from './fleet/cli.js'
 import { runActionCommentCli, runReportCli } from './report/cli.js'
 import { runOutage } from './outage/cli.js'
 import { runScore } from './score/cli.js'
@@ -79,6 +80,7 @@ ${cyan('USAGE')}
   ultraprobe supply --pkgconfig [path]           Scan committed package-manager config files (offline)
   ultraprobe supply --all [path]                 Run every applicable offline repo scanner in one pass
   ultraprobe monitor [init|run|diff|issue]  Rescan, diff a baseline, write a workflow
+  ultraprobe fleet init|run|review|report|status  Manage monthly checks for multiple clients
   ultraprobe report monthly|compliance|action|scan|supply  Monthly, compliance, Action summary, or re-render saved JSON
   ultraprobe outage <domain-or-url> [--json] [--out file]  Public site, DNS and routing checks
   ultraprobe score  <results.json...>  Risk score from scan/supply JSON
@@ -807,6 +809,9 @@ export function run(): void {
       break
     case 'supply':
       handleAsync(runSupply(args.slice(1)))
+      break
+    case 'fleet':
+      handleAsync(runFleetCli(args.slice(1)))
       break
     case 'monitor':
       handleAsync(runMonitorCli(args.slice(1)))
