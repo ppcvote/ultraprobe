@@ -7,7 +7,7 @@ import type { Severity } from '../types.js'
 
 export type { Severity }
 
-export type ArtifactKind = 'skill' | 'mcp' | 'npm' | 'pypi' | 'file' | 'directory' | 'rules' | 'workflow' | 'precommit' | 'dockerfile'
+export type ArtifactKind = 'skill' | 'mcp' | 'npm' | 'pypi' | 'file' | 'directory' | 'rules' | 'workflow' | 'precommit' | 'dockerfile' | 'pkgconfig'
 
 export type SupplySource = 'ultraprobe' | 'skillspector' | 'mcp-scanner' | 'atr'
 
@@ -131,7 +131,7 @@ export interface DepsScanSummary {
 }
 
 export interface AllScannerStatus {
-  id: 'deps' | 'workflows' | 'dockerfiles' | 'precommit' | 'rules' | 'mcp-config'
+  id: 'deps' | 'workflows' | 'dockerfiles' | 'precommit' | 'pkgconfig' | 'rules' | 'mcp-config'
   status: 'ran' | 'skipped'
   reason?: string
   files?: number
@@ -154,6 +154,8 @@ export interface SupplyReport {
   precommit?: { files: number; base?: string; compare?: string }
   /** Present when `--dockerfiles` scanned Dockerfile and Containerfile paths. */
   dockerfiles?: { files: number; base?: string; compare?: string }
+  /** Present when `--pkgconfig` scanned committed package-manager config files. */
+  pkgconfig?: { files: number; base?: string; compare?: string }
   /** Present when `--all` ran the applicable repo scanners in one pass. */
   scanners?: AllScannerStatus[]
   items: SupplyItem[]
