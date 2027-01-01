@@ -40,6 +40,7 @@ const KNOWN = new Set([
   '--workflows',
   '--precommit',
   '--dockerfiles',
+  '--all',
   '--hooks',
   '--update-baseline',
 ])

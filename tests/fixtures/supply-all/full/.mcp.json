@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "secret-env": {
+      "command": "npx",
+      "args": ["-y", "benign-scan-pkg@1.0.0"],
+      "env": {
+        "API_KEY": "FIXTURE_SECRET_VALUE_DO_NOT_PRINT_9f3a"
+      }
+    }
+  }
+}

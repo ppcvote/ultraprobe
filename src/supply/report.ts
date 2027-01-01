@@ -32,7 +32,9 @@ export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): strin
   const zh = lang === 'zh-TW'
   const lines: string[] = []
   lines.push('')
-  lines.push(bold(report.dockerfiles
+  lines.push(bold(report.scanners
+    ? (zh ? 'UltraProbe 全部掃描' : 'UltraProbe all-scanner scan')
+    : report.dockerfiles
     ? (zh ? 'UltraProbe Dockerfile 掃描' : 'UltraProbe Dockerfile scan')
     : report.precommit
     ? (zh ? 'UltraProbe pre-commit 掃描' : 'UltraProbe pre-commit scan')
@@ -42,6 +44,18 @@ export function formatSupplyTable(report: SupplyReport, lang: SupplyLang): strin
       ? (zh ? 'UltraProbe 代理指令檔掃描' : 'UltraProbe agent instruction scan')
       : (zh ? 'UltraProbe 供應鏈掃描' : 'UltraProbe supply-chain scan')))
   lines.push(dim(`${zh ? '路徑' : 'Path'}: ${report.input.path}`))
+  if (report.scanners) {
+    lines.push(dim(zh ? '掃描器' : 'Scanners'))
+    for (const scanner of report.scanners) {
+      if (scanner.status === 'ran') {
+        const findings = scanner.findings ?? 0
+        const files = scanner.files ?? 0
+        lines.push(dim(`  ${zh ? '已執行' : 'ran'}      ${scanner.id}  ${zh ? '檔案' : 'files'}: ${files}  ${zh ? '發現' : 'findings'}: ${findings}`))
+      } else {
+        lines.push(yellow(`  ${zh ? '已略過' : 'skipped'}  ${scanner.id}  ${scanner.reason ?? ''}`))
+      }
+    }
+  }
   if (report.rules) {
     lines.push(dim(`${zh ? '指令檔' : 'Instruction files'}: ${report.rules.files}`))
   }
@@ -206,7 +220,7 @@ export function formatSupplySarif(report: SupplyReport): string {
           rules,
         },
       },
-      ...(report.explanations || report.package || report.deps || report.rules || report.workflows || report.precommit || report.dockerfiles
+      ...(report.explanations || report.package || report.deps || report.rules || report.workflows || report.precommit || report.dockerfiles || report.scanners
         ? {
           properties: {
             ...(report.explanations ? { explanations: report.explanations } : {}),
@@ -216,6 +230,7 @@ export function formatSupplySarif(report: SupplyReport): string {
             ...(report.workflows ? { workflows: report.workflows } : {}),
             ...(report.precommit ? { precommit: report.precommit } : {}),
             ...(report.dockerfiles ? { dockerfiles: report.dockerfiles } : {}),
+            ...(report.scanners ? { scanners: report.scanners } : {}),
           },
         }
         : {}),

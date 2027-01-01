@@ -229,8 +229,8 @@ async function mcpToolsList(bin, cwd) {
     const names = (listed.result?.tools ?? []).map(tool => tool.name)
     console.log('\n=== mcp stdio tools/list ===')
     console.log(JSON.stringify({ tools: names }, null, 2))
-    if (!names.includes('scan_rules') || !names.includes('scan_workflows') || !names.includes('scan_precommit') || !names.includes('scan_dockerfiles') || !names.includes('audit_mcp_config')) {
-      fail(`tools/list missing scan_rules, scan_workflows, scan_precommit, scan_dockerfiles, or audit_mcp_config: ${names.join(', ')}`)
+    if (!names.includes('scan_rules') || !names.includes('scan_workflows') || !names.includes('scan_precommit') || !names.includes('scan_dockerfiles') || !names.includes('audit_mcp_config') || !names.includes('scan_all')) {
+      fail(`tools/list missing scan_rules, scan_workflows, scan_precommit, scan_dockerfiles, audit_mcp_config, or scan_all: ${names.join(', ')}`)
     }
     return names
   } finally {
