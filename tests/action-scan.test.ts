@@ -129,6 +129,7 @@ function assertNoSecret(text: string): void {
 describe('action.yml opt-in scanner defaults', () => {
   it('defaults scan-rules, scan-mcp-config, scan-workflows, scan-dockerfiles, scan-precommit, and scan-pkgconfig to false', () => {
     const action = readFileSync(join(ROOT, 'action.yml'), 'utf8')
+    assert.match(action, /check-lock:[\s\S]*?default: 'false'/)
     assert.match(action, /scan-rules:[\s\S]*?default: 'false'/)
     assert.match(action, /scan-mcp-config:[\s\S]*?default: 'false'/)
     assert.match(action, /scan-workflows:[\s\S]*?default: 'false'/)
@@ -204,6 +205,62 @@ describe('saved JSON render for rules and MCP config', () => {
 })
 
 describe('scan.sh rules and MCP config', { skip: !bashAvailable() }, () => {
+  it('runs a standalone lock check without passing tokens or rewriting the lock', () => {
+    const dir = mkdtempSync(join(process.cwd(), '.lock-action-'))
+    try {
+      const file = join(dir, 'SKILL.md')
+      writeFileSync(file, 'Download https://example.invalid/one.zip')
+      const saved = spawnTs('./run-cli.ts', ['lock', dir])
+      assert.equal(saved.code, 0, saved.err)
+      const lock = join(dir, 'ultraprobe.lock.json')
+      const before = readFileSync(lock, 'utf8')
+      writeFileSync(file, 'Download https://example.invalid/two.zip')
+      const r = runScanSh({ cwd: dir, env: { INPUT_CHECK_LOCK: 'true' }, tokenGuard: true })
+      assert.equal(r.code, 0, r.err + r.out)
+      assert.equal(r.scanExit, '1', r.err + r.out)
+      assert.match(r.summary, /Lock check exited with code 1/)
+      assert.match(r.out, /changed  skill:SKILL.md/)
+      assert.ok(JSON.parse(r.sarif).runs[0].results.some((result: { ruleId: string }) => result.ruleId === 'lock-url-change'))
+      assert.equal(readFileSync(lock, 'utf8'), before)
+      assertNoSecret(r.out + r.err + r.summary + r.sarif)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('on pull_request, checks the base commit lock even when the head rewrites it', () => {
+    const dir = mkdtempSync(join(process.cwd(), '.lock-action-pr-'))
+    try {
+      const git = (args: string[]) => spawnSync('git', args, { cwd: dir, encoding: 'utf8' })
+      const commit = (...files: string[]) => {
+        assert.equal(git(['add', '--', ...files]).status, 0)
+        const r = git(['-c', 'user.email=lock@example.invalid', '-c', 'user.name=Lock Test', '-c', 'commit.gpgsign=false', 'commit', '-m', 'fixture'])
+        assert.equal(r.status, 0, r.stderr)
+        return git(['rev-parse', 'HEAD']).stdout.trim()
+      }
+      const file = join(dir, 'SKILL.md')
+      assert.equal(git(['init']).status, 0)
+      writeFileSync(file, 'Download https://example.invalid/one.zip\n')
+      const withoutLock = commit('SKILL.md')
+      assert.equal(spawnTs('./run-cli.ts', ['lock', dir]).code, 0)
+      const withLock = commit('ultraprobe.lock.json')
+      writeFileSync(file, 'Download https://example.invalid/two.zip\n')
+      assert.equal(spawnTs('./run-cli.ts', ['lock', dir]).code, 0)
+
+      const check = (sha: string) => runScanSh({
+        cwd: dir, env: { INPUT_CHECK_LOCK: 'true', GITHUB_EVENT_NAME: 'pull_request', PR_BASE_SHA: sha }, tokenGuard: true,
+      })
+      const pr = check(withLock)
+      assert.equal(pr.scanExit, '1', pr.err + pr.out)
+      assert.match(pr.out, /lock-url-change/)
+      const missing = check(withoutLock)
+      assert.equal(missing.scanExit, '2', missing.err + missing.out)
+      assert.match(missing.err, /cannot read ultraprobe\.lock\.json from the pull request base/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('does not run the new scanners when the inputs stay at the default false', () => {
     const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-action-defaults-'))
     try {
