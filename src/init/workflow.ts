@@ -18,6 +18,8 @@ export interface WorkflowInputs {
   'scan-mcp-config': boolean
   'scan-workflows': boolean
   'scan-dockerfiles': boolean
+  'scan-precommit': boolean
+  'scan-pkgconfig': boolean
   'pr-comment': boolean
   'summary-lang': 'en' | 'zh-TW'
 }
@@ -40,7 +42,8 @@ export function actionRef(version = VERSION): string {
  * scan-deps follows lockfiles, scan-rules follows instruction files,
  * scan-mcp-config follows repo-local MCP configs, scan-workflows follows
  * .github/workflows files, scan-dockerfiles follows Dockerfile and Containerfile
- * paths. pr-comment stays false.
+ * paths, scan-precommit follows pre-commit config files, and scan-pkgconfig
+ * follows package-manager config files. pr-comment stays false.
  * When none of those scans would run, scan-rules is enabled so the Action still has a valid input.
  */
 export function workflowInputs(detection: InitDetection, lang: 'en' | 'zh-TW'): WorkflowInputs {
@@ -48,14 +51,18 @@ export function workflowInputs(detection: InitDetection, lang: 'en' | 'zh-TW'): 
   const scanMcp = detection.mcpConfigs.length > 0
   const scanWorkflows = detection.workflows.length > 0
   const scanDockerfiles = detection.dockerfiles.length > 0
+  const scanPrecommit = detection.precommitFiles.length > 0
+  const scanPkgconfig = detection.pkgconfigFiles.length > 0
   let scanRules = detection.instructionFiles.length > 0
-  if (!scanDeps && !scanRules && !scanMcp && !scanWorkflows && !scanDockerfiles) scanRules = true
+  if (!scanDeps && !scanRules && !scanMcp && !scanWorkflows && !scanDockerfiles && !scanPrecommit && !scanPkgconfig) scanRules = true
   return {
     'scan-deps': scanDeps,
     'scan-rules': scanRules,
     'scan-mcp-config': scanMcp,
     'scan-workflows': scanWorkflows,
     'scan-dockerfiles': scanDockerfiles,
+    'scan-precommit': scanPrecommit,
+    'scan-pkgconfig': scanPkgconfig,
     'pr-comment': false,
     'summary-lang': lang,
   }
@@ -95,6 +102,8 @@ export function renderInitWorkflow(detection: InitDetection, lang: 'en' | 'zh-TW
     `          scan-mcp-config: ${yamlBool(inputs['scan-mcp-config'])}`,
     `          scan-workflows: ${yamlBool(inputs['scan-workflows'])}`,
     `          scan-dockerfiles: ${yamlBool(inputs['scan-dockerfiles'])}`,
+    `          scan-precommit: ${yamlBool(inputs['scan-precommit'])}`,
+    `          scan-pkgconfig: ${yamlBool(inputs['scan-pkgconfig'])}`,
     `          pr-comment: ${yamlBool(inputs['pr-comment'])}`,
     `          summary-lang: ${inputs['summary-lang']}`,
     '',

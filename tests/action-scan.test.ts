@@ -74,6 +74,9 @@ function runScanSh(options: {
     INPUT_SCAN_RULES: 'false',
     INPUT_SCAN_MCP_CONFIG: 'false',
     INPUT_SCAN_WORKFLOWS: 'false',
+    INPUT_SCAN_DOCKERFILES: 'false',
+    INPUT_SCAN_PRECOMMIT: 'false',
+    INPUT_SCAN_PKGCONFIG: 'false',
     INPUT_PR_COMMENT: 'false',
     INPUT_SUMMARY_LANG: 'en',
     GITHUB_TOKEN: 'scanner-must-not-see-this-token',
@@ -124,12 +127,14 @@ function assertNoSecret(text: string): void {
 }
 
 describe('action.yml opt-in scanner defaults', () => {
-  it('defaults scan-rules, scan-mcp-config, scan-workflows, and scan-dockerfiles to false', () => {
+  it('defaults scan-rules, scan-mcp-config, scan-workflows, scan-dockerfiles, scan-precommit, and scan-pkgconfig to false', () => {
     const action = readFileSync(join(ROOT, 'action.yml'), 'utf8')
     assert.match(action, /scan-rules:[\s\S]*?default: 'false'/)
     assert.match(action, /scan-mcp-config:[\s\S]*?default: 'false'/)
     assert.match(action, /scan-workflows:[\s\S]*?default: 'false'/)
     assert.match(action, /scan-dockerfiles:[\s\S]*?default: 'false'/)
+    assert.match(action, /scan-precommit:[\s\S]*?default: 'false'/)
+    assert.match(action, /scan-pkgconfig:[\s\S]*?default: 'false'/)
     assert.match(action, /GITHUB_TOKEN: \$\{\{ inputs\.pr-comment == 'true' && github\.token \|\| '' \}\}/)
   })
 })
@@ -212,10 +217,16 @@ describe('scan.sh rules and MCP config', { skip: !bashAvailable() }, () => {
       assert.doesNotMatch(r.out, /Rules SARIF:/)
       assert.doesNotMatch(r.out, /MCP config SARIF:/)
       assert.doesNotMatch(r.out, /Workflows SARIF:/)
+      assert.doesNotMatch(r.out, /Dockerfiles SARIF:/)
+      assert.doesNotMatch(r.out, /Pre-commit SARIF:/)
+      assert.doesNotMatch(r.out, /Package-manager config SARIF:/)
       assert.match(r.summary, /Prompt scan/)
       assert.doesNotMatch(r.summary, /Agent instruction scan/)
       assert.doesNotMatch(r.summary, /MCP config audit/)
       assert.doesNotMatch(r.summary, /Workflow pin scan/)
+      assert.doesNotMatch(r.summary, /Dockerfile scan/)
+      assert.doesNotMatch(r.summary, /Pre-commit scan/)
+      assert.doesNotMatch(r.summary, /Package-manager config scan/)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
@@ -343,6 +354,163 @@ describe('scan.sh rules and MCP config', { skip: !bashAvailable() }, () => {
       assert.match(r.summary, /supply-dockerfile-unpinned/)
       assert.equal(JSON.parse(r.sarif).version, '2.1.0')
       assert.doesNotMatch(r.err, /scanner received a GitHub token/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('scans workspace pre-commit files once, writes the summary, and fails on high findings', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-action-precommit-'))
+    try {
+      writeFileSync(join(dir, '.pre-commit-config.yaml'), [
+        'repos:',
+        '  - repo: https://github.com/pre-commit/pre-commit-hooks',
+        '    rev: main',
+        '    hooks:',
+        '      - id: trailing-whitespace',
+        '',
+      ].join('\n'))
+      const r = runScanSh({
+        cwd: dir,
+        env: { INPUT_SCAN_PRECOMMIT: 'true' },
+        tokenGuard: true,
+      })
+      assert.equal(r.code, 0, r.err + r.out)
+      assert.equal(r.scanExit, '1', r.err + r.out)
+      assert.match(r.out, /pre-commit scan/)
+      assert.match(r.out, /Pre-commit SARIF:/)
+      assert.equal([...r.out.matchAll(/Pre-commit SARIF:/g)].length, 1)
+      assert.match(r.summary, /Pre-commit scan/)
+      assert.match(r.summary, /supply-precommit-branch/)
+      assert.equal(JSON.parse(r.sarif).version, '2.1.0')
+      assert.doesNotMatch(r.err, /scanner received a GitHub token/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('scans workspace package-manager configs once, writes the summary, and never prints a token', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-action-pkgconfig-'))
+    try {
+      writeFileSync(join(dir, '.npmrc'), `_authToken=${SECRET}\nregistry=https://registry.npmjs.org/\n`)
+      const r = runScanSh({
+        cwd: dir,
+        env: { INPUT_SCAN_PKGCONFIG: 'true' },
+        tokenGuard: true,
+      })
+      const combined = `${r.out}\n${r.err}\n${r.summary}\n${r.sarif}`
+      assert.equal(r.code, 0, combined)
+      assert.equal(r.scanExit, '1', combined)
+      assert.match(r.out, /package-manager config scan/)
+      assert.match(r.out, /Package-manager config SARIF:/)
+      assert.equal([...r.out.matchAll(/Package-manager config SARIF:/g)].length, 1)
+      assert.match(r.summary, /Package-manager config scan/)
+      assert.match(r.summary, /supply-pkgconfig-auth-token/)
+      assertNoSecret(combined)
+      assert.equal(JSON.parse(r.sarif).version, '2.1.0')
+      assert.doesNotMatch(r.err, /scanner received a GitHub token/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('on pull_request, scan-precommit reports only findings that are new versus the PR base', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-action-precommit-base-'))
+    try {
+      const git = (args: string[]) => spawnSync('git', args, { cwd: dir, encoding: 'utf8' })
+      assert.equal(git(['init']).status, 0)
+      git(['config', 'user.email', 'precommit@example.invalid'])
+      git(['config', 'user.name', 'Precommit Test'])
+      git(['config', 'commit.gpgsign', 'false'])
+      writeFileSync(join(dir, '.pre-commit-config.yaml'), [
+        'repos:',
+        '  - repo: https://github.com/pre-commit/pre-commit-hooks',
+        '    rev: v4.5.0',
+        '    hooks:',
+        '      - id: trailing-whitespace',
+        '',
+      ].join('\n'))
+      assert.equal(git(['add', '.pre-commit-config.yaml']).status, 0)
+      assert.equal(git(['commit', '-m', 'base']).status, 0)
+      const baseSha = git(['rev-parse', 'HEAD']).stdout.trim()
+      writeFileSync(join(dir, '.pre-commit-config.yaml'), [
+        'repos:',
+        '  - repo: https://github.com/pre-commit/pre-commit-hooks',
+        '    rev: v4.5.0',
+        '    hooks:',
+        '      - id: trailing-whitespace',
+        '  - repo: https://github.com/pre-commit/pre-commit-hooks',
+        '    rev: main',
+        '    hooks:',
+        '      - id: end-of-file-fixer',
+        '',
+      ].join('\n'))
+
+      const full = runScanSh({
+        cwd: dir,
+        env: { INPUT_SCAN_PRECOMMIT: 'true' },
+      })
+      assert.equal(full.scanExit, '1', full.err + full.out)
+      assert.match(full.out, /supply-precommit-unpinned/)
+      assert.match(full.out, /supply-precommit-branch/)
+
+      const pr = runScanSh({
+        cwd: dir,
+        env: {
+          INPUT_SCAN_PRECOMMIT: 'true',
+          GITHUB_EVENT_NAME: 'pull_request',
+          PR_BASE_SHA: baseSha,
+        },
+        tokenGuard: true,
+      })
+      assert.equal(pr.scanExit, '1', pr.err + pr.out)
+      assert.match(pr.out, /supply-precommit-branch/)
+      assert.doesNotMatch(pr.out, /supply-precommit-unpinned/)
+      assert.match(pr.out, /Pre-commit SARIF:/)
+      assert.equal([...pr.out.matchAll(/Pre-commit SARIF:/g)].length, 1)
+      assert.doesNotMatch(pr.err, /scanner received a GitHub token/)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('on pull_request, scan-pkgconfig reports only findings that are new versus the PR base', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ultraprobe-action-pkgconfig-base-'))
+    try {
+      const git = (args: string[]) => spawnSync('git', args, { cwd: dir, encoding: 'utf8' })
+      assert.equal(git(['init']).status, 0)
+      git(['config', 'user.email', 'pkgconfig@example.invalid'])
+      git(['config', 'user.name', 'Pkgconfig Test'])
+      git(['config', 'commit.gpgsign', 'false'])
+      writeFileSync(join(dir, '.npmrc'), 'registry=https://registry.npmjs.org/\nstrict-ssl=false\n')
+      assert.equal(git(['add', '.npmrc']).status, 0)
+      assert.equal(git(['commit', '-m', 'base']).status, 0)
+      const baseSha = git(['rev-parse', 'HEAD']).stdout.trim()
+      writeFileSync(join(dir, '.npmrc'), 'registry=http://registry.example/npm\nstrict-ssl=false\n')
+
+      const full = runScanSh({
+        cwd: dir,
+        env: { INPUT_SCAN_PKGCONFIG: 'true' },
+      })
+      assert.equal(full.scanExit, '1', full.err + full.out)
+      assert.match(full.out, /supply-pkgconfig-http-registry/)
+      assert.match(full.out, /supply-pkgconfig-strict-ssl/)
+
+      const pr = runScanSh({
+        cwd: dir,
+        env: {
+          INPUT_SCAN_PKGCONFIG: 'true',
+          GITHUB_EVENT_NAME: 'pull_request',
+          PR_BASE_SHA: baseSha,
+        },
+        tokenGuard: true,
+      })
+      assert.equal(pr.scanExit, '1', pr.err + pr.out)
+      assert.match(pr.out, /supply-pkgconfig-http-registry/)
+      assert.doesNotMatch(pr.out, /supply-pkgconfig-strict-ssl/)
+      assert.match(pr.out, /Package-manager config SARIF:/)
+      assert.equal([...pr.out.matchAll(/Package-manager config SARIF:/g)].length, 1)
+      assert.doesNotMatch(pr.err, /scanner received a GitHub token/)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

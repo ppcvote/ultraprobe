@@ -69,6 +69,12 @@ export interface ActionSummaryInput {
   dockerfilesRan?: boolean
   dockerfilesError?: boolean
   dockerfiles?: SupplyReport | null
+  precommitRan?: boolean
+  precommitError?: boolean
+  precommit?: SupplyReport | null
+  pkgconfigRan?: boolean
+  pkgconfigError?: boolean
+  pkgconfig?: SupplyReport | null
   baselineFromBase?: boolean
   baselineChanged?: boolean
   baselineAdded?: number
@@ -83,6 +89,8 @@ const COPY = {
     mcpHeading: 'MCP config audit',
     workflowsHeading: 'Workflow pin scan',
     dockerfilesHeading: 'Dockerfile scan',
+    precommitHeading: 'Pre-commit scan',
+    pkgconfigHeading: 'Package-manager config scan',
     score: 'Score',
     grade: 'Grade',
     result: 'Result',
@@ -114,6 +122,10 @@ const COPY = {
     workflowFiles: 'Workflow files',
     dockerfilesFailed: 'The Dockerfile scan did not produce a report.',
     dockerfileFiles: 'Dockerfiles',
+    precommitFailed: 'The pre-commit scan did not produce a report.',
+    precommitFiles: 'Pre-commit files',
+    pkgconfigFailed: 'The package-manager config scan did not produce a report.',
+    pkgconfigFiles: 'Package-manager config files',
     urlScore: 'URL score',
     footer: 'This summary is a scan signal, not a certification. Full results are in the SARIF report.',
     truncated: 'Summary truncated. More detail is in SARIF.',
@@ -129,6 +141,8 @@ const COPY = {
     mcpHeading: 'MCP 設定稽核',
     workflowsHeading: '工作流程釘選掃描',
     dockerfilesHeading: 'Dockerfile 掃描',
+    precommitHeading: 'pre-commit 掃描',
+    pkgconfigHeading: '套件管理設定掃描',
     score: '分數',
     grade: '等級',
     result: '結果',
@@ -160,6 +174,10 @@ const COPY = {
     workflowFiles: '工作流程檔',
     dockerfilesFailed: 'Dockerfile 掃描沒有產出報告。',
     dockerfileFiles: 'Dockerfile 檔',
+    precommitFailed: 'pre-commit 掃描沒有產出報告。',
+    precommitFiles: 'pre-commit 檔',
+    pkgconfigFailed: '套件管理設定掃描沒有產出報告。',
+    pkgconfigFiles: '套件管理設定檔',
     urlScore: '網址分數',
     footer: '這份摘要是掃描訊號，不是安全認證。完整結果在 SARIF 報告。',
     truncated: '摘要已截斷。其餘細節見 SARIF。',
@@ -282,6 +300,12 @@ export function parseActionSummaryInput(raw: unknown): ActionSummaryInput {
     dockerfilesRan: data.dockerfilesRan === true,
     dockerfilesError: data.dockerfilesError === true,
     dockerfiles: asSupplyReport(data.dockerfiles),
+    precommitRan: data.precommitRan === true,
+    precommitError: data.precommitError === true,
+    precommit: asSupplyReport(data.precommit),
+    pkgconfigRan: data.pkgconfigRan === true,
+    pkgconfigError: data.pkgconfigError === true,
+    pkgconfig: asSupplyReport(data.pkgconfig),
     baselineFromBase: data.baselineFromBase === true,
     baselineChanged: data.baselineChanged === true,
     baselineAdded: typeof data.baselineAdded === 'number' && data.baselineAdded >= 0 ? data.baselineAdded : 0,
@@ -445,6 +469,48 @@ function dockerfilesSection(input: ActionSummaryInput, lang: ActionSummaryLang):
   return lines
 }
 
+function precommitSection(input: ActionSummaryInput, lang: ActionSummaryLang): string[] {
+  const t = COPY[lang]
+  if (!input.precommitRan && !input.precommitError) return []
+  const lines = [`### ${t.precommitHeading}`, '']
+  if (input.precommitError || !input.precommit) {
+    lines.push(t.precommitFailed, '')
+    return lines
+  }
+  const files = typeof input.precommit.precommit?.files === 'number' ? input.precommit.precommit.files : input.precommit.summary.items
+  lines.push(`- **${t.precommitFiles}:** ${files}`)
+  lines.push(`- **${t.scanned}:** ${input.precommit.summary.items}`)
+  lines.push('')
+  const findings = highFindings(input.precommit)
+  if (findings.length === 0) {
+    lines.push(t.noHigh, '')
+    return lines
+  }
+  lines.push(...findingTable(findings, lang, t.file, finding => finding.evidence?.file || finding.itemId || 'unknown'))
+  return lines
+}
+
+function pkgconfigSection(input: ActionSummaryInput, lang: ActionSummaryLang): string[] {
+  const t = COPY[lang]
+  if (!input.pkgconfigRan && !input.pkgconfigError) return []
+  const lines = [`### ${t.pkgconfigHeading}`, '']
+  if (input.pkgconfigError || !input.pkgconfig) {
+    lines.push(t.pkgconfigFailed, '')
+    return lines
+  }
+  const files = typeof input.pkgconfig.pkgconfig?.files === 'number' ? input.pkgconfig.pkgconfig.files : input.pkgconfig.summary.items
+  lines.push(`- **${t.pkgconfigFiles}:** ${files}`)
+  lines.push(`- **${t.scanned}:** ${input.pkgconfig.summary.items}`)
+  lines.push('')
+  const findings = highFindings(input.pkgconfig)
+  if (findings.length === 0) {
+    lines.push(t.noHigh, '')
+    return lines
+  }
+  lines.push(...findingTable(findings, lang, t.file, finding => finding.evidence?.file || finding.itemId || 'unknown'))
+  return lines
+}
+
 function mcpSection(input: ActionSummaryInput, lang: ActionSummaryLang): string[] {
   const t = COPY[lang]
   if (!input.mcpRan && !input.mcpError) return []
@@ -488,6 +554,8 @@ export function formatActionSummaryMarkdown(input: ActionSummaryInput, lang: Act
     ...mcpSection(input, lang),
     ...workflowsSection(input, lang),
     ...dockerfilesSection(input, lang),
+    ...precommitSection(input, lang),
+    ...pkgconfigSection(input, lang),
     ...baselineSection(input, lang),
     t.footer,
     '',
