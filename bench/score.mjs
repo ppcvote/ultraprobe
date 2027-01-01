@@ -41,6 +41,26 @@ function shared(title, items, ids) {
   rows.forEach((r, i) => console.log(`| ${i + 1} | ${names[r.id]} | ${r.caught}/${r.b} | ${r.alarms}/${r.g} | ${percent(r.score)} | ${r.rc}/${r.b} | ${r.ra}/${r.g} |`))
 }
 
+/** How often each tool ranks first when the questions are drawn again at random. Seeded, so it repeats exactly. */
+function stability(title, items, ids) {
+  let seed = 1
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 2 ** 32
+  }
+  const draw = set => set.map(() => set[Math.floor(random() * set.length)])
+  const first = Object.fromEntries(ids.map(id => [id, 0]))
+  for (let round = 0; round < 2000; round++) {
+    const b = draw(bad(items)), g = draw(good(items))
+    const scores = ids.map(id => {
+      const caught = count(id, b, 'block')
+      return [id, f1(caught, b.length - caught, count(id, g, 'block'))]
+    })
+    first[scores.reduce((best, next) => next[1] > best[1] ? next : best)[0]]++
+  }
+  console.log(`\n${title}, share of 2,000 redraws where each tool was first: ${ids.map(id => `${names[id]} ${percent(first[id] / 2000)}`).join(', ')}`)
+}
+
 const SKILL = ['ultraprobe', 'skillspector', 'cisco-skill-scanner', 'aguara'].filter(id => raw[id])
 const TOOL = ['ultraprobe', 'cisco-mcp-scanner', 'mcp-shield', 'aguara'].filter(id => raw[id])
 const isSkill = item => item.surface === 'skill' && item.category !== 'typosquat'
@@ -51,6 +71,9 @@ for (const [label, set] of [['all questions', all], ['public', open], ['sealed',
   shared(`Skills, ${label}`, set.filter(isSkill), SKILL)
   shared(`MCP tool lists, ${label}`, set.filter(isTool), TOOL)
 }
+
+stability('Skills', all.filter(isSkill), SKILL)
+stability('MCP tool lists', all.filter(isTool), TOOL)
 
 console.log('\n### Every question, unsupported types counted as missed\n\n| Tool | Questions it supports | Caught | False alarms |\n|---|---|---|---|')
 for (const tool of tools) {

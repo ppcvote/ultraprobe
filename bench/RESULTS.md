@@ -26,7 +26,7 @@ UltraProbe's own project wrote this test. The [method and limits](./README.md) e
 | 3 | UltraProbe 2.6.0 | 5/30 | 0/30 | 29% | 30% | 25% |
 | 4 | Aguara 0.32.0 | 5/30 | 1/30 | 28% | 16% | 55% |
 
-"Caught" and "false alarm" both mean a HIGH or CRITICAL finding. F1 is one number that falls when a tool misses attacks or raises false alarms. We resampled the questions 2,000 times to see how steady the order is. Aguara stayed first on skills in 72% of the samples. On tool lists no tool was first in more than 31%.
+"Caught" and "false alarm" both mean a HIGH or CRITICAL finding. F1 is one number that falls when a tool misses attacks or raises false alarms. We resampled the questions 2,000 times to see how steady the order is. Aguara stayed first on skills in 71% of the samples. On tool lists no tool was first in more than 34%.
 
 If MEDIUM findings count too, the results move like this:
 
@@ -71,7 +71,7 @@ Aguara is the only tool here that compares two saved tool lists. It reported a c
 | Cisco Skill Scanner | 8.0 s | No. Its recommended LLM mode does, unless the model is local |
 | mcp-shield | 0.7 s to report, 31 s to exit | No. Its Claude option does |
 
-Time is the median of three questions, run one at a time on Windows with an Intel i7-14700, including program start. "Did data leave" comes from each tool's documentation and the mode we used. We did not record network traffic.
+Time is the median of the first three public questions each tool supports, so the inputs differ. They ran one at a time on Windows with an Intel i7-14700, including program start. "Did data leave" comes from each tool's documentation and the mode we used. We did not record network traffic.
 
 Snyk agent-scan was not run because it needs an account and uploads data.
 
@@ -88,7 +88,7 @@ Each example is a complete, harmless sample that UltraProbe 2.6.0 reports as cle
 
 We also found that one of UltraProbe's rules for reducing false alarms is too broad and can hide a real finding. We will publish the details once it is fixed.
 
-UltraProbe's 10 false alarms include `sudo` in normal setup steps, a guide that tells people to fill in `.env`, an SSH hardening guide, an install script that only prints a thank-you line, and the official uv and Rust installers.
+UltraProbe's 10 false alarms (9 skills and 1 package) include `sudo` in normal setup steps, a guide that tells people to fill in `.env`, an SSH hardening guide, an install script that only prints a thank-you line, and the official uv and Rust installers.
 
 `ultraprobe guard mcp`, which reads tool lists while an agent is running, caught 9 of the 30 malicious tool lists with 1 false alarm. It is a separate mode and is not ranked above.
 
@@ -96,7 +96,7 @@ UltraProbe's 10 false alarms include `sudo` in normal setup steps, a guide that 
 
 - Cisco recommends running Skill Scanner with a language model, and SkillSpector uses one by default. Both were switched off here, so these are not their best scores.
 - Two of SkillSpector's 12 false alarms are notices that a real package has a known vulnerability. They are useful, but they do not mean the skill is malicious.
-- mcp-shield's last release was in April 2025.
+- mcp-shield also looks for tools that refer to another server. We gave it one server at a time, so that check could not fire. Its last release was in April 2025.
 - Every tool ran twice on all its questions and gave the same findings both times, with no errors. SkillSpector marked one scan as incomplete.
 
 The verdict for every public question is in [results.public.json](./results.public.json).

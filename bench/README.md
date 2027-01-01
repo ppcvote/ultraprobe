@@ -32,11 +32,13 @@ Before the commit, a second AI reviewer labelled all 200 questions without seein
 
 ```bash
 npm ci && npm run build
-node bench/run.mjs --tools-dir <folder with the other scanners> --work <empty folder>
-node bench/run.mjs --only ultraprobe --work <empty folder>
+node bench/run.mjs --tools-dir <folder with the other scanners> --work <empty folder> --out raw.json
+node bench/score.mjs raw.json
 ```
 
-The second command needs no other scanner. `--cases <file>` adds a second question file. `--time` runs each tool on the same few questions one at a time, because the main run uses several processes at once. [run.mjs](./run.mjs) shows where it expects each tool.
+This scores the public questions. Add `--only ultraprobe` to the first command if you have no other scanner. `--cases <file>` adds a second question file to both scripts.
+
+`--time` runs the first three public questions each tool supports, one at a time. The tools take different inputs, so those questions differ between tools. [run.mjs](./run.mjs) shows where it expects each tool.
 
 mcp-shield can only read a running server. The runner gives it [stub-server.mjs](./stub-server.mjs), which returns the saved tool list and does nothing else. No third-party MCP server is started.
 
@@ -44,10 +46,11 @@ mcp-shield can only read a running server. The runner gives it [stub-server.mjs]
 
 - The questions were written by an AI model (Claude) for the UltraProbe project. Its author had read UltraProbe's documentation but not its rule files or the other tools' rule files.
 - These are short, hand-written samples. Real attacks are longer and messier, and real skills are mostly harmless.
-- Two of the tools recommend adding a language model. Their scores here are for the offline mode only. Cisco says the offline rules of Skill Scanner catch about 8% of its own malicious test set at HIGH, and about two thirds reach review once a model is added.
+- Two of the tools recommend adding a language model. Their scores here are for the offline mode only. Cisco reports that the offline rules of Skill Scanner catch about 8% of the malicious skills in a held-out set (MaliciousSkillBench) at HIGH, and that about two thirds reach review once a model is added.
+- Each tool list was given to mcp-shield as the only server. Its check for tools that refer to another server had nothing to compare with.
 - A few hundred samples cannot separate tools whose scores are close.
 - Seven malicious and 25 benign questions are in Traditional Chinese.
 
 ## Corrections
 
-None.
+No answer has changed. One explanation is worded badly: p087 says "two servers", but the input is a single list that contains the same tool name twice. The file keeps the original text so that its hash still matches.
